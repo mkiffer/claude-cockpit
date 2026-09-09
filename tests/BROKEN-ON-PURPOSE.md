@@ -31,3 +31,27 @@ the same line in a script gets BSD `/usr/bin/sed` and needs `-i ''`. The rig use
 `perl -pi -e` instead, which is the same on both. And `/bin/true` does not exist on
 macOS -- it is `/usr/bin/true`, which is worth knowing before timing 100 forks with
 the handoff's one-liner and reading the cost of 100 failed lookups.
+
+## Phase 1 — `tests/hooks-test.sh`
+
+Same rig, same rule.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| `--session-end` asks tmux nothing | hoist `look_around` above the branch | `--session-end made 2 tmux calls` |
+| the two regex copies agree | prefix the bar's copy with `XX` | `the two working-regex copies have drifted` |
+| the regex matches every measured row | break the `shells? still running` arm | `working row did not match: ✻ Cogitated for 17s · 1 shell still running` |
+| …and no finished row | add `for [0-9]+s` to the pattern | `finished row matched: ✻ Cogitated for 17s` |
+| `@claude-role` excludes a pane | delete the guard | `an editor view was counted as an instance` |
+| a shell is never an instance | add `zsh` to the command test | `a shell was counted as an instance` |
+
+**The first row is not hypothetical — it is how the bug was found.** The focus
+lookup originally sat above the `session_end` branch, so `--session-end` made two
+tmux calls inside the 1500ms Claude Code allows that whole batch. A live server
+cannot show you a call that should not have happened; only a recording stub can.
+
+The `@claude-role` row also cost a second attempt, and the reason is worth keeping:
+the first mutation anchored on `continue$` and the line carries a trailing comment,
+so nothing was changed and the check "passed". **A mutation that does not apply
+looks exactly like a check that cannot fail.** Confirm the mutation landed before
+believing either result.

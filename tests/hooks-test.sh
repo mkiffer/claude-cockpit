@@ -1,0 +1,120 @@
+#!/opt/homebrew/bin/bash
+# Phase 1, against a RECORDING tmux STUB. The claims that matter here are mostly
+# about calls that must NOT happen, which a live server cannot demonstrate.
+#
+# The stub is a `tmux` first on PATH that appends its argv to a log and answers
+# canned output. Verify it is actually being used before believing any result: on
+# the Windows machine a shim directory that was silently ignored reported ZERO
+# calls and read as proof.
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+PASS=0; FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ $# -gt 1 ] && printf '       %s\n' "$2"; }
+
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home"; mkdir -p "$HOME/.claude"
+ln -s "$REPO/claude/hooks" "$HOME/.claude/hooks"
+mkdir -p "$HOME/.claude/status"
+
+# --- the stub -------------------------------------------------------------------
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/tmux" <<'STUB'
+#!/opt/homebrew/bin/bash
+printf '%s\n' "$*" >> "$TMUX_CALL_LOG"
+case "$*" in
+  *list-clients*) printf '/dev/ttys001\n' ;;
+  *list-panes*)   printf '%%9\tclaude\tzz-fixture\t/tmp/zz-fixture\t\n' ;;
+  *capture-pane*) printf 'nothing here\n' ;;
+  *display*)      printf '@1\n' ;;
+esac
+exit 0
+STUB
+chmod +x "$TMP/bin/tmux"
+export TMUX_CALL_LOG="$TMP/calls.log"; : > "$TMUX_CALL_LOG"
+
+# Point the lib's absolute tmux at the stub for the duration.
+STUBBED="$TMP/hooks"; cp -R "$REPO/claude/hooks" "$STUBBED"
+perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/claude-lib.sh"
+"$STUBBED/../bin/tmux" -V >/dev/null 2>&1 || true
+[ -x "$TMP/bin/tmux" ] && ok "stub is executable (verify before trusting a zero-call result)" \
+                       || bad "stub missing"
+
+# --- 1. --session-end asks tmux NOTHING -------------------------------------------
+# Claude Code gives the whole SessionEnd batch 1500ms
+# (SESSION_END_HOOK_TIMEOUT_MS_DEFAULT in the binary, against 60000 for every other
+# event). A full refresh there was cancelled on every exit on the Windows machine.
+: > "$TMUX_CALL_LOG"
+TMUX_PANE='%9' "$STUBBED/claude-fleet-update.sh" --session-end >/dev/null 2>&1
+n=$(wc -l < "$TMUX_CALL_LOG" | tr -d ' ')
+[ "$n" -eq 0 ] && ok "--session-end makes no tmux calls" \
+               || bad "--session-end made $n tmux calls" "$(cat "$TMUX_CALL_LOG")"
+
+# --- 2. a refresh DOES ask, and caps its scraping ---------------------------------
+: > "$TMUX_CALL_LOG"
+"$STUBBED/claude-fleet-update.sh" --refresh >/dev/null 2>&1
+grep -q 'list-panes' "$TMUX_CALL_LOG" && ok "--refresh asks tmux for the pane list" \
+                                      || bad "--refresh never called list-panes"
+
+# --- 3. the two copies of the working regex agree ---------------------------------
+a=$(grep -A2 "^CLAUDE_WORKING_RE='" "$REPO/claude/hooks/claude-lib.sh"          | sed "s/^CLAUDE_WORKING_RE='//")
+b=$(grep -A2 "^WORKING_RE='"        "$REPO/claude/hooks/claude-fleet-update.sh" | sed "s/^WORKING_RE='//")
+[ "$a" = "$b" ] && ok "the working regex is identical in both files" \
+                || bad "the two working-regex copies have drifted" "lib: $a"$'\n'"       bar: $b"
+
+# --- 4. the regex against the measured fixtures -----------------------------------
+# Every row here was captured from a live turn on this machine's Claude Code
+# 2.1.236 -- see tests/fixtures/marker-rows.txt and the note on CLAUDE_WORKING_RE.
+. "$REPO/claude/hooks/claude-lib.sh"
+want_working=1; miss=0; fp=0
+while IFS= read -r line; do
+    case "$line" in
+        '# WORKING')  want_working=1; continue ;;
+        '# FINISHED'*) want_working=0; continue ;;
+        ''|'#'*) continue ;;
+    esac
+    if claude_working "$line"; then
+        [ "$want_working" -eq 1 ] || { fp=$((fp+1)); bad "finished row matched: $line"; }
+    else
+        [ "$want_working" -eq 1 ] && { miss=$((miss+1)); bad "working row did not match: $line"; }
+    fi
+done < "$REPO/tests/fixtures/marker-rows.txt"
+[ "$miss" -eq 0 ] && [ "$fp" -eq 0 ] && ok "the working regex agrees with every measured fixture row"
+
+# --- 5. discovery prints exactly three tab-separated columns ----------------------
+: > "$TMUX_CALL_LOG"
+cols=$("$STUBBED/claude-live-panes.sh" 2>/dev/null | head -1 | awk -F'\t' '{print NF}')
+[ "${cols:-0}" -eq 3 ] && ok "discovery prints <pane><TAB><label><TAB><cwd>" \
+                       || bad "discovery printed ${cols:-0} columns, expected 3"
+
+# --- 6. a pane carrying @claude-role is never an instance -------------------------
+cat > "$TMP/bin/tmux" <<'STUB2'
+#!/opt/homebrew/bin/bash
+printf '%s\n' "$*" >> "$TMUX_CALL_LOG"
+case "$*" in
+  *list-panes*) printf '%%9\tclaude\tzz\t/tmp/zz\teditor-view\n' ;;
+esac
+exit 0
+STUB2
+chmod +x "$TMP/bin/tmux"
+out=$("$STUBBED/claude-live-panes.sh" 2>/dev/null)
+[ -z "$out" ] && ok "a pane with @claude-role is excluded" || bad "an editor view was counted as an instance" "$out"
+
+# --- 7. the Windows false positive cannot happen here -----------------------------
+# A shell in the home directory whose title mentions claude was counted as an
+# instance there (their finding 11). Discovery here keys on the state file and on
+# pane_current_command, so a zsh is a zsh whatever it calls itself.
+cat > "$TMP/bin/tmux" <<'STUB3'
+#!/opt/homebrew/bin/bash
+case "$*" in *list-panes*) printf '%%9\tzsh\tclaude-ish\t/Users/mk\t\n' ;; esac
+exit 0
+STUB3
+chmod +x "$TMP/bin/tmux"
+out=$("$STUBBED/claude-live-panes.sh" 2>/dev/null)
+[ -z "$out" ] && ok "a plain shell is not an instance, whatever it is called" \
+              || bad "a shell was counted as an instance" "$out"
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]

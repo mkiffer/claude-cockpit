@@ -172,6 +172,35 @@ else
     done
 fi
 
+# --- 6. the hook layer, against a recording stub ----------------------------------
+sect "6. hooks against a recording stub"
+if [ -x "$REPO/tests/hooks-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/hooks-test.sh" 2>&1); then
+        n=$(printf '%s' "$out" | grep -c ' ok ')
+        ok "hooks-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "hooks-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "hooks-test.sh needs brew bash"
+fi
+
+# --- 7. settings.json wiring -------------------------------------------------------
+sect "7. settings.json"
+if [ ! -r "$S" ]; then
+    skip "claude/settings.json not built yet"
+else
+    for ev in SessionStart UserPromptSubmit MessageDisplay Notification Stop SessionEnd; do
+        if jq -e ".hooks.\"$ev\"" "$S" >/dev/null 2>&1; then ok "$ev registered"
+        else bad "$ev missing from settings.json"; fi
+    done
+    # Every hook command must name brew bash BY ABSOLUTE PATH: a hook does not
+    # reliably inherit an interactive shell's PATH, and /bin/bash here is 3.2.
+    stray=$(jq -r '.hooks | to_entries[] | .value[] | .hooks[] | .command' "$S" | grep -cv "^$BREW_BASH ")
+    [ "${stray:-0}" -eq 0 ] && ok "every hook command names brew bash absolutely" \
+                            || bad "$stray hook commands do not start with $BREW_BASH"
+fi
+
 # --- report ---------------------------------------------------------------------
 printf '\n%s\n' "----------------------------------------"
 printf '%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"

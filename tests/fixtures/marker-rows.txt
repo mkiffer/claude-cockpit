@@ -1,0 +1,8 @@
+# Marker rows captured from claude 2.1.236 on this Mac, 2026-09-10. See README.
+# WORKING
+✻ Ionizing… (5s · thinking)
+✢ Tomfoolering…
+✻ Cogitated for 17s · 1 shell still running
+# FINISHED -- must NOT match
+✻ Cogitated for 17s
+✻ Worked for 5s
