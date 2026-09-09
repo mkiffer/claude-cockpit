@@ -55,3 +55,37 @@ the first mutation anchored on `continue$` and the line carries a trailing comme
 so nothing was changed and the check "passed". **A mutation that does not apply
 looks exactly like a check that cannot fail.** Confirm the mutation landed before
 believing either result.
+
+## Phase 2 — `tests/pickers-test.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the `ls --` guard | drop `--` from `ls -t` | `only 0 of 2 family rows are titled` |
+| the `grep --` guard | drop `--` from `grep -m1 -H` | `only 0 of 2 family rows are titled` |
+| a worktree's `.git` is a file | `-e` → `-d` in claude-repos.sh | `expected 1 worktree row, got 0` |
+| worktrees offer no NEW row | drop the `$owner` guard | `a worktree offered a NEW row` |
+| the drill is only conversations | force the `-z $drill` branch true | `the drill offered a NEW row` |
+| a chooser can close itself | delete the `alt-a:abort` bind | `claude-switcher.sh has no alt-*:abort binding` |
+| the menu names real commands | `next-window` → `next-windoww` | `menu names a command tmux does not have` |
+| …including aliases | `set` → `sett` | `menu names a command tmux does not have: sett` |
+
+**Three of these checks were inert when first written, and each was inert for a
+different reason worth keeping.**
+
+- The menu-table extraction used `sed -n '/^TABLE$/,/^TABLE$/p'`. The *opening*
+  heredoc marker is `<<'TABLE'`, which does not match `^TABLE$` — so the range
+  started at the **closing** marker and ran to end of file, yielding no rows. The
+  check passed because it never checked anything.
+- The `alt-a:abort` check was a bare `grep` for the string, and both scripts
+  *explain* `alt-a:abort` in a comment. Deleting the binding left the prose, so the
+  check stayed green. It is anchored on the `--bind` line now.
+- `tmux list-commands <name>` **exits 0 and prints nothing** for a command tmux does
+  not have, so it cannot be a validity test — the same shape as the Windows
+  machine's `rename-tab --tab-id`, which exits 0 for an id that does not exist. The
+  check is membership in the full list instead, and that list prints
+  `set-option (set)`, so the parenthesised **alias** has to count: the menu really
+  does use `set`, and an aliases-blind check reported the working table as broken.
+
+A mutation that fails to apply also looks exactly like an inert check. Three perl
+one-liners here silently matched nothing; the rig uses Python with an `assert` on
+the anchor now, so a mutation that does not land says so.

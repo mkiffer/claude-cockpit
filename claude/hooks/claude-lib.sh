@@ -23,6 +23,9 @@ CLAUDE_LOCKS_DIR="$CLAUDE_DIR/locks"
 # absolute path is deliberate, because a hook does not reliably inherit a PATH.
 CLAUDE_TIMEOUT=/opt/homebrew/bin/gtimeout
 CLAUDE_TMUX=/opt/homebrew/bin/tmux
+# Named once, because fzf --with-shell needs it by absolute path in every picker
+# (the login shell here is zsh, and the previews source bash scripts with arrays).
+CLAUDE_HOOKS_BASH=/opt/homebrew/bin/bash
 
 # Every tmux call, with a timeout on it. Invariant 2: one hung call must never
 # become N hung calls.

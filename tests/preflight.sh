@@ -185,6 +185,18 @@ else
     skip "hooks-test.sh needs brew bash"
 fi
 
+# --- 6b. the pickers, driven through a real fzf ------------------------------------
+sect "6b. pickers"
+if [ -x "$REPO/tests/pickers-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/pickers-test.sh" 2>&1); then
+        ok "pickers-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "pickers-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "pickers-test.sh needs brew bash"
+fi
+
 # --- 7. settings.json wiring -------------------------------------------------------
 sect "7. settings.json"
 if [ ! -r "$S" ]; then

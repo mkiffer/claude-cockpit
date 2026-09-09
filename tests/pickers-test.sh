@@ -1,0 +1,144 @@
+#!/opt/homebrew/bin/bash
+# Phase 2: the pickers. Drives the REAL fzf in a real pane on a scratch tmux server
+# and reads the screen back, because a picker's wiring -- the reload binding, the
+# preview command, what Enter carries -- cannot be checked by reading the source.
+#
+# It cannot use display-popup: that needs an attached client, and one cannot be
+# attached from a non-interactive session. A pane has a tty and fzf does not care
+# which it is, so the picker logic is driven here and the POPUP GEOMETRY is the one
+# thing left for MANUAL-TEST.md.
+#
+# The fixture's project directory name deliberately STARTS WITH A DASH, because
+# that is how Claude Code encodes a cwd on this machine and it broke two commands.
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+TM=/opt/homebrew/bin/tmux
+BASH5=/opt/homebrew/bin/bash
+SOCK="cockpit-pickers-$$"
+PASS=0; FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ $# -gt 1 ] && printf '       %s\n' "$2"; }
+
+TMP=$(mktemp -d)
+cleanup() { "$TM" -L "$SOCK" kill-server 2>/dev/null; rm -rf "$TMP"; }
+trap cleanup EXIT
+
+# --- a fixture world --------------------------------------------------------------
+ROOT="$TMP/repos"; mkdir -p "$ROOT/alpha" "$ROOT/beta"
+for r in alpha beta; do ( cd "$ROOT/$r" && git init -q . && git commit -q --allow-empty -m init ); done
+# a worktree under alpha, whose .git is a FILE
+( cd "$ROOT/alpha" && git worktree add -q -b wt ".claude/worktrees/wt" >/dev/null 2>&1 ) || true
+
+PROJ="$TMP/projects"; mkdir -p "$PROJ"
+enc() { printf '%s' "${1//[^A-Za-z0-9]/-}"; }
+mk_conv() {   # <cwd> <session-id> <first user message>
+    local d="$PROJ/$(enc "$1")"; mkdir -p "$d"
+    printf '%s\n' "{\"type\":\"user\",\"message\":{\"content\":\"$3\"}}" > "$d/$2.jsonl"
+}
+mk_conv "$ROOT/alpha" 11111111-1111-1111-1111-111111111111 "alpha first conversation"
+mk_conv "$ROOT/alpha" 22222222-2222-2222-2222-222222222222 "alpha second conversation"
+mk_conv "$ROOT/alpha/.claude/worktrees/wt" 33333333-3333-3333-3333-333333333333 "worktree conversation"
+mk_conv "$ROOT/beta"  44444444-4444-4444-4444-444444444444 "beta conversation"
+
+export CLAUDE_REPO_ROOTS="$ROOT"
+export CLAUDE_PROJECTS_DIR="$PROJ"
+
+# THE FIXTURE'S DIRECTORY NAMES START WITH A DASH, which is the point.
+first=$(ls "$PROJ" | head -1)
+case "$first" in -*) ok "fixture project dirs start with a dash, like the real ones" ;;
+                  *) bad "fixture is not reproducing the real encoding: $first" ;; esac
+
+# --- 1. repos: worktrees carry an owner, and never a NEW row ----------------------
+repos=$("$BASH5" "$REPO/claude/hooks/claude-repos.sh")
+n_wt=$(printf '%s\n' "$repos" | awk -F'\t' '$3 != ""' | wc -l | tr -d ' ')
+[ "$n_wt" -eq 1 ] && ok "the worktree is found, with its owner in column three" \
+                  || bad "expected 1 worktree row, got $n_wt" "$repos"
+
+rows=$("$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+printf '%s\n' "$rows" | grep -q '^new.*wt$' \
+  && bad "a worktree offered a NEW row" \
+  || ok "a worktree contributes no NEW row"
+
+# --- 2. RESUME groups by family ----------------------------------------------------
+# alpha's family is alpha PLUS its worktree: one row, counting three conversations.
+fam=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family"' | grep -c "$ROOT/alpha")
+[ "$fam" -eq 1 ] && ok "one RESUME row per repo family" || bad "expected 1 alpha family row, got $fam"
+cnt=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family" && $2=="'"$ROOT"'/alpha"{print $3}' | grep -oE '[0-9]+' | head -1)
+[ "${cnt:-0}" -eq 3 ] && ok "the family count includes the worktree's conversations ($cnt)" \
+                      || bad "family count is ${cnt:-0}, expected 3"
+
+# --- 3. the drill reaches the worktree ---------------------------------------------
+# This is the case that read as a LOST CONVERSATION on the Windows machine: Claude
+# Code keys sessions by cwd, so a worktree's live in their own directory and
+# `claude --resume` from the main repo never lists them.
+drill=$(CLAUDE_LAUNCHER_DRILL="$ROOT/alpha" "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+printf '%s\n' "$drill" | grep -q '33333333-3333-3333-3333-333333333333' \
+  && ok "the drill lists the worktree's conversation" \
+  || bad "the worktree conversation is unreachable" "$drill"
+printf '%s\n' "$drill" | grep -q '^back' && ok "the drill offers a way back up" || bad "no back row in the drill"
+printf '%s\n' "$drill" | grep -q '^new' && bad "the drill offered a NEW row" || ok "the drill offers nothing to start"
+
+# --- 4. titles are read, and the dash guard is what allows it ----------------------
+# A family row is labelled by the family's NEWEST conversation, whichever checkout
+# that belongs to -- so alpha's row reads "worktree conversation" here. Assert that
+# every family row carries SOME title from the fixture rather than naming one.
+n_titled=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family"' | grep -c 'conversation$')
+[ "$n_titled" -eq 2 ] && ok "both family rows carry a conversation title" \
+  || bad "only $n_titled of 2 family rows are titled -- the ls/grep dash guard is the usual cause" "$rows"
+
+# --- 5. the picker actually draws, driven through a real fzf ----------------------
+"$TM" -L "$SOCK" new-session -d -s p -x 200 -y 50 -c "$TMP"
+"$TM" -L "$SOCK" send-keys -t p "export CLAUDE_REPO_ROOTS='$ROOT' CLAUDE_PROJECTS_DIR='$PROJ'; $BASH5 '$REPO/claude/hooks/claude-launcher.sh' > $TMP/sel.out 2>$TMP/sel.err" Enter
+sleep 3
+screen=$("$TM" -L "$SOCK" capture-pane -p -t p)
+printf '%s' "$screen" | grep -q 'claude >' && ok "the launcher draws its prompt" \
+                                           || bad "the launcher did not draw" "$(printf '%s' "$screen" | tail -5)"
+printf '%s' "$screen" | grep -q 'RESUME' && ok "RESUME rows are on screen" || bad "no RESUME rows on screen"
+printf '%s' "$screen" | grep -q 'NEW' && ok "NEW rows are on screen" || bad "no NEW rows on screen"
+# The preview runs in fzf's own shell -- this is what --with-shell exists for.
+printf '%s' "$screen" | grep -qE 'On branch|No commits|## ' && ok "the preview rendered (git status)" \
+                                                            || bad "the preview is blank -- check --with-shell"
+# Esc closes.
+"$TM" -L "$SOCK" send-keys -t p Escape; sleep 2
+err=$(cat "$TMP/sel.err" 2>/dev/null | head -3)
+[ -z "$err" ] && ok "the picker ran with no errors on stderr" || bad "stderr from the picker" "$err"
+
+# --- 6. the menu's tmux payloads are real tmux commands ----------------------------
+# MEMBERSHIP IN THE FULL COMMAND LIST, not `list-commands <name>`: that EXITS 0 AND
+# PRINTS NOTHING for a command tmux does not have, so its status says nothing at all
+# about validity. Measured 2026-09-10 -- the same shape as the Windows machine's
+# `rename-tab --tab-id`, which exits 0 for an id that does not exist.
+#
+# BOTH NAMES COUNT. list-commands prints "set-option (set) ..." -- the parenthesised
+# alias is a real command name and the menu uses one (`set -g mouse`), so an
+# aliases-blind check would have reported the working table as broken.
+cmds="|$("$TM" list-commands | sed -E 's/^([a-z-]+)( \(([a-z-]+)\))?.*/\1|\3/' | tr '\n' '|')"
+bad_cmd=0
+while IFS='|' read -r kind payload rest; do
+    [ "$kind" = "tmux" ] || continue
+    cmd="${payload%% *}"
+    case "$cmds" in
+        *"|$cmd|"*) ;;
+        *) bad_cmd=$((bad_cmd+1)); bad "menu names a command tmux does not have: $cmd" ;;
+    esac
+done < <(grep '^tmux|' "$REPO/claude/hooks/claude-menu.sh")
+[ "$bad_cmd" -eq 0 ] && ok "every tmux payload in the menu is a real tmux command"
+
+# --- 7. both choosers exit after acting, and neither loops on success -------------
+# ANCHORED ON THE fzf --bind LINE, not on the string anywhere in the file. Both
+# scripts explain alt-a:abort in a comment, so a bare grep for it matched the PROSE
+# and stayed green with the binding deleted.
+for f in claude-switcher.sh claude-launcher.sh; do
+    grep -qE "^ *--bind '(alt-a|alt-s):abort'" "$REPO/claude/hooks/$f" \
+      && ok "$f carries its own close-again binding (a popup is modal)" \
+      || bad "$f has no alt-*:abort binding -- a second press cannot close it"
+done
+grep -q 'start:reload' "$REPO/claude/hooks/claude-switcher.sh" \
+  && grep -q -- '--no-scrape' "$REPO/claude/hooks/claude-switcher.sh" \
+  && ok "the switcher pairs a scrape-free first draw with start:reload" \
+  || bad "the switcher's two-phase draw is broken"
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]
