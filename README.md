@@ -177,7 +177,46 @@ identically on the same 115 frames.
   is safe as long as no empty field sits in the middle. Field order in
   `claude-live-panes.sh` is load-bearing for exactly this reason.
 
+## The dash trap
+
+Claude Code encodes a cwd into a project-directory name by replacing every
+non-alphanumeric character with a dash. On this machine every cwd starts with `/`,
+so **every project directory name starts with a dash**:
+
+```
+/Users/mk/projects/DevDash  ->  -Users-mk-projects-DevDash
+```
+
+Two commands in the launcher take those names as relative paths, and both read the
+first one as an option bundle and failed into `2>/dev/null`:
+
+| | symptom |
+|---|---|
+| `ls -t "${globs[@]}"` | `all` empty, so the RESUME group silently did not exist |
+| `grep -m1 -H ... "${missing[@]}"` | every file cached as having no title — and a *negative* cache entry is remembered, so it stayed broken |
+
+Both take `--` now. On the Windows machine the encoded names began with a drive
+letter (`C--Source-Code-...`), so neither could ever fire there. `tests/pickers-test.sh`
+builds its fixture with dash-leading directory names for exactly this reason.
+
 ## Status
+
+**Phase 2 is built and pinned.** `Alt a` switcher, `Alt s` launcher with the
+two-level RESUME, `Alt ?` menu, the repo scan and the popup bindings. The launcher
+builds its rows in **65ms** warm, against 604ms on the Windows machine, and the
+drill reaches a worktree's conversations — the case that read as a lost session
+there.
+
+The resolver is ~30 lines against 380, because a tmux popup is not a pane and so
+cannot be mistaken for the pane it covers. Every binding passes `#{pane_id}`, and
+the resolver **validates** it rather than trusting it, because whether tmux
+format-expands a `display-popup` command is verification step 2 and that still
+cannot be run without an attached client.
+
+**Not verified: popup geometry, and anything needing a keypress.** `display-popup`
+refuses without an attached client, so `tests/pickers-test.sh` drives the real fzf
+in a real *pane* instead. The picker logic is covered; the popup wrapper is
+MANUAL-TEST material.
 
 **Phase 1 is built and pinned.** Hooks, state files, discovery, the fleet renderer,
 the Stop breadcrumb, `settings.json`. `tests/hooks-test.sh` drives a recording tmux
@@ -208,5 +247,5 @@ here names it by absolute path in its shebang.
 Nothing is installed yet, so `~/projects/terminalSetup` is still the live system and
 is untouched.
 
-Phase 2 next: the pickers — `claude-switcher.sh` (`Alt a`),
-`claude-launcher.sh` (`Alt s`), `claude-repos.sh`, `claude-menu.sh`.
+Phase 3 next: the editor — one Neovim run as a server, a `--remote-ui` view per
+repo window, `Alt e`, and the global centre line.
