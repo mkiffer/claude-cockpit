@@ -93,7 +93,49 @@ shows a spinner while going silent. Each condition covers the other's blind
 spot. That correction is worth carrying into this port, and the marker regex
 must be re-measured against whatever `claude` version is current here.
 
+## macOS / tmux gotchas measured here
+
+Each of these contradicts or corrects something the handoff says. All measured on
+this machine, 2026-09-10.
+
+- **`~/.config/tmux/tmux.conf` beats `~/.tmux.conf`.** With both present on tmux
+  3.5a the XDG path wins. The handoff says to symlink `~/.tmux.conf`; on a machine
+  that already has an XDG config — this one does — that link is a silent no-op.
+  `install.sh` targets the XDG path.
+- **`pane-border-lines rounded` is not a valid value at any tmux version.** The
+  handoff lists it as a reason tmux must be ≥ 3.3. Typed at a prompt it answers
+  `unknown value: rounded` and exits 1; inside a config file the option is left at
+  `single` and *the parse does not abort*. `rounded` is valid for **popup** borders
+  only. Panes and popups match by colour instead, which was the actual goal. This
+  is why preflight checks that every `set` reads back as written, rather than only
+  that the file loads.
+- **`/bin/true` does not exist on macOS.** It is `/usr/bin/true`. The handoff's
+  fork-cost one-liner otherwise times 100 failed path lookups.
+- **`sed` is aliased to GNU `gsed` in the interactive shell here.** So `sed -i` at
+  the prompt behaves the GNU way, while the same line inside a script gets BSD
+  `/usr/bin/sed` and needs `-i ''`. Scripts must not rely on the alias; the test
+  rig uses `perl -pi -e`, which is the same either way.
+- **`display-popup` needs an attached client.** It answers `no current client` and
+  exits non-zero without one, and a client cannot be attached from a non-interactive
+  agent session — which is why day-one probes 1–4 are still unrun.
+
 ## Status
 
-Phase 0 not started. Blocked on the Windows reference repo, which the handoff
-makes a precondition for every phase.
+**Phase 0 is built and pinned.** `tmux/tmux.conf`, `claude/hooks/claude-theme.sh`,
+`install.sh`, `tests/preflight.sh`, and `tests/BROKEN-ON-PURPOSE.md` — the record of
+every check being made to fail on purpose.
+
+Preflight passes except for four genuinely missing prerequisites:
+
+```bash
+brew install bash fd && brew upgrade git-delta && brew install --cask font-caskaydia-cove-nerd-font
+```
+
+`install.sh` refuses to do anything until brew bash exists, because every script
+here names it by absolute path in its shebang.
+
+Nothing is installed yet, so `~/projects/terminalSetup` is still the live system and
+is untouched.
+
+Phase 1 next: `claude-status.sh`, `settings.json`, `claude-fleet-update.sh`,
+`claude-live-panes.sh`.

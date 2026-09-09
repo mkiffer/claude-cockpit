@@ -1,0 +1,150 @@
+#!/opt/homebrew/bin/bash
+# The one palette, for everything this repo draws in a terminal.
+#
+# SOURCE THIS, DO NOT EXECUTE IT:  . "$hooks/claude-theme.sh"
+# Sourcing costs no process. Running it as `bash claude-theme.sh` would cost one
+# and set nothing in the caller.
+#
+# On macOS a process creation is ~2ms rather than the ~70ms that took the Windows
+# machine down twice, so this is hygiene rather than fear -- but the shape is still
+# right, and claude-fleet-update.sh's header says why.
+#
+# Why a file rather than FZF_DEFAULT_OPTS in a shell rc: the pickers are started by
+# tmux `display-popup` and `run-shell`, which inherit the tmux SERVER's environment
+# rather than your interactive shell's. Anything exported in .zshrc would never
+# arrive.
+#
+# Tokyo Night Storm. The same hexes are set in six other places that cannot source
+# a bash file -- keep them in step, and tests/preflight.sh asserts that they are:
+#   * iTerm2 profile     the ANSI-16 table everything else resolves against
+#   * tmux               tmux/tmux.conf
+#   * neovim             nvim/lua/plugins/colorscheme.lua
+#   * fleet bar          claude/hooks/claude-fleet-update.sh   (sources nothing)
+#   * Claude status line claude/statusline-command.sh          (runs per TUI render)
+#   * review preview     claude/hooks/claude-diff-preview.sh   (delta flags)
+#   * Claude Code TUI    claude/themes/tokyonight-storm.json
+
+# Sourced more than once per process on the picker paths (claude-lib.sh pulls it
+# in, and claude-lib.sh is itself sourced twice on the diff path). Do it once.
+[ -n "${CLAUDE_THEME_LOADED:-}" ] && return 0
+CLAUDE_THEME_LOADED=1
+
+CT_BG='#24283b'        # terminal background
+CT_BG_DARK='#1f2335'   # sidebars, popups
+CT_BG_HL='#292e42'     # current line
+CT_SELECTION='#364a82' # visual selection, active tab
+CT_FG='#c0caf5'        # body text
+CT_FG_DARK='#a9b1d6'   # secondary text
+CT_DIM='#737aa2'       # READABLE dim -- see the note below
+CT_COMMENT='#565f89'   # genuinely inert text
+CT_GUTTER='#3b4261'
+CT_BORDER='#414868'    # unfocused pane frame
+
+CT_BLUE='#7aa2f7'      # focus / primary
+CT_CYAN='#7dcfff'      # info / prompt
+CT_MAGENTA='#bb9af7'   # pointer / accent
+CT_GREEN='#9ece6a'     # success
+CT_YELLOW='#e0af68'
+CT_ORANGE='#ff9e64'    # attention
+CT_RED='#f7768e'       # error
+
+# On dim: the fleet indicator used #808080, which MANUAL-TEST-RUN-2026-09-04.md and
+# NEXT-SESSION.md both logged as unreadable against the bar. CT_DIM is the
+# replacement and is meant to stay legible; CT_COMMENT is the darker one and is
+# only for text nobody needs to read.
+
+# Truecolor SGR from a hex string, ASSIGNED to a named variable:
+#     ct_setfg CT_SGR_BLUE "$CT_BLUE"
+# printf -v and $(( )) are builtins, so this forks nothing. Do NOT reach for the
+# obvious  VAR=$(ct_fg ...)  instead: a command substitution is a subshell, which on
+# this machine is a real process, and these run on the statusline path once per
+# prompt. Process pressure is what took the machine down twice; see the header of
+# claude-fleet-update.sh.
+ct_setfg() {
+    local h=${2#\#}
+    printf -v "$1" '\033[38;2;%d;%d;%dm' \
+        "$((16#${h:0:2}))" "$((16#${h:2:2}))" "$((16#${h:4:2}))"
+}
+
+# The same thing for a caller that genuinely wants it on stdout.
+ct_fg() {
+    local h=${1#\#}
+    printf '\033[38;2;%d;%d;%dm' "$((16#${h:0:2}))" "$((16#${h:2:2}))" "$((16#${h:4:2}))"
+}
+
+printf -v CT_RESET '\033[0m'
+printf -v CT_BOLD  '\033[1m'
+printf -v CT_ESC   '\033'
+ct_setfg CT_SGR_FG      "$CT_FG"
+ct_setfg CT_SGR_DIM     "$CT_DIM"
+ct_setfg CT_SGR_COMMENT "$CT_COMMENT"
+ct_setfg CT_SGR_BLUE    "$CT_BLUE"
+ct_setfg CT_SGR_CYAN    "$CT_CYAN"
+ct_setfg CT_SGR_MAGENTA "$CT_MAGENTA"
+ct_setfg CT_SGR_GREEN   "$CT_GREEN"
+ct_setfg CT_SGR_YELLOW  "$CT_YELLOW"
+ct_setfg CT_SGR_ORANGE  "$CT_ORANGE"
+ct_setfg CT_SGR_RED     "$CT_RED"
+
+# The shared empty-state screen for the pickers.
+#
+# One contract everywhere:  any key refreshes, Esc or q closes.
+# It used to be three different ones -- the switcher refreshed on Esc and closed
+# only on q, the diff picker closed on literally any key, and the launcher never
+# waited at all -- so the same empty pane taught you three different reflexes.
+#
+# Returns 0 to refresh, 1 to close.
+ct_empty_state() {
+    printf '%s\n  %s%s%s\n\n  %sany key refreshes, Esc or q closes.%s\n' \
+        "${CT_ESC}[H${CT_ESC}[2J" \
+        "$CT_SGR_DIM" "$1" "$CT_RESET" \
+        "$CT_SGR_COMMENT" "$CT_RESET"
+    local k
+    # A bare `read` returns non-zero at EOF but still assigns; here EOF means no
+    # terminal, so closing is right. Guard the return value, not the assignment.
+    read -r -n 1 k || return 1
+    case "$k" in
+        q | Q | "$CT_ESC") return 1 ;;
+    esac
+    return 0
+}
+
+# Shared fzf appearance and keys, as an array so it expands without word-splitting:
+#     fzf "${CLAUDE_FZF_OPTS[@]}" --prompt='...' ...
+#
+# BORDERS: the pickers deliberately draw none of their own. Every picker opens inside
+# a tmux popup, whose `popup-border-lines rounded` frame is already themed, so an fzf
+# border would be a second box inside the first -- and in the diff picker, delta's
+# file decoration would make a third. TMUX owns the outer frame (zellij did on the
+# Windows machine); fzf only divides its own list from its preview, with a left rule.
+#
+# bg and gutter are -1 (inherit) rather than a literal hex so the picker always sits
+# flat on whatever pane background it was opened in.
+CLAUDE_FZF_OPTS=(
+    --reverse
+    --highlight-line
+    --border=none
+    --info=inline-right
+    --pointer='▌'
+    --marker='▐'
+    --scrollbar='▏'
+    --color="bg:-1,gutter:-1,fg:${CT_FG},hl:${CT_BLUE}"
+    --color="bg+:${CT_BG_HL},fg+:${CT_FG},hl+:${CT_BLUE}"
+    --color="prompt:${CT_CYAN},pointer:${CT_MAGENTA},marker:${CT_GREEN},spinner:${CT_MAGENTA}"
+    --color="header:${CT_BLUE},info:${CT_COMMENT},border:${CT_BORDER},label:${CT_FG},query:${CT_FG}"
+    # ctrl-/ is the toggle in most terminals; some send ctrl-_ for the same chord.
+    --bind='ctrl-/:toggle-preview'
+    --bind='ctrl-_:toggle-preview'
+    # Preview paging. This costs fzf's default ctrl-u (clear the query), which is a
+    # fair trade here: these queries are a repo name or a filename, and before this
+    # there was no way to page a preview in any picker at all.
+    --bind='ctrl-d:preview-page-down'
+    --bind='ctrl-u:preview-page-up'
+)
+
+# One preview geometry for every picker that has a preview. These were 55% / 60% /
+# 70% with two different narrow-terminal breakpoints.
+CLAUDE_FZF_PREVIEW='right:65%,<80(up:70%),border-left'
+
+# One header grammar: "<what Enter does> - <what Esc does>[ - extras]".
+CLAUDE_FZF_KEYHINT='ctrl-/ preview, ctrl-r reload'
