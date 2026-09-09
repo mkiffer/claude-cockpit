@@ -119,7 +119,78 @@ this machine, 2026-09-10.
   exits non-zero without one, and a client cannot be attached from a non-interactive
   agent session — which is why day-one probes 1–4 are still unrun.
 
+## The working marker, measured here
+
+The one fact in the handoff that could not be ported. It was measured against
+Claude Code **2.1.267**; this machine runs **2.1.236** and the TUI differs.
+Re-derived from 115 one-second captures of two live turns, 2026-09-10.
+
+| Pattern | Missed working | False positives |
+|---|---|---|
+| the handoff's regex | 24 / 57 | 0 / 56 |
+| + `· N shells still running` | 13 / 57 | 0 / 56 |
+| + the bare spinner row (**shipped**) | **8 / 57** | 0 / 56 |
+
+Two markers the Windows tree has never seen: the bare first-second spinner
+(`✢ Tomfoolering…`, before the counter appears), and **`· N shells still
+running`** — the only thing separating `✻ Baked for 13s · 1 shell still running`
+(working) from `✻ Worked for 5s` (done). `esc to interrupt` appeared in **zero** of
+115 frames; it is kept in the pattern only so a Claude Code upgrade does not
+silently lose it.
+
+**The eight residual misses are one continuous stretch, and they are the finding.**
+During plain text streaming the TUI shows *no marker at all* — the row is simply
+absent. So no pattern can reach zero, and the screen can never be the working
+signal on its own:
+
+| | heartbeat | screen | |
+|---|---|---|---|
+| streaming | fresh | silent | working |
+| thinking | stale | loud | working |
+| interrupted | stale | silent | **demote** |
+
+Hooks promote; the screen may only demote, and only when the heartbeat agrees.
+Each witness covers the other's blind spot. That is what the `MessageDisplay`
+heartbeat buys, and it is a knowing exception to rule 5 taken with the number in
+hand: **~11ms per bash-5 hook here against ~70ms on the machine the rule came
+from**, and nothing at all when nothing is working.
+
+Matched with bash's own `[[ =~ ]]`, not `grep` — `grep` on this machine resolves
+to **ugrep 7.8.4**, while a hook under tmux's environment could get BSD
+`/usr/bin/grep` instead. Bash's ERE is one engine, spawns no process, and scored
+identically on the same 115 frames.
+
+## Two more things the handoff assumes that are not true here
+
+- **Claude Code 2.1.236 sets no terminal title that reaches tmux.** Measured across
+  a whole turn: `#{pane_title}` stayed at the shell's own hostname while
+  `#{pane_current_command}` did change to `claude`. The settings schema has
+  `terminalTitleFromRename`, so the feature exists — it appears to postdate this
+  build, and homebrew-cask has no newer one. Discovery does not need it (it keys on
+  the state file and the command name, which fixes their finding 11 by
+  construction), but **Phase 5's tab labelling has no source** until Claude Code is
+  newer.
+- **tmux escapes control characters in `-F` output.** A raw US (0x1f) separator
+  comes back as the four literal characters `\037`, so a non-printable field
+  separator is not available. The useful half: a tab inside a window name or path
+  is escaped too, so a real tab can never appear *inside* a field — tab-splitting
+  is safe as long as no empty field sits in the middle. Field order in
+  `claude-live-panes.sh` is load-bearing for exactly this reason.
+
 ## Status
+
+**Phase 1 is built and pinned.** Hooks, state files, discovery, the fleet renderer,
+the Stop breadcrumb, `settings.json`. `tests/hooks-test.sh` drives a recording tmux
+stub, because the claims that matter are about calls that must *not* happen.
+
+**Not yet done: the two-instance acceptance run end to end.** The individual pieces
+are each verified — the renderer draws `👀 2` against two real Claude sessions, and
+discovery finds both and excludes a plain shell — but a full
+`👀 2 → ●1 👀 1 → ✅ label` cycle through this repo's own `settings.json` has not
+been observed. Isolating it behind `CLAUDE_CONFIG_DIR` kept failing for unrelated
+reasons (lost auth, a turn that ended in 0s), and running it for real means
+cutting over from `~/projects/terminalSetup`. **That is the first item after
+cutover**, not something to assume.
 
 **Phase 0 is built and pinned.** `tmux/tmux.conf`, `claude/hooks/claude-theme.sh`,
 `install.sh`, `tests/preflight.sh`, and `tests/BROKEN-ON-PURPOSE.md` — the record of
@@ -137,5 +208,5 @@ here names it by absolute path in its shebang.
 Nothing is installed yet, so `~/projects/terminalSetup` is still the live system and
 is untouched.
 
-Phase 1 next: `claude-status.sh`, `settings.json`, `claude-fleet-update.sh`,
-`claude-live-panes.sh`.
+Phase 2 next: the pickers — `claude-switcher.sh` (`Alt a`),
+`claude-launcher.sh` (`Alt s`), `claude-repos.sh`, `claude-menu.sh`.
