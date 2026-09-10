@@ -145,7 +145,7 @@ if [ ! -r "$THEME" ]; then
 else
     for carrier in tmux/tmux.conf nvim/lua/plugins/colorscheme.lua \
                    claude/hooks/claude-fleet-update.sh claude/statusline-command.sh \
-                   claude/hooks/claude-diff-preview.sh claude/themes/tokyonight-storm.json; do
+                   claude/hooks/claude-diff-preview.sh; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
         stray=0
@@ -154,6 +154,30 @@ else
         done
         [ "$stray" -eq 0 ] && ok "theme: $carrier agrees with claude-theme.sh"
     done
+
+    # THE CLAUDE CODE TUI THEME IS CHECKED DIFFERENTLY, and deliberately so. It is
+    # the one carrier that DERIVES colours rather than only naming them: every
+    # *Shimmer key is a lightened twin of the colour beside it, the diff keys are
+    # blended backgrounds, and three keys use Tokyo Night colours that the
+    # eighteen-colour subset in claude-theme.sh does not carry at all. Checking
+    # "every hex is in the palette" here would fail on 20 of 36 correct values, so
+    # the check names the derived CATEGORIES and asserts everything else is core.
+    # A new stray colour outside those categories still fails.
+    T="$REPO/claude/themes/tokyonight-storm.json"
+    if [ ! -r "$T" ]; then
+        skip "theme: claude/themes/tokyonight-storm.json not built yet"
+    else
+        stray=0
+        while IFS=$'\t' read -r k v; do
+            case "$k" in
+                *Shimmer|*Shimmer_*|*_shimmer|diff*|*BackgroundColor|*BackgroundHover) continue ;;
+                bashBorder|pink_FOR_SUBAGENTS_ONLY|rainbow_violet|planMode|fastMode) continue ;;
+            esac
+            case "$v" in \#*) ;; *) continue ;; esac
+            grep -q -i -- "$v" "$THEME" || { stray=$((stray+1)); bad "theme: TUI key $k = $v is not in claude-theme.sh"; }
+        done < <(jq -r '.overrides | to_entries[] | "\(.key)\t\(.value)"' "$T")
+        [ "$stray" -eq 0 ] && ok "theme: the TUI theme's non-derived keys agree with claude-theme.sh"
+    fi
 fi
 
 # --- 5. hooks that must not exist -----------------------------------------------

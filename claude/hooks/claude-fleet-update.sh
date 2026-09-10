@@ -27,6 +27,13 @@
 # be a cat.
 # ---------------------------------------------------------------------------------
 
+# The locale, before anything else. This script sources nothing (its rate gate has
+# to stay ahead of every statement), so it cannot get this from claude-lib.sh --
+# and it captures panes and matches a multibyte regex, both of which need UTF-8
+# character semantics. The long form of why is in claude-lib.sh; the short form is
+# that tmux returns different bytes under LC_ALL=C. An export is a builtin.
+export LC_ALL=C.UTF-8
+
 dir="$HOME/.claude/status"
 cache="$dir/.rendered"
 gate="$dir/.next-update"

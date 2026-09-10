@@ -24,6 +24,15 @@ set -u
 . "${BASH_SOURCE[0]%/*}/claude-lib.sh"
 claude_dirs
 
+# TMUX PANES ONLY, AND THIS LINE IS THE WHOLE OF THAT RULE.
+#
+# Every consumer of a state file needs the pane: discovery matches on it, the
+# renderer joins on it, the switcher jumps to it. A session outside tmux -- the
+# desktop app, a bare terminal -- has no $TMUX_PANE, so its row could never be used
+# by anything, and writing one would leave a file per session forever with nothing
+# able to read it. Exiting here is cheaper than filtering it out in four places.
+[ -n "${TMUX_PANE:-}" ] || exit 0
+
 state="${1:-}"
 case "$state" in
     idle|running|permission|done|clear) ;;

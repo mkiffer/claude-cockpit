@@ -14,6 +14,29 @@ CLAUDE_LIB_LOADED=1
 CLAUDE_HOOKS="${BASH_SOURCE[0]%/*}"
 . "$CLAUDE_HOOKS/claude-theme.sh"
 
+# THE LOCALE IS FORCED, AND IT IS LOAD-BEARING -- MEASURED, NOT PRECAUTIONARY.
+#
+# `tmux list-panes -F` SANITISES ITS OWN OUTPUT ACCORDING TO THE LOCALE. With
+# LC_ALL=C (or no locale set at all) a TAB in a format string comes back as an
+# UNDERSCORE; under any UTF-8 locale the same call returns a real tab. Measured
+# 2026-09-10, both directions, same tmux 3.5a, same format, same server:
+#
+#   LC_ALL=C          -> %0_claude_claude_/Users/mk/projects/x_
+#   LC_CTYPE=C.UTF-8  -> %0\tclaude\tclaude\t/Users/mk/projects/x\t
+#
+# So under C the whole row read as ONE field, discovery matched nothing, and the
+# fleet bar drew "claude idle" with a live instance on screen -- no error anywhere.
+#
+# THIS IS NOT HYPOTHETICAL FOR THIS TREE. A tmux popup and a `#()` status command
+# inherit the tmux SERVER'S environment, not an interactive shell's, and nothing
+# guarantees that carries a locale. The same applies to the working-marker regex in
+# CLAUDE_WORKING_RE, which anchors on a multibyte glyph and needs UTF-8 character
+# semantics rather than byte semantics.
+#
+# C.UTF-8 rather than en_US.UTF-8: UTF-8 encoding with locale-neutral collation, so
+# nothing here starts sorting or casing by region. Both exist on this machine.
+export LC_ALL=C.UTF-8
+
 CLAUDE_DIR="$HOME/.claude/status"
 CLAUDE_MARKERS="$CLAUDE_DIR/markers"
 CLAUDE_HB="$CLAUDE_DIR/hb"

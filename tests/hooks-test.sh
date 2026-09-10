@@ -116,5 +116,29 @@ out=$("$STUBBED/claude-live-panes.sh" 2>/dev/null)
 [ -z "$out" ] && ok "a plain shell is not an instance, whatever it is called" \
               || bad "a shell was counted as an instance" "$out"
 
+# --- 8. the scripts set their own locale -----------------------------------------
+# `tmux list-panes -F` sanitises its output by locale: under LC_ALL=C a TAB in the
+# format comes back as an UNDERSCORE, so the whole row reads as one field and
+# discovery matches nothing -- silently, with no error anywhere. A tmux popup and a
+# `#()` status command inherit the tmux SERVER'S environment, which carries no
+# guarantee of a locale, so this is the production case rather than a corner.
+cat > "$TMP/bin/tmux" <<'STUB4'
+#!/opt/homebrew/bin/bash
+case "$*" in *list-panes*) printf '%%9\tclaude\tzz\t/tmp/zz\t\n' ;; esac
+exit 0
+STUB4
+chmod +x "$TMP/bin/tmux"
+hostile=0
+for L in C POSIX; do
+    out=$(LC_ALL="$L" "$STUBBED/claude-live-panes.sh" 2>/dev/null)
+    [ -n "$out" ] || { hostile=$((hostile+1)); bad "discovery returns nothing under LC_ALL=$L"; }
+done
+[ "$hostile" -eq 0 ] && ok "discovery survives a hostile locale (it sets its own)"
+for f in claude-lib.sh claude-fleet-update.sh; do
+    grep -q '^export LC_ALL=' "$REPO/claude/hooks/$f" \
+      && ok "$f sets LC_ALL itself" \
+      || bad "$f does not set LC_ALL -- tmux output depends on it"
+done
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

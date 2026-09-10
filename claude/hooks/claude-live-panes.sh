@@ -74,7 +74,14 @@ done
 # half of that fact is the other direction -- a tab inside a window name or a path
 # is escaped to \011 too, so a real tab can never appear inside a field and
 # tab-splitting is safe as long as no empty field sits in the middle.
-rows=$(ctmux list-panes -a -F '#{pane_id}	#{pane_current_command}	#{window_name}	#{pane_current_path}	#{@claude-role}')
+# THE SEPARATOR IS BUILT, NOT TYPED. A literal tab in this file is one careless
+# edit from becoming something else: the agent tooling that maintains this repo
+# turns a real tab in a command string into an UNDERSCORE, which produced a
+# format that split into one field and a discovery pass that found nothing --
+# and looked exactly like a tmux bug for half an hour. No file here should
+# depend on a literal tab surviving; $'\t' is four safe characters.
+T=$'\t'
+rows=$(ctmux list-panes -a -F "#{pane_id}${T}#{pane_current_command}${T}#{window_name}${T}#{pane_current_path}${T}#{@claude-role}")
 [ -n "$rows" ] || exit 0
 
 out=""
