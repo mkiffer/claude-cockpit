@@ -22,7 +22,13 @@ ok()  { PASS=$((PASS+1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ $# -gt 1 ] && printf '       %s\n' "$2"; }
 
 TMP=$(mktemp -d)
-cleanup() { "$TM" -L "$SOCK" kill-server 2>/dev/null; rm -rf "$TMP"; }
+# A tmux socket FILE outlives the server it belonged to -- kill-server does not
+# unlink it, so a rig without this line leaves one per run in /tmp/tmux-$UID forever.
+cleanup() {
+    "$TM" -L "$SOCK" kill-server 2>/dev/null
+    rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK"
+    rm -rf "$TMP"
+}
 trap cleanup EXIT
 
 # --- a fixture world --------------------------------------------------------------

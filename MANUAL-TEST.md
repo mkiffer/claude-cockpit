@@ -3,14 +3,23 @@
 Everything that needs a keyboard, or an attached tmux client. `bash tests/preflight.sh`
 covers the rest; run it first and only come here if it is clean.
 
-Two things genuinely cannot be checked without you:
+What genuinely needs you has shrunk, and it is worth saying what changed. A tmux
+client **can** be attached without a keyboard — `expect` spawns a pty and becomes the
+terminal `tmux attach` insists on (`tests/attach-client.exp`), and `send -- "\033a"`
+puts a real `Alt-a` through the key tables. So the day-one probes 1–4 are answered in
+`README.md`, popups have been opened and measured, and `tests/editor-test.sh` drives
+the whole editor flow against a real client.
 
-- **`display-popup` needs an attached client.** It answers `no current client` and
-  exits non-zero otherwise, so every popup in this setup — `Alt a`, `Alt s`,
-  `Alt ?` — is unverified. `tests/pickers-test.sh` drives the same pickers in a
-  real *pane*, so the picker logic is covered and the popup wrapper is not.
-- **The two-instance fleet cycle** has never been observed end to end through this
-  repo's own `settings.json`.
+What is left for you:
+
+- **iTerm2's `Option` key.** tmux receiving `Esc a` as `M-a` is measured; iTerm2
+  actually *sending* `Esc+` when you press Option is a setting on your machine and
+  nothing here can press a physical key.
+- **Whether it feels right.** Widths, colours, whether the centre line lands where
+  your eye wants it, whether `Alt e` goes where your hand expects.
+- **The two-instance fleet cycle**, which has never been observed end to end through
+  this repo's own `settings.json`.
+- **`Alt d`**, once Phase 4 exists.
 
 Tick these in order. Where a step fails, `bash tests/doctor.sh` first — its job is
 to tell "this is broken" from "this state is stale".
@@ -33,26 +42,16 @@ to tell "this is broken" from "this state is stale".
 - [ ] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
       native tabs: no status bar, no popups, none of this works.
 
-## Round 1 — the day-one probes the agent could not run
+## Round 1 — the one probe that still needs a finger
 
-In a tmux pane, with the new config loaded.
+Probes 2, 3 and 4 are **done** — see the day-one table in `README.md` and "A client
+without a keyboard". Only the physical keyboard is left.
 
 - [ ] `tmux bind -n M-a display-message 'M-a arrived'` then press **Option-a** →
       the message appears. (This temporarily shadows the switcher; reload with
-      `Alt Space r` after.)
+      `Alt Space r` after.) If nothing happens, iTerm2 is sending `å` and Round 0's
+      **Left Option key: `Esc+`** is not set.
 - [ ] `tmux bind -n M-Space display-message 'M-Space arrived'` then **Option-space**.
-- [ ] `tmux display-popup -E 'echo "TMUX_PANE=$TMUX_PANE"; tmux display -p "active=#{pane_id}"; read'`
-      → **record both values.** This is verification step 2. The bindings pass
-      `#{pane_id}` explicitly so nothing depends on the answer, but it should be
-      written down.
-- [ ] With that popup open, press **Option-a**. Expected: the popup does *not*
-      close, because a popup is modal and root bindings do not fire. If it *does*
-      close, the `alt-a:abort` toggles inside fzf are redundant.
-- [ ] `tmux display-popup -E -x P -y 0 -w '#{pane_width}' -h '#{pane_height}' 'tput cols; tput lines; read'`
-      → the popup should cover the current pane exactly. This is the geometry
-      `Alt d` will use in Phase 4.
-
-Record the answers at the top of `README.md`.
 
 ## Round 2 — the fleet bar
 
@@ -90,6 +89,41 @@ Record the answers at the top of `README.md`.
       window appears, named `<repo>~2`. It must not navigate to the existing one.
 - [ ] **`Alt ?`** → the menu. Enter on `next window` actually switches window.
 
+## Round 3b — the editor
+
+Nothing here creates the `edit` window at session start yet (see README, "What
+still has no creator"), so the first press is also the test of the creation path.
+
+- [ ] In a repo window with `claude` running, **`Alt e`** → an `edit` window appears
+      holding one Neovim, and an editor **view** opens beside the conversation. The
+      keyboard ends up in the view. The `edit` window sits immediately after `main`.
+- [ ] **`Alt e`** again → the editor goes away and the conversation fills the window.
+      It is a **zoom**: `tmux display -p '#{window_zoomed_flag}'` says `1`, and the
+      view pane is still in `list-panes`. If the view was *closed*, that is the bug
+      this shape exists to avoid.
+- [ ] **`Alt e`** once more → back in the editor, unzoomed, same buffers.
+- [ ] Open a second repo window and press `Alt e` there. **Both views are the same
+      Neovim**: `:tabs` in either lists both repos, and `nvim_list_uis()` reports
+      three UIs (the `edit` window plus two views).
+- [ ] **`Alt ,`** twice → the centre line moves left in **every** window at once, not
+      just the one you are in. `Alt .` walks it back.
+- [ ] Keep pressing `Alt .`: it stops with Claude at 110 content columns. Keep
+      pressing `Alt ,`: it stops with the editor at 60. Neither key ever leaves the
+      editor at a width that makes Claude Code's diff panel disappear.
+- [ ] Open a **third** repo window while the line is off its default → its view
+      arrives already on the current target, not at tmux's 50/50.
+- [ ] In the `edit` window, **`Alt e`** → back to the pane you last came from.
+- [ ] **`:qa` in the editor** → the `edit` window and *every* view close together.
+      Then `Alt e` in a repo window rebuilds all of it: the editor, and a fresh view
+      beside that conversation. *This is the case that was unrecoverable on the
+      Windows machine — if the second press does nothing, the no-editor gate in
+      `claude-split.sh` has regressed.*
+- [ ] `bash tests/doctor.sh` → under **the editor**, the socket reads `answering`,
+      the centre percentage matches what you set, and every view is listed.
+- [ ] Kill the editor rudely (`pkill -9 -f 'nvim --listen'`), then `Alt e`. Doctor
+      should have said `STALE` in between, and the press should still bring an editor
+      back — the stale socket is cleared rather than worked around.
+
 ## Round 4 — keys
 
 - [ ] `Alt h` / `Alt l` move between panes, and **cross to the previous/next window**
@@ -101,6 +135,10 @@ Record the answers at the top of `README.md`.
 - [ ] **Nothing on Ctrl reaches tmux.** Inside Claude Code, `Ctrl b`, `Ctrl s`,
       `Ctrl o`, `Ctrl h` all behave as the application expects.
 - [ ] `Ctrl n` / `Ctrl p` move the cursor inside every picker.
+- [ ] **`Ctrl s` saves in Neovim**, in the view as well as in the `edit` window —
+      nothing on Ctrl is bound at the multiplexer, which is the whole reason for it.
+- [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt ?`** menu, and running
+      them from there does the same thing as the key.
 
 ## Round 5 — theme
 

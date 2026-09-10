@@ -272,19 +272,24 @@ open_window() {
         free="$name~$n"; n=$((n + 1))
         [ "$n" -gt 99 ] && return 1
     done
-    ctmux new-window -n "$free" -c "$path" || return 1
+    # BY ID FROM HERE ON. A window NAME is a display label -- claude-live-panes.sh
+    # rewrites it to "<alias>: <topic>" as soon as the first hook fires -- so a name
+    # captured now can name a different window by the time the split is built.
+    local wid
+    wid=$(ctmux new-window -n "$free" -c "$path" -P -F '#{window_id}') || return 1
+    [ -n "$wid" ] || return 1
     # A window name is ours from here: automatic-rename would overwrite it with the
     # running command on the next redraw.
-    ctmux set -w -t "$free" automatic-rename off
+    ctmux set -w -t "$wid" automatic-rename off
     # The shell in a brand-new pane is not ready to accept input instantly.
     sleep 1
-    ctmux send-keys -t "$free" "$cmd" Enter
+    ctmux send-keys -t "$wid" "$cmd" Enter
 
     # THE EDITOR COMES UP WITH THE WINDOW, which is what makes the split permanent
-    # rather than a thing you press for. Never fatal: a window with a conversation
-    # and no editor is a working window, and Alt e builds the view on demand.
-    # Not built until Phase 3.
-    [ -x "$HOOKS/claude-split.sh" ] && "$HOOKS/claude-split.sh" >/dev/null 2>&1 || :
+    # rather than a thing you press for. Never fatal: a window with a conversation and
+    # no editor is a working window, and Alt e builds the view on demand -- which is
+    # exactly what happens the first time, before any editor exists at all.
+    [ -x "$HOOKS/claude-split.sh" ] && "$HOOKS/claude-split.sh" "$wid" >/dev/null 2>&1 || :
 }
 
 while :; do

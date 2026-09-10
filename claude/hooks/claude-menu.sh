@@ -24,7 +24,8 @@ TAB=$'\t'
 
 # kind | payload | group | keys | label
 #   tmux -> ctmux <payload>
-#   pick -> run that script here, in this popup
+#   pick -> run that script here, in this popup (it draws; it needs this tty)
+#   hook -> run <script> <args> and close (it draws nothing; the popup is in the way)
 #
 # `read -d ''` into a variable, not `cat`: cat is a process creation for a fixed
 # table. read returns non-zero at end of input having assigned the whole heredoc,
@@ -40,6 +41,8 @@ tmux|last-pane|NAVIGATION|Alt Space ;|back to the previous pane
 tmux|last-window|NAVIGATION|Alt Space '|back to the previous window
 pick|claude-diff.sh|TOGGLES|Alt d|review changed files (press again to close)
 pick|claude-edit-toggle.sh|TOGGLES|Alt e|editor: show it beside the conversation / hide it
+hook|claude-divider.sh right|TOGGLES|Alt .|centre line right -- Claude gains, the editor gives
+hook|claude-divider.sh left|TOGGLES|Alt ,|centre line left -- the editor gains, Claude gives
 tmux|resize-pane -Z|TOGGLES|Alt Space z|zoom this pane
 tmux|set -g mouse|TOGGLES|-|mouse mode
 tmux|copy-mode|MODES|Alt Space s|scroll / copy mode
@@ -80,5 +83,11 @@ case "$kind" in
         # Drawn HERE, in this popup, which already has a tty. Not built yet in an
         # early phase, so missing is not an error.
         [ -x "$HOOKS/$payload" ] && exec "$HOOKS/$payload" "$ORIGIN" ;;
+    hook)
+        # Deliberate word splitting: the payload is a script name and its arguments.
+        # shellcheck disable=SC2086
+        set -- $payload
+        script="$1"; shift
+        [ -x "$HOOKS/$script" ] && "$HOOKS/$script" "$@" >/dev/null 2>&1 ;;
 esac
 exit 0

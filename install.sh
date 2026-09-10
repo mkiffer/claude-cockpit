@@ -82,7 +82,13 @@ printf '\n'
 # has ~/.config/tmux/tmux.conf is a silent no-op.
 mkdir -p ~/.config/tmux
 link tmux/tmux.conf                ~/.config/tmux/tmux.conf
-link nvim                          ~/.config/nvim
+# nvim/ IS DELIBERATELY NOT LINKED, and after Phase 3 that is a decision rather than
+# a gap. The repo's nvim/ holds one file -- lua/claude/init.lua, the RPC entry point --
+# and claude-edit.sh INJECTS it with `--cmd "lua package.preload['claude'] = ..."`
+# rather than finding it on the runtimepath, so the editor works with whatever config
+# is live. ~/.config/nvim here is the user's own NvChad; linking a two-file tree over
+# it, or into place on a machine that has no config at all, would replace a working
+# editor with a bare one. The LazyVim tree of Phase 5 is a separate decision.
 link claude/hooks                  ~/.claude/hooks
 link claude/statusline-command.sh  ~/.claude/statusline-command.sh
 link claude/themes                 ~/.claude/themes

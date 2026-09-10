@@ -17,12 +17,16 @@ The handoff's six verification steps. Later decisions cite these.
 
 | # | Fact | Result |
 |---|---|---|
-| 1 | Alt reaches tmux as Meta | **not yet run** — needs a keyboard |
-| 2 | `$TMUX_PANE` inside a popup | **not yet run** — `display-popup` needs an attached client |
-| 3 | Root-table bindings while a popup is open | **not yet run** — needs a keyboard |
-| 4 | Popup geometry from formats | **not yet run** — needs an attached client |
+| 1 | Alt reaches tmux as Meta | **yes** — `Esc a` from a client fires `bind -n M-a`. iTerm2's Option→`Esc+` setting is still the human half |
+| 2 | `$TMUX_PANE` inside a popup | **EMPTY.** `tmux display -p '#{pane_id}'` there answers `%0`, the pane the popup covers |
+| 3 | Root-table bindings while a popup is open | **they do not fire.** Two `M-a` presses, one popup; the second went to the popup |
+| 4 | Popup geometry from formats | **`-w '#{pane_width}'` is rejected** — `height invalid`, exit 1. Numbers only, and the border costs 2 |
 | 5 | `tmux list-panes -a -F` (full field set, 2 panes) | **~6ms** (10 runs in 49ms) |
 | 6 | Process creation | **~2ms** `/usr/bin/true`, **~2.4ms** `bash -c true` |
+
+Probes 1–4 were marked unrunnable for most of this build, on the reasoning that
+`display-popup` needs an attached client and a client needs a keyboard. **That was
+wrong**, and it is worth knowing exactly how — see "A client without a keyboard".
 
 Windows comparison: `list-panes --json` ~500ms, process creation ~70ms.
 
@@ -39,16 +43,17 @@ fails silently-ish under zsh otherwise.
 | Tool | Here | Handoff expects | |
 |---|---|---|---|
 | claude | **2.1.236** | 2.1.267 | ⚠ spinner row changed at 2.1.259 |
-| bash | **3.2.57 only** | ≥5 from brew | ⚠ brew bash not installed |
+| bash | 5.3.15 (brew) | ≥5 from brew | ok — installed 2026-09-10 |
 | tmux | 3.5a | ≥3.3 | ok |
 | nvim | 0.11.4 | ≥0.11 | ok |
+| nvim config | **NvChad, the user's own** | the ported LazyVim tree | ⚠ see "the module cannot be found" |
 | fzf | 0.66.0 | ≥0.44 | ok |
-| delta | **0.18.2** | 0.19.2 | ⚠ `--max-line-length` behaviour pinned to 0.19 |
+| delta | 0.19.2 | 0.19.2 | ok — upgraded 2026-09-10 |
 | jq | 1.7.1-apple | current | ok |
 | ripgrep | 15.1.0 | — | ok |
-| fd | **missing** | — | ⚠ |
+| fd | 10.5.0 | — | ok — installed 2026-09-10 |
 | coreutils | present (`gtimeout`, `gstat`) | required | ok |
-| CaskaydiaCove NF | **not installed** | required | ⚠ |
+| CaskaydiaCove NF | installed | required | ok — 2026-09-10 |
 | dotnet | 10.0.102, no solutions on disk | — | dropped, see decisions |
 
 ## Decisions taken 2026-09-10
@@ -116,8 +121,8 @@ this machine, 2026-09-10.
   `/usr/bin/sed` and needs `-i ''`. Scripts must not rely on the alias; the test
   rig uses `perl -pi -e`, which is the same either way.
 - **`display-popup` needs an attached client.** It answers `no current client` and
-  exits non-zero without one, and a client cannot be attached from a non-interactive
-  agent session — which is why day-one probes 1–4 are still unrun.
+  exits non-zero without one. A client *can* be attached from a non-interactive
+  session after all — see below — which is what unblocked day-one probes 1–4.
 
 ## The working marker, measured here
 
@@ -229,6 +234,149 @@ reproduce the tmux bug was corrupted in the same way as the bug. Write `$'\t'`. 
 is the local equivalent of the Windows repo's NO-BACKSLASH rule, and for the same
 reason: a character that does not survive the boundary it is written through.
 
+## A client without a keyboard
+
+`tmux attach` needs a real terminal on its stdin, and neither a pipe nor a file will
+do — which is why four of the six day-one probes sat unrun and every popup was left
+to a human. `script -q /dev/null tmux attach` looks like the answer and is not: it
+fails with `tcgetattr/ioctl: Operation not supported on socket`, because `script`
+itself wants a tty to copy *from*.
+
+**`expect` is the answer, and it ships with macOS.** `spawn` allocates a pty and
+becomes that terminal; `stty_init` sets the size before the spawn, so the client
+attaches at the size asked for rather than 80x24. `tests/attach-client.exp` is nine
+lines. And `send -- "\033a"` puts a real `Alt-a` in front of tmux **as a key press
+from a client**, so it goes through the key tables — which `tmux send-keys` never
+does, because that writes into a pane's tty and no binding ever sees it.
+
+Four things fell out of it immediately, all measured 2026-09-10 against tmux 3.5a:
+
+- **`display-popup` does not format-expand its shell-command.** From a real key
+  press, `display-popup -E "... '#{pane_id}' ..."` delivered the literal four
+  characters `#{pane_id}`. So the pane id every picker binding passes **never
+  arrives**, and `claude-resolve.sh` was right to validate rather than trust it: the
+  argument is discarded and the client is asked instead, which answers with the pane
+  the popup covers. The bindings keep the argument — it costs nothing and would start
+  working if tmux ever expands it — but it is inert today, and the fallback is the
+  only live path.
+- **`$TMUX_PANE` is not set inside a popup at all.** Empty, not wrong — so anything
+  that read it would have got the empty string rather than a misleading answer.
+- **A popup is modal, confirmed.** With one open, a second `M-a` did not fire the
+  binding; the key went to the popup. That is what the `alt-a:abort` toggles inside
+  fzf are for, and they are load-bearing rather than belt-and-braces.
+- **Popup geometry is numbers, not formats**, and this is a correction to the
+  handoff's Phase 4 recipe rather than a detail. `-w '#{pane_width}' -h
+  '#{pane_height}'` exits 1 with `height invalid`. Fixed numbers work; `100%` works;
+  and **the border costs two rows and two columns** — `-w 80 -h 49` gave the command
+  inside a 78x47 terminal, and `-w 100% -h 100%` on a 200x50 client gave 198x48. A
+  height larger than the client is refused outright (`height too large`), so
+  `pane_height + 2` is not available for a full-height pane. Phase 4 has to read the
+  geometry with `display -p` and pass integers.
+
+## The editor is one Neovim, and the centre line is global
+
+One `nvim --listen` in a window called `edit`, one tabpage per repo, and a
+`--remote-ui` **view** of it beside every conversation. Measured here 2026-09-10 on a
+scratch tmux server, two real panes:
+
+| | `&columns` on the server |
+|---|---|
+| the host alone, in a 200-column pane | 200 |
+| plus a view in a 60-column pane | **60** — and the host pane drew 60 of its 200 |
+| the view's pane resized to 100 | 100 |
+| the view's pane killed | **200 again** |
+
+The TUI has no multigrid, so the server draws ONE grid at `min()` across every
+attached UI. That is why the centre line is global: a narrow view drags every other
+window's editor down with it, so there is one stored percentage and a press moves
+every view.
+
+**The last row is where this parts company with the Windows tree.** There the shrink
+was *sticky* — closing a narrow UI re-raised nothing, and a whole apparatus existed to
+reap orphaned 80x24 UIs and nudge the host back up through a temporary sibling pane.
+tmux resizes every pane it owns, so a UI that never learns its size does not arise
+here, and killing the narrow view restored the grid unaided. No reaper, no nudge, no
+`_split_settle`.
+
+## Three things about a Neovim socket on macOS
+
+All measured 2026-09-10.
+
+1. **A stale socket file makes `--listen` fail.** SIGKILL the server and the file
+   stays; the next `--listen` exits 1 with `address already in use` on stderr. The
+   file alone cannot say which case it is, and the probe can:
+   `--remote-expr 1` exits **0** against a live server and **2** with
+   `E247 ... connection refused` against a corpse. Stale is removed; **live is never
+   evicted** — sending `:qa` to a socket nobody has verified is a stranger's editor
+   away. `claude-edit.sh` takes a private name instead, records it, and removes its
+   own socket on the way out so the stale path stays rare.
+
+2. **The path is truncated at 104 bytes, silently.** `sun_path` is 104 on macOS and
+   nvim does not check: given a 115-byte path it bound a socket at the first 104
+   characters — a stray socket named after a *truncated parent directory* — and said
+   nothing. It still worked, because the client truncates identically, so `ls` of the
+   path you asked for reports nothing there while everything behaves. 34 bytes here,
+   so it is a guard rather than a live problem; a long `$HOME` walks into it.
+
+3. **`require('claude')` cannot be found on the runtimepath**, because the tree the
+   handoff assumes is not the config that is live. `~/.config/nvim` is the user's own
+   **NvChad**, `install.sh` refuses to clobber a real directory, and the editor still
+   has to work. So `claude-edit.sh` injects the module before any config runs:
+
+   ```
+   nvim --cmd "lua package.preload['claude'] = loadfile(vim.env.CLAUDE_NVIM_LUA)"
+   ```
+
+   `package.preload` is `package.loaders[1]`, and neither thing a user config does to
+   the module system touches it — lazy.nvim's `performance.rtp.reset` rewrites the
+   runtimepath, and `vim.loader.enable()` replaces loaders 2 and 3. Verified against
+   the real config: the server answered `require('claude').ping()` with NvChad fully
+   loaded. The path travels in the **environment**, so no repo path has to survive a
+   layer of Lua quoting.
+
+## The symlink trap, found by its own test
+
+`:tcd` stores the **resolved** path. A repo named `/var/folders/.../one` comes back
+from `getcwd()` as `/private/var/folders/.../one`, so the module's own tabpage lookup
+could not match the tabpage it had just set, and every open on that repo made another
+one. `mktemp -d` produces exactly such a path — and so does anything under `/tmp`.
+`norm()` resolves before comparing now, and `tests/editor-test.sh` asserts that a
+second open of the same repo does **not** add a tabpage.
+
+## What Phase 3 does not need, and the numbers that are why
+
+**362 lines of code against 674** for the same six scripts, and none of the
+difference is cleverness:
+
+| Windows | here |
+|---|---|
+| `list-panes --json` ~500ms, so `claude-open.sh` cached the editor pane id, a per-tab view id, and a session tag on each, with a stale-record fallback for every one | ~6ms, so it asks every time. Nothing to invalidate, and the fast and slow paths cannot disagree about where Enter lands |
+| the editor found by matching its command line, plus a marker file per helper | `@claude-role`, a tmux **pane option** — lives and dies with the pane, readable in one `list-panes -a`, no cleanup path to get wrong |
+| `resize` only had increase/decrease, so the divider stepped toward a target, capped the steps, and reconciled the drift | `resize-pane -x N` is absolute. One call per view per press, landing on the number — and it works on a window the client is not looking at, in a session with **no client attached at all** |
+| a clamped UI never re-raised itself | it does. See the table above |
+| `Alt e` ran in a floating **pane**, so the resolver had to be taught to step past it | `run-shell -b` runs no pane at all |
+
+Two tmux facts the shape rests on, both measured: `select-pane` on a pane in another
+window exits 0 and does **not** bring that window forward — so the pair is
+`select-window` then `select-pane`, and `select-window` takes a pane id, which is why
+there is no window lookup. And `select-pane` **lifts a zoom** on the way in
+(`window_zoomed_flag` 1 → 0), which is what lets `Alt e` put the editor away with a
+zoom instead of a close.
+
+## What still has no creator
+
+**Nothing builds `main` or `edit` at session start.** iTerm2 runs `tmux new -A -s
+claude` and window 1 is a plain shell; the launcher's `CLAUDE_LAUNCHER_STARTUP=1`
+dashboard and the `edit` window both exist but nothing invokes them. Every path
+through the editor creates the `edit` window on demand and places it after `main`, so
+this costs one extra `Alt e` on a fresh session rather than a missing feature.
+
+A `session-created` hook was the obvious fix and was **rejected**: `tmux -L <sock>
+new-session` in `tests/pickers-test.sh` and `tests/editor-test.sh` loads the user's
+own config, so the hook would fire on every scratch server and spawn editors inside
+the test rigs. The session layout belongs with the iTerm2 profile command, which is
+Round 0 of `MANUAL-TEST.md`.
+
 ## Status
 
 **Cut over on 2026-09-10.** `~/.config/tmux/tmux.conf`, `~/.claude/settings.json`,
@@ -244,6 +392,26 @@ Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit
 unverified (`display-popup` needs an attached client) and the two-instance fleet
 cycle has never been observed end to end.
 
+**Phase 3 is built and green, and NOT YET COMMITTED** — every other phase here is
+pinned by a commit and this one is not, so `git status` is the truth until it is.
+
+It is `claude-edit.sh`, `claude-edit-attach.sh`, `claude-open.sh`, `claude-split.sh`,
+`claude-edit-toggle.sh`, `claude-divider.sh`, `nvim/lua/claude/init.lua`, and
+`Alt e` / `Alt .` / `Alt ,`. `tests/editor-test.sh`
+runs four rigs, 63 assertions: the argv-to-expression path with no tmux at all; a
+recording tmux stub for the calls that must **not** happen; a live nvim for the
+module and the socket; and the whole flow on a real server with a **real attached
+client** — no editor, `Alt e`, the window lands after `main`, the file is on screen,
+the view attaches as a second UI at 79 of 200 columns, and `Alt e` again zooms it
+away without closing it. Every check has been broken on purpose and watched to fail;
+`tests/BROKEN-ON-PURPOSE.md` records all fourteen.
+
+**Not verified: the keys themselves, and how it feels.** The scripts are driven
+directly and the bindings are asserted to be in the root table, but `Alt e` has not
+been pressed by a finger. That is Round 3b of `MANUAL-TEST.md`, and the
+`:qa`-then-`Alt e` rebuild is the step worth doing first — it is the case that was
+unrecoverable on the Windows machine.
+
 **Phase 2 is built and pinned.** `Alt a` switcher, `Alt s` launcher with the
 two-level RESUME, `Alt ?` menu, the repo scan and the popup bindings. The launcher
 builds its rows in **65ms** warm, against 604ms on the Windows machine, and the
@@ -256,10 +424,14 @@ the resolver **validates** it rather than trusting it, because whether tmux
 format-expands a `display-popup` command is verification step 2 and that still
 cannot be run without an attached client.
 
-**Not verified: popup geometry, and anything needing a keypress.** `display-popup`
-refuses without an attached client, so `tests/pickers-test.sh` drives the real fzf
-in a real *pane* instead. The picker logic is covered; the popup wrapper is
-MANUAL-TEST material.
+**The popup wrapper is now measured too, and it changed two things.**
+`tests/pickers-test.sh` still drives the real fzf in a real *pane*, because that is
+where the picker logic lives — but with a client attachable (see "A client without a
+keyboard") the popup itself was finally exercised, and it says the `#{pane_id}` those
+bindings pass **never arrives**: `display-popup` does not expand formats in its
+shell-command. The resolver validates rather than trusts, so the pickers have always
+been taking the fallback and the fallback is right. Popup *geometry* is numbers only,
+which is a correction Phase 4 has to build around rather than a detail.
 
 **Phase 1 is built and pinned.** Hooks, state files, discovery, the fleet renderer,
 the Stop breadcrumb, `settings.json`. `tests/hooks-test.sh` drives a recording tmux
@@ -278,7 +450,9 @@ cutover**, not something to assume.
 `install.sh`, `tests/preflight.sh`, and `tests/BROKEN-ON-PURPOSE.md` — the record of
 every check being made to fail on purpose.
 
-Preflight passes except for four genuinely missing prerequisites:
+**Preflight is clean** — 36 passed, 0 failed, 3 skipped, the three skips being
+carriers that Phase 5 has not built yet. The four prerequisites it used to fail on
+are installed:
 
 ```bash
 brew install bash fd && brew upgrade git-delta && brew install --cask font-caskaydia-cove-nerd-font
@@ -287,8 +461,5 @@ brew install bash fd && brew upgrade git-delta && brew install --cask font-caska
 `install.sh` refuses to do anything until brew bash exists, because every script
 here names it by absolute path in its shebang.
 
-Nothing is installed yet, so `~/projects/terminalSetup` is still the live system and
-is untouched.
-
-Phase 3 next: the editor — one Neovim run as a server, a `--remote-ui` view per
-repo window, `Alt e`, and the global centre line.
+Phase 4 next: the review panel — `Alt d`, a popup over Claude's side with a delta
+diff, `--multi`, and Enter opening the marked files in the editor beside it.

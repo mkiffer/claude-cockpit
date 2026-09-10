@@ -76,6 +76,35 @@ for f in $(find "$REPO" -name '*.sh' -not -path '*/.git/*' | sort); do
 done
 [ "$bad_n" -eq 0 ] && ok "$n scripts parse under $PARSER"
 
+# The Lua goes through nvim's own parser. loadfile COMPILES without running, so a
+# syntax error is caught here rather than the first time Alt e is pressed -- and it
+# would be caught silently there, because --remote-expr exits 2 for an expression
+# error and for a dead socket alike.
+LUA="$REPO/nvim/lua/claude/init.lua"
+if [ ! -r "$LUA" ]; then
+    skip "nvim/lua/claude/init.lua not built yet"
+elif command -v nvim >/dev/null 2>&1; then
+    if err=$(nvim --headless -u NONE --cmd "lua assert(loadfile('$LUA'))" -c qa 2>&1) && [ -z "$err" ]; then
+        ok "nvim/lua/claude/init.lua compiles"
+    else
+        bad "the RPC module does not compile" "$err"
+    fi
+else
+    skip "nvim missing, cannot compile the RPC module"
+fi
+
+# NO LITERAL TAB ANYWHERE IN THE REPO. The tooling that maintains this tree turns a
+# real tab in a command string into an underscore -- which is the same transformation
+# tmux applies under LC_ALL=C, so every attempt to reproduce that bug was corrupted
+# in exactly the way the bug was. $'\t' is four safe characters. See the locale trap.
+# The tab is BUILT, not typed -- `grep -P` is not portable between the ugrep this
+# machine's PATH resolves and the BSD grep a hook can get, and this file is the last
+# place that should depend on which one it got.
+TAB_CHAR=$(printf '\t')
+tabbed=$(grep -rl "$TAB_CHAR" "$REPO" --include='*.sh' --include='*.conf' --include='*.lua' 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
+[ -z "$tabbed" ] && ok "no file carries a literal tab" \
+                 || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
+
 # --- 3. tmux.conf ---------------------------------------------------------------
 sect "3. tmux.conf"
 
@@ -127,11 +156,25 @@ EOF
         *)      bad "status-right is neither a cat nor obviously safe" "$sr" ;;
     esac
 
+    # THE EDITOR KEYS ARE BOUND. Alt e and the two divider keys are the whole of
+    # Phase 3's surface, and a binding that silently did not parse would leave the
+    # editor reachable only through the Alt ? menu.
+    missing=""
+    for k in M-e M-. M-,; do
+        "$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -qxF "$k" || missing="$missing $k"
+    done
+    [ -z "$missing" ] && ok "Alt e, Alt . and Alt , are bound in the root table" \
+                      || bad "editor keys missing from the root table:$missing"
+
     # Alt Up / Alt Down belong to Claude Code (2.1.260's diff-panel file list).
     au=$("$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -c -E '^M-(Up|Down)$')
     [ "${au:-0}" -eq 0 ] && ok "Alt Up / Alt Down left to Claude Code" || bad "$au Alt-arrow bindings would be dead inside Claude Code"
 
     "$TMUX_BIN" -L "$SOCK" kill-server 2>/dev/null
+    # A tmux socket FILE outlives the server it belonged to -- kill-server does not
+    # unlink it, so without this line every preflight run leaves one behind in
+    # /tmp/tmux-$UID. There were 121 of them from the three rigs before anyone looked.
+    rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK"
 fi
 
 # --- 4. the palette is one palette ----------------------------------------------
@@ -219,6 +262,18 @@ if [ -x "$REPO/tests/pickers-test.sh" ] && [ -x "$BREW_BASH" ]; then
     fi
 else
     skip "pickers-test.sh needs brew bash"
+fi
+
+# --- 6c. the editor, against a stub and a live nvim --------------------------------
+sect "6c. the editor"
+if [ -x "$REPO/tests/editor-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/editor-test.sh" 2>&1); then
+        ok "editor-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "editor-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "editor-test.sh needs brew bash"
 fi
 
 # --- 7. settings.json wiring -------------------------------------------------------

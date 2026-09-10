@@ -89,3 +89,41 @@ different reason worth keeping.**
 A mutation that fails to apply also looks exactly like an inert check. Three perl
 one-liners here silently matched nothing; the rig uses Python with an `assert` on
 the anchor now, so a mutation that does not land says so.
+
+## Phase 3 — `tests/editor-test.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a view already on target is left alone | delete the `[ "$pw" = "$DIV_WANT" ] && continue` | `a view already on target was resized anyway` |
+| the clamp | delete the low-bound assignment in `div_clamp` | `the low clamp let the target reach 25` |
+| an unknown action is an error | make the `*)` case a no-op | `an unknown action did not fail` |
+| no split on `main` / `edit` | delete the window-name refusal | `claude-split built one on main` |
+| the no-editor gate | replace the `have_editor` block with `:` | `SPLIT_NO_EDITOR was not set` |
+| the new pane is tagged | delete the `set -p ... @claude-role editor-view` | `the new pane carries no role -- discovery would count it` |
+| the origin window's view wins | force the preference branch false | `Enter walked to the edit window with the file already beside it` |
+| the editor sits after `main` | delete the `move-window -a` | `the new edit window was left wherever new-window put it` |
+| the 50-file cap | `CLAUDE_OPEN_MAX` 50 → 500 | `expected 50 files past the cap, got 60` |
+| focus before zoom | swap the two calls | `focus/zoom order is wrong (select-pane line 6, resize line 5)` |
+| the view is zoomed, never closed | `resize-pane -Z` → `kill-pane` | `the view was closed rather than zoomed` |
+| symlinks resolved before comparing | delete `fs_realpath` from `norm()` | `tabpages 2 -> 3` |
+| a stale socket is cleared | make the `rm -f "$sock"` a no-op | `the editor bound the conventional socket with the corpse still in place` |
+| a live socket is never evicted | take the socket instead of a private name | `the live socket was not stepped around` |
+
+**Three of these were inert on the first pass, and each for a reason worth keeping.**
+
+- The no-editor gate's expected text was the wording of the check's own **ok**
+  message, and the rig only looked for the string anywhere in the output. It matched
+  the passing line. The rig now requires the text to appear on a line containing
+  `FAIL`, which is the only thing that distinguishes a check that fired from a check
+  that read its own success.
+- The symlink row was grepping for the wrong failure. Removing `fs_realpath` does not
+  change what `getcwd()` reports — `:tcd` resolves the path itself — so the first
+  assertion still passes and only the *reuse* one breaks. A mutation can land, break
+  something real, and still look inert if you are watching the wrong assertion.
+- **The stale-socket check could not fail at all**, and the reason is structural
+  rather than a typo: `claude-edit.sh` removes its own socket on the way out, so
+  looking at the filesystem after the run proves nothing, and the stub `nvim` binds
+  happily whether or not the corpse is still there. The observation had to move
+  *inside* the moment being tested — the stub now records whether the file existed at
+  the instant it was asked to `--listen`. A check whose subject has already been
+  cleaned up by the time you look is indistinguishable from a check that passes.

@@ -50,6 +50,33 @@ run_once() {
     done
     [ "$found" -eq 1 ] || dim "  no state files"
 
+    hdr "the editor"
+    sock=""
+    [ -r "$CLAUDE_DIR/edit-sock" ] && IFS= read -r sock < "$CLAUDE_DIR/edit-sock"
+    if [ -n "$sock" ]; then
+        # LIVE OR STALE IS THE WHOLE QUESTION HERE, and the file cannot answer it: a
+        # killed editor leaves the socket behind and the next --listen then fails with
+        # "address already in use". The probe is the only thing that tells them apart.
+        if [ -S "$sock" ]; then
+            if "$CLAUDE_TIMEOUT" 5 /opt/homebrew/bin/nvim --headless --server "$sock" --remote-expr 1 >/dev/null 2>&1; then
+                printf '  socket  %s  %sanswering%s\n' "${sock/#$HOME/\~}" "$CT_SGR_GREEN" "$CT_RESET"
+            else
+                printf '  socket  %s  %sSTALE -- delete it and press Alt e%s\n' "${sock/#$HOME/\~}" "$CT_SGR_ORANGE" "$CT_RESET"
+            fi
+        else
+            printf '  socket  %s  %snot on disk%s\n' "${sock/#$HOME/\~}" "$CT_SGR_RED" "$CT_RESET"
+        fi
+    else
+        dim "  no editor has run since the last reset"
+    fi
+    div=60   # claude-divider.sh's default; doctor does not source it
+    [ -r "$CLAUDE_DIR/divider" ] && { IFS= read -r div < "$CLAUDE_DIR/divider" || :; }
+    printf '  centre  Claude %s%%\n' "${div:-60}"
+    o=""; [ -r "$CLAUDE_DIR/edit-origin" ] && IFS= read -r o < "$CLAUDE_DIR/edit-origin"
+    [ -n "$o" ] && printf '  Alt e returns to  %s\n' "$o"
+    ctmux list-panes -a -F '  #{@claude-role}  #{pane_id}  #{window_name}  #{pane_width}x#{pane_height}' 2>/dev/null \
+        | grep -E '^  editor' || dim "  no editor pane and no views"
+
     hdr "the bar"
     if [ -r "$CLAUDE_DIR/.rendered" ]; then
         printf '  cache: %s\n' "$(sed 's/#\[[^]]*\]//g' "$CLAUDE_DIR/.rendered")"

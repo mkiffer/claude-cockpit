@@ -1,0 +1,31 @@
+#!/usr/bin/expect -f
+# ATTACH A REAL tmux CLIENT WITHOUT A KEYBOARD, and hold it for a while.
+#
+#   expect -f tests/attach-client.exp <tmux> <socket> <session> <seconds> <rows> <cols>
+#
+# WHY THIS EXISTS. Everything in this cockpit that draws -- every popup, and every
+# path that refuses to build a window nobody is looking at -- needs an attached
+# client, and `display-popup` answers `no current client` and exits 1 without one.
+# The README and MANUAL-TEST.md both said a client could not be attached from a
+# non-interactive session, so four of the six day-one probes went unrun and every
+# popup was left to a human.
+#
+# THAT WAS WRONG, and the reason it looked true is worth keeping: `tmux attach` needs
+# a real terminal on its stdin, and neither a pipe nor a file will do. `script -q
+# /dev/null tmux attach` fails with `tcgetattr/ioctl: Operation not supported on
+# socket` because script itself wants a tty to copy FROM. expect's `spawn` allocates
+# a pty and becomes that terminal, which is the whole trick. `stty_init` sets the
+# size before the spawn, so the client attaches at the size asked for rather than
+# 80x24 -- and a client's size is what every pane in the session is then laid out to.
+#
+# expect is /usr/bin/expect, part of macOS. It is not a new dependency to install.
+#
+# KEYS CAN BE SENT THROUGH IT TOO -- `send -- "\033a"` is Alt-a, and it arrives as a
+# key press from a client, so tmux processes it through the key tables exactly as it
+# would from iTerm2. That is a different thing from `tmux send-keys`, which writes
+# into a pane's tty and never touches a binding.
+set timeout [lindex $argv 3]
+set env(TERM) "xterm-256color"
+set stty_init "rows [lindex $argv 4] columns [lindex $argv 5]"
+spawn -noecho [lindex $argv 0] -L [lindex $argv 1] attach -t [lindex $argv 2]
+expect timeout

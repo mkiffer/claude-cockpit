@@ -19,15 +19,20 @@
 # pressed in", and there are two ways to know:
 #
 #   1. THE BINDING TELLS US. Every keybind in tmux.conf passes #{pane_id} to its
-#      script, so the answer is an argument and nothing has to be inferred.
+#      script, so the answer would be an argument and nothing would be inferred.
 #   2. ASK THE CLIENT. `tmux display -p '#{pane_id}'` answers with the active pane
 #      of the active window.
 #
-# (2) is the fallback, and it is deliberately the fallback: what $TMUX_PANE and
-# `display -p` report from INSIDE a popup is the handoff's verification step 2, and
-# THAT STEP HAS NOT BEEN RUN -- display-popup needs an attached client and refuses
-# with "no current client" otherwise, which no agent session can provide. Passing
-# the pane in from the binding means the answer does not depend on it.
+# (2) WAS WRITTEN AS THE FALLBACK AND IS ACTUALLY THE ONLY PATH, which verification
+# step 2 finally settled (2026-09-10, driven through a real client attached with
+# expect -- see tests/attach-client.exp). display-popup does NOT format-expand its
+# shell-command, so what (1) delivers is the literal string "#{pane_id}". The
+# validation below throws that away and asks the client, and the client answers with
+# the pane the popup covers -- %0 over %0, measured. $TMUX_PANE inside a popup is
+# EMPTY, so there was never a right answer to read there either.
+#
+# The bindings keep passing the id: it costs nothing, it documents which pane the key
+# means, and a run-shell binding -- Alt e, the divider -- DOES expand it.
 #
 # CWD: the newest hook state file naming that pane wins, because a session's cwd is
 # the payload's own answer and a shell's cwd is not always Claude's.
@@ -43,12 +48,11 @@ CLAUDE_RESOLVE_LOADED=1
 claude_resolve() {
     CR_PANE="${1:-}"; CR_CWD=""; CR_REPO=""; CR_WINDOW=""
 
-    # THE ARGUMENT IS VALIDATED, NOT TRUSTED. The bindings pass #{pane_id}, and
-    # whether tmux format-expands a display-popup shell-command is not something an
-    # agent session can verify -- popups need an attached client. If the expansion
-    # does not happen, the literal "#{pane_id}" arrives here; anything that is not a
-    # pane id is discarded and the client is asked instead. So the binding is an
-    # optimisation, never a dependency.
+    # THE ARGUMENT IS VALIDATED, NOT TRUSTED -- AND THIS IS WHAT SAVES THE PICKERS.
+    # A popup binding delivers the literal "#{pane_id}" (measured; see the header),
+    # so without this line every picker would have been resolving a pane called
+    # "#{pane_id}" from the day it was written. Both shapes arrive here -- run-shell
+    # expands, display-popup does not -- and only one of them is a pane.
     case "$CR_PANE" in %[0-9]*) ;; *) CR_PANE="" ;; esac
 
     if [ -z "$CR_PANE" ]; then
