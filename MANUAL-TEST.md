@@ -19,7 +19,9 @@ What is left for you:
   your eye wants it, whether `Alt e` goes where your hand expects.
 - **The two-instance fleet cycle**, which has never been observed end to end through
   this repo's own `settings.json`.
-- **`Alt d`**, once Phase 4 exists.
+- **Whether the diff is readable at the width the panel gets.** The picker is driven
+  end to end by real key presses in `tests/review-test.sh`, but 118 columns of
+  side-by-side delta is a judgement only your eyes can make.
 
 Tick these in order. Where a step fails, `bash tests/doctor.sh` first — its job is
 to tell "this is broken" from "this state is stale".
@@ -123,6 +125,29 @@ still has no creator"), so the first press is also the test of the creation path
 - [ ] Kill the editor rudely (`pkill -9 -f 'nvim --listen'`), then `Alt e`. Doctor
       should have said `STALE` in between, and the press should still bring an editor
       back — the stale socket is cleared rather than worked around.
+
+## Round 3c — the review panel
+
+- [ ] In a dirty repo, **`Alt d`** → a popup covering **Claude's pane exactly**, with
+      the editor still readable beside it. Not the whole window, and not half of it.
+- [ ] The list shows tracked changes first, then untracked, and the preview renders a
+      delta diff of whichever row the cursor is on.
+- [ ] Move the cursor onto an **untracked** file → its whole contents render as an
+      added diff. (`git diff HEAD` cannot see an untracked file at all; if this pane
+      is blank, the status is not reaching the preview.)
+- [ ] **`Alt ,` twice, then `Alt d`** → the panel is narrower, because it is the pane
+      and the pane is the centre line. Nothing in this repo stores the panel's width.
+- [ ] **`Alt d` again** closes it. So does **Esc**.
+- [ ] **Tab** three rows, **Enter** → the popup closes, the three files are in the
+      editor in the order you marked them, the first one on screen, and the keyboard
+      is in the editor.
+- [ ] **`Alt e`** → back to the conversation you started from.
+- [ ] **`ctrl-a`** marks the lot; **`ctrl-r`** re-reads the list after you change a
+      file in another window.
+- [ ] In a **clean** repo: "No changes in <repo>", and any key re-checks rather than
+      closing. Outside a repo entirely: "Not a git repository", and any key closes.
+- [ ] Watch for a **second box inside the popup border** — if fzf has drawn one, the
+      `--border=none` in the shared options has been lost.
 
 ## Round 4 — keys
 

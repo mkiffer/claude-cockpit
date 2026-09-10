@@ -127,3 +127,46 @@ the anchor now, so a mutation that does not land says so.
   *inside* the moment being tested — the stub now records whether the file existed at
   the instant it was asked to `--listen`. A check whose subject has already been
   cleaned up by the time you look is indistinguishable from a check that passes.
+
+## Phase 4 — `tests/review-test.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the `-z` guard | drop `-z` and the NUL-delimited read | `the spaced path came back as ["spaced name.txt"]` |
+| `-uall` lists files, not directories | `-uall` → `-unormal` | `the untracked directory was collapsed` |
+| tracked before untracked | `done` → `done \| sort -r` | `the groups are interleaved` |
+| the picker clears its own argv | delete `set --` | `the picker's list is empty -- the sourced helper ate the pane id` |
+| `--max-line-length` | delete the flag | `unified: the row is 410 columns wide in a 100-column pane` |
+| the cache seal is checked | delete the sentinel test | `an unsealed file was served as a complete render` |
+| the popup is the pane | ask for pane+2 | `wrong geometry` |
+| it anchors on the conversation | force the role branch false | `the panel anchored on the editor` |
+| the clamp | delete the height clamp | `no clamp` |
+| `Alt d` closes it | delete `alt-d:abort` | `the second press did not close the picker` |
+| Enter closes it too | delete `+abort` | `a key after Enter went nowhere, so the picker is still up` |
+| Enter carries every marked row | `{+2}` → `{2}` | `the editor holds [deep.txt]` |
+| `--multi` belongs to this picker | delete `--multi` | `the editor holds [long.txt]` |
+| the not-a-repo screen | force the branch false | `no not-a-repo screen` |
+| the empty state | replace the refresh loop with `:` | `no empty state for a clean repo` |
+
+**Two of these were inert on the first attempt, and neither was a typo.**
+
+- **The `+abort` check could not fail, because the rig destroyed its own subject.**
+  "Enter closes the popup" was asked by pressing Enter in one `press` call and looking
+  for the consequence in the next — but each call attaches a fresh client, and **a
+  tmux popup belongs to the client that opened it and dies when that client
+  detaches**. So the popup was always gone by the time the question was asked, with
+  or without the binding. Deleting `+abort` left the whole section green. Both halves
+  are driven through one attachment now. The general form is worth keeping: *a check
+  whose subject is torn down by the harness between the action and the assertion
+  cannot fail* — the same shape as the stale-socket check in Phase 3, where the script
+  cleaned up before anyone looked.
+- **A mutation that applies and still changes nothing** looks exactly like a check
+  that cannot fail. `done | sort` was supposed to interleave the two groups; in ASCII
+  a leading space sorts before `?`, so ` M path` rows stay ahead of `?? path` rows and
+  the output was byte-identical. `sort -r` was the mutation the check deserved.
+
+**And one failure was the check being wrong rather than the code.** The
+quote-and-parentheses assertion compared a full path against a basename, because
+`bufname('%')` returns whichever form the buffer was created with — relative to the
+tabpage cwd in one case, absolute in the other. `fnamemodify(..., ':t')` is what the
+question actually was.

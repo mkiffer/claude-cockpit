@@ -30,10 +30,16 @@ cleanup() {
     "$TM" -L "$SOCK" kill-server 2>/dev/null
     "$TM" -L "$SOCK2" kill-server 2>/dev/null
     pkill -f "nvim --listen $TMP" 2>/dev/null
+    # THE EDITOR OUTLIVES ITS PANE -- tmux hangs up a pane's process group and nvim
+    # keeps running -- so `rm -rf` races the kill and loses: the last line of this
+    # test becomes `rm: Directory not empty`, and preflight prints THAT as the result
+    # instead of the count. Wait for it to actually go, bounded.
+    i=0
+    while [ "$i" -lt 10 ] && pgrep -f "nvim --listen $TMP" >/dev/null 2>&1; do sleep 1; i=$((i+1)); done
     # A tmux socket FILE outlives the server it belonged to -- kill-server does not
     # unlink it. One per run, forever, in /tmp/tmux-$UID.
     rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK" "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK2"
-    rm -rf "$TMP"
+    rm -rf "$TMP" 2>/dev/null
 }
 trap cleanup EXIT
 

@@ -132,6 +132,19 @@ while IFS='|' read -r kind payload rest; do
 done < <(grep '^tmux|' "$REPO/claude/hooks/claude-menu.sh")
 [ "$bad_cmd" -eq 0 ] && ok "every tmux payload in the menu is a real tmux command"
 
+# --- 6b. and every SCRIPT payload names something that exists and can run ----------
+# The menu is the discoverable half of this cockpit -- it is where you look when you
+# have forgotten a key -- so a row naming a script that was renamed, or never built,
+# is a dead end at exactly the wrong moment. `hook` rows carry arguments, so only the
+# first word is the script.
+missing=0
+while IFS='|' read -r kind payload rest; do
+    case "$kind" in pick|hook) ;; *) continue ;; esac
+    script="${payload%% *}"
+    [ -x "$REPO/claude/hooks/$script" ] || { missing=$((missing+1)); bad "the menu names a script that is not there: $script"; }
+done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/claude-menu.sh")
+[ "$missing" -eq 0 ] && ok "every script the menu offers exists and is executable"
+
 # --- 7. both choosers exit after acting, and neither loops on success -------------
 # ANCHORED ON THE fzf --bind LINE, not on the string anywhere in the file. Both
 # scripts explain alt-a:abort in a comment, so a bare grep for it matched the PROSE

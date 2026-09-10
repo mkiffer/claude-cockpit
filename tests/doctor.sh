@@ -77,6 +77,13 @@ run_once() {
     ctmux list-panes -a -F '  #{@claude-role}  #{pane_id}  #{window_name}  #{pane_width}x#{pane_height}' 2>/dev/null \
         | grep -E '^  editor' || dim "  no editor pane and no views"
 
+    # The review panel's render cache. Files are prefixed with the picker's pid and
+    # swept when it exits, so anything here belongs to a picker that is still open --
+    # or to one that was killed, which is the only way they linger.
+    n=0
+    for f in "$CLAUDE_DIR"/diff-cache/*; do [ -f "$f" ] && n=$(( n + 1 )); done
+    [ "$n" -gt 0 ] && printf '  diff cache  %d file(s) -- a live Alt d, or a killed one\n' "$n"
+
     hdr "the bar"
     if [ -r "$CLAUDE_DIR/.rendered" ]; then
         printf '  cache: %s\n' "$(sed 's/#\[[^]]*\]//g' "$CLAUDE_DIR/.rendered")"

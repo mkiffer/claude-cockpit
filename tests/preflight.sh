@@ -160,10 +160,10 @@ EOF
     # Phase 3's surface, and a binding that silently did not parse would leave the
     # editor reachable only through the Alt ? menu.
     missing=""
-    for k in M-e M-. M-,; do
+    for k in M-e M-. M-, M-d; do
         "$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -qxF "$k" || missing="$missing $k"
     done
-    [ -z "$missing" ] && ok "Alt e, Alt . and Alt , are bound in the root table" \
+    [ -z "$missing" ] && ok "Alt e, Alt ., Alt , and Alt d are bound in the root table" \
                       || bad "editor keys missing from the root table:$missing"
 
     # Alt Up / Alt Down belong to Claude Code (2.1.260's diff-panel file list).
@@ -274,6 +274,18 @@ if [ -x "$REPO/tests/editor-test.sh" ] && [ -x "$BREW_BASH" ]; then
     fi
 else
     skip "editor-test.sh needs brew bash"
+fi
+
+# --- 6d. the review panel, including a real keyboard --------------------------------
+sect "6d. the review panel"
+if [ -x "$REPO/tests/review-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/review-test.sh" 2>&1); then
+        ok "review-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "review-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "review-test.sh needs brew bash"
 fi
 
 # --- 7. settings.json wiring -------------------------------------------------------

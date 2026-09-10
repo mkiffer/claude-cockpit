@@ -139,11 +139,25 @@ claude_lock() {                      # <dir> [stale_seconds] -> 0 taken, 1 give 
 
 claude_rm_on_exit() { CLAUDE_RMFILES+=("$1"); trap claude_cleanup EXIT INT TERM; }
 
+# EVERY FILE STARTING WITH THIS PREFIX, for the diff picker's render cache: one file
+# per rendered diff, named by width, status and path, and there is no knowing at
+# registration time how many there will be. The prefix carries the picker's pid, so a
+# second picker's files are never in the sweep.
+CLAUDE_RMPREFIXES=()
+claude_rm_prefix_on_exit() { CLAUDE_RMPREFIXES+=("$1"); trap claude_cleanup EXIT INT TERM; }
+
 claude_cleanup() {
-    local d
+    local d f
     for d in "${CLAUDE_LOCKS[@]}";   do [ -n "$d" ] && { rm -f "$d/born" 2>/dev/null; rmdir "$d" 2>/dev/null; }; done
     for d in "${CLAUDE_RMFILES[@]}"; do [ -n "$d" ] && rm -f "$d" 2>/dev/null; done
-    CLAUDE_LOCKS=(); CLAUDE_RMFILES=()
+    # The glob is unquoted on purpose and the prefix is quoted: a prefix with a space
+    # in it must still be one pattern. A prefix that matches nothing leaves the
+    # pattern unexpanded, which `rm -f` on a non-existent path ignores.
+    for d in "${CLAUDE_RMPREFIXES[@]}"; do
+        [ -n "$d" ] || continue
+        for f in "$d"*; do [ -f "$f" ] && rm -f "$f" 2>/dev/null; done
+    done
+    CLAUDE_LOCKS=(); CLAUDE_RMFILES=(); CLAUDE_RMPREFIXES=()
 }
 
 # claude_dirs -- every runtime directory, made once. mkdir -p on a directory that

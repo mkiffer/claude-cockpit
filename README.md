@@ -363,6 +363,82 @@ there is no window lookup. And `select-pane` **lifts a zoom** on the way in
 (`window_zoomed_flag` 1 → 0), which is what lets `Alt e` put the editor away with a
 zoom instead of a close.
 
+## The review panel is the pane, which is how it follows the centre line
+
+`Alt d` puts a popup over Claude's pane and stops there, so the editor stays readable
+beside it. The handoff's recipe for that is
+
+```
+display-popup -E -x P -y 0 -w '#{pane_width}' -h '#{pane_height}'
+```
+
+and it does not work — **display-popup does not format-expand its size arguments**.
+Driven from a real key press: `height invalid`, exit 1. So `claude-diff-popup.sh`
+reads the geometry with one `display -p` and passes integers, and `Alt d` is bound to
+`run-shell -b`, which *does* expand `#{pane_id}`.
+
+**That accident is a simplification.** On the Windows machine the float knew nothing
+about panes, so the panel's width was computed from the stored divider percentage and
+the keybind's own literal percentages had to be kept in step with it — a pair preflight
+had to pin. Here the conversation pane *is* Claude's side of the window, because
+`claude-divider.sh` set it, so asking the pane is asking the centre line. Nothing
+stores the panel's width and nothing can drift.
+
+Two numbers to know. **The border costs two rows and two columns**: `-w 120 -h 49`
+over a 120x49 pane gives the picker a 118x47 terminal. Asking for pane+2 to compensate
+is not available — a popup taller than the client is refused outright (`height too
+large`), and a full-height pane is already the client minus the status bar. And **a
+popup is modal**: with one open no root binding fires, measured by sending two real
+`Alt-d` presses through an attached client. That is why the second press has to be
+`alt-d:abort` *inside* fzf, and why Enter is shape (a) — it opens the files, moves the
+keyboard into the editor, and closes, because there is no third option where the
+picker steps aside and stays alive.
+
+## delta, and the flag that turned out not to need a decision
+
+The preview passes `--syntax-theme ansi` over the top of this machine's
+`delta.syntax-theme = Dracula`, because a command-line flag beats a config value
+(measured: the same diff hashes identically through the config and through an explicit
+`--syntax-theme Dracula`, and differently through `ansi`). The *layout* is left alone —
+side-by-side is this user's own setting in this user's own diff tool.
+
+`--max-line-length` is the wrap fix, and it looked as though it would have to be
+conditional on that layout. A 400-character line, delta 0.19.2:
+
+| | widest row | characters shown |
+|---|---|---|
+| unified, flag passed | 100 | 89 — truncated to fit |
+| unified, flag omitted | **410** | 400 — overflows a 100-column pane |
+| side-by-side, 82 columns | 82 | 204 either way — **identical** |
+| side-by-side, 118 columns | 118 | 312 either way — **identical** |
+| side-by-side, 200 columns | 200 | 378 with, 558 without |
+
+delta's own `--wrap-max-lines` truncation reaches the line first at every width this
+panel actually has, so the flag is inert in side-by-side and essential in unified. The
+mode detection it would have needed — `delta --show-config`, 26ms on every press — was
+built, measured, and then deleted. The two only part company on a preview wider than
+about 190 columns holding a line longer than the flag's value.
+
+**delta reads `~/.gitconfig` through `$HOME`**, not through `GIT_CONFIG_GLOBAL` — which
+is how `tests/review-test.sh` pins the mode for its own assertions, and worth knowing
+before writing a test whose result depends on whose machine it runs on.
+
+## The trap that only a popup could hide
+
+`claude-changed-files.sh` is **sourced**, so it sees the calling script's arguments as
+its own — and its first line is "a repo was given, `cd` to it". `claude-diff.sh`'s `$1`
+is a **pane id**: it `cd`-ed to `%0`, failed, and `exit 0`-ed out of the command
+substitution. `files` came back empty, and the picker drew *"No changes"* over a dirty
+tree, with nothing on stderr, because the failure is a deliberate `|| exit 0` inside
+the helper.
+
+On screen that is indistinguishable from a correct empty state. And this script only
+ever runs inside a popup, which is not a pane — so there was nothing to `capture-pane`
+and no output to read. It was found by tracing the script from inside the popup, and
+it is why `claude-diff.sh` now clears its own positional parameters with `set --`
+before sourcing anything, and why the picker has a `CLAUDE_DIFF_DRYRUN` that prints
+the rows it would show.
+
 ## What still has no creator
 
 **Nothing builds `main` or `edit` at session start.** iTerm2 runs `tmux new -A -s
@@ -392,10 +468,22 @@ Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit
 unverified (`display-popup` needs an attached client) and the two-instance fleet
 cycle has never been observed end to end.
 
-**Phase 3 is built and green, and NOT YET COMMITTED** — every other phase here is
-pinned by a commit and this one is not, so `git status` is the truth until it is.
+**Phase 4 is built and green.** `claude-diff-popup.sh` (the geometry),
+`claude-diff.sh` (the picker), `claude-diff-preview.sh` (delta, cached),
+`claude-changed-files.sh`, and `Alt d`. `tests/review-test.sh` is 28 assertions over
+four rigs, and the last one drives the whole gesture **at a real keyboard**: `Alt d`
+draws the picker (read off the client's own pty, because a popup cannot be
+capture-paned), `Alt d` again closes it, `Tab Tab Tab Enter` puts three files in the
+editor in the order they were marked with the first on screen, and the next key
+proves the popup is gone. A repo path containing both a single quote and parentheses
+opens correctly, which the Windows version documented as a known break. All fifteen
+checks have been broken on purpose — two of them turned out to be inert first, and
+`tests/BROKEN-ON-PURPOSE.md` says why.
 
-It is `claude-edit.sh`, `claude-edit-attach.sh`, `claude-open.sh`, `claude-split.sh`,
+**Not verified: how it reads.** 118 columns of side-by-side delta is a judgement for
+your eyes -- Round 3c of `MANUAL-TEST.md`.
+
+**Phase 3 is built and pinned.** It is `claude-edit.sh`, `claude-edit-attach.sh`, `claude-open.sh`, `claude-split.sh`,
 `claude-edit-toggle.sh`, `claude-divider.sh`, `nvim/lua/claude/init.lua`, and
 `Alt e` / `Alt .` / `Alt ,`. `tests/editor-test.sh`
 runs four rigs, 63 assertions: the argv-to-expression path with no tmux at all; a
@@ -461,5 +549,6 @@ brew install bash fd && brew upgrade git-delta && brew install --cask font-caska
 `install.sh` refuses to do anything until brew bash exists, because every script
 here names it by absolute path in its shebang.
 
-Phase 4 next: the review panel — `Alt d`, a popup over Claude's side with a delta
-diff, `--multi`, and Enter opening the marked files in the editor beside it.
+Phase 5 next: labels, notifications, the Claude Code TUI theme, the status line, and
+the shell — plus the LazyVim tree, which is the first thing here that has to decide
+what to do about a config the user already owns.
