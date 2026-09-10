@@ -1,0 +1,105 @@
+# Working in this repo
+
+Every line here either prevents damage or says where to look. **Nothing here is a
+summary** — this file is loaded into every session, so anything restated becomes a
+second place for it to drift. Facts live in one place and this file points at it.
+
+## Start here
+
+```bash
+bash tests/preflight.sh
+```
+
+It prints its own pass count. **Do not hardcode that number anywhere**, including
+here. If it is clean, `README.md`'s **Status** section says what is built and what is
+next; `MANUAL-TEST.md` holds the checks that need a human.
+
+## The repo IS the machine. Editing it changes the live system.
+
+The inverse of the Windows tree, which was a mirror. Here `~/.config/tmux/tmux.conf`,
+`~/.claude/hooks`, `~/.claude/settings.json` and `~/.claude/themes` are **symlinks
+into this repo** — `install.sh` made them, and there is no sync script. Edit the repo
+and it is live on the next keypress.
+
+So: a broken script here is a broken cockpit *now*, and `git checkout` is the undo.
+Rollback of the whole cutover is in `MANUAL-TEST.md`.
+
+## Things that are not yours to clobber
+
+- **`~/.config/nvim` is the user's own NvChad.** `install.sh` deliberately does not
+  link `nvim/` over it, and the RPC module is injected with `--cmd package.preload`
+  rather than installed. Keep it that way unless the user says otherwise — see the
+  open decision in `README.md`.
+- **`~/.gitconfig` is theirs too.** The diff preview overrides the *colours* it needs
+  and leaves the *layout* alone.
+- `~/projects/terminalSetup` is the system this replaced. Its wiring is removed; the
+  repo itself is untouched and stays that way.
+
+## bash 5, by absolute path, in every shebang
+
+macOS ships bash **3.2** — no `declare -A`, no `mapfile`, no `printf -v`, no `${x,,}`.
+Every script here is `#!/opt/homebrew/bin/bash`, because a hook or a tmux `#()`
+command does not reliably inherit an interactive shell's PATH. `tests/preflight.sh`
+is the one exception and must stay 3.2-safe: its job includes telling you brew bash
+is missing.
+
+`gtimeout` and `gstat`, not `timeout` and `stat`. BSD `sed -i` needs `''`; the rigs
+use `perl -pi -e` instead. `grep` here resolves to ugrep — never depend on which
+dialect you got.
+
+## No literal tab in any file
+
+The tooling that maintains this repo turns a real tab in a command string into an
+**underscore** — the same transformation tmux applies under `LC_ALL=C`, which is why
+every attempt to reproduce that bug was corrupted in the way the bug was. Write
+`$'\t'`. Preflight fails on any literal tab.
+
+Related, and load-bearing: `claude-lib.sh` forces `LC_ALL=C.UTF-8`, and **the
+`@claude-role` field goes LAST in every `-F` format** because TAB is IFS whitespace
+and an empty field in the middle silently shifts every later field left. Both traps
+are written up in `README.md`.
+
+## Bound the spawn rate
+
+Inherited discipline from a machine that crashed twice on process-spawn pile-up: an
+atomic `mkdir` lock; a lock that **exits** rather than queues; a timeout on every
+external call; hot paths read a cache rather than spawn; and bound the spawn *rate*,
+not just the work. A poll loop inside a long-lived pane is a spawn rate. So is a
+render hook.
+
+`PreToolUse`/`PostToolUse` hooks are **permanently removed** — they fire once per
+tool call. Preflight section 5 is the regression test. Do not weaken it.
+
+The pane list costs ~6ms here against ~500ms on the Windows machine, so most of that
+tree's caching is deliberately absent. Measure before reintroducing any of it.
+
+## Three tmux facts that shape every picker
+
+Measured, not assumed — the details are in `README.md`.
+
+1. **`display-popup` does not format-expand its shell-command or its size
+   arguments.** The `#{pane_id}` a popup binding passes never arrives; the resolver
+   validates rather than trusts. Geometry must be integers a script computed.
+2. **A popup is modal.** While one is open no root binding fires, so every "press it
+   again to close" lives inside fzf as `alt-X:abort`.
+3. **A popup belongs to its client and dies with it.** This bites tests hardest: a
+   check that acts in one client attachment and asserts in the next cannot see a
+   popup at all.
+
+## You can attach a client without a keyboard
+
+`tests/attach-client.exp` and `tests/press-keys.exp`. `expect` spawns the pty that
+`tmux attach` insists on, and `send -- "\033d"` is a real `Alt-d` through the key
+tables — which `tmux send-keys` can never be, because that writes into a pane's tty
+and no binding sees it.
+
+**So do not write "this needs a human" without trying.** Four of the six day-one
+probes sat unrun on that assumption and all four were answerable.
+
+## A check that cannot fail is worse than none
+
+`tests/BROKEN-ON-PURPOSE.md` records every check in this repo being made to fail by
+breaking its subject. **Add to it whenever you add a check**, and confirm the
+mutation actually landed — a mutation that does not apply, and one that applies and
+changes nothing, both look exactly like a check that cannot fail. Several already
+have.

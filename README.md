@@ -75,7 +75,29 @@ Beyond the handoff's own "do not re-litigate" list.
 5. **`Alt d` Enter: shape (a) — opens and closes.**
    `enter:execute-silent(claude-open.sh <repo> {+2})+abort`, with
    `claude-open.sh` selecting the view so the keyboard lands in the editor.
-   `Alt d` re-opens a fresh picker.
+   `Alt d` re-opens a fresh picker. **Built in Phase 4** — and the choice turned
+   out to be forced rather than preferred: a tmux popup is modal and cannot be
+   hidden, only closed.
+
+### Still open — needed before Phase 5
+
+6. **What to do about `~/.config/nvim`.** It is the user's own **NvChad**, and the
+   handoff assumes a ported LazyVim tree lives there. Nothing is blocked today: the
+   editor works with whatever config is live, because `claude-edit.sh` injects the
+   RPC module through `package.preload` instead of installing it. Three ways to go,
+   in order of preference:
+
+   1. **Leave NvChad alone.** Phase 5's nvim bullet becomes a no-op; port only the
+      keymap and option *decisions* it lists (`;` → `:`, `[e`/`]e` for move-line
+      because `Alt j/k` belong to the multiplexer) into a file that can be sourced
+      or ignored.
+   2. **Port LazyVim under `NVIM_APPNAME=cockpit`**, so both configs coexist and
+      `nvim` at the prompt stays NvChad.
+   3. **Replace NvChad with the ported tree** — closest to the Windows machine, and
+      the only option that touches a config the user already owns.
+
+   Ask before assuming. `install.sh` refuses to clobber a real `~/.config/nvim`, and
+   that refusal is deliberate, not an unfinished step.
 
 ## Conflicts with the handoff, found on this machine
 
@@ -458,19 +480,30 @@ Round 0 of `MANUAL-TEST.md`.
 **Cut over on 2026-09-10.** `~/.config/tmux/tmux.conf`, `~/.claude/settings.json`,
 `~/.claude/hooks` and `~/.claude/themes` are symlinks into this repo;
 `~/projects/terminalSetup`'s wiring is removed and its repo untouched. `~/.config/nvim`
-is deliberately **not** linked — the LazyVim tree is not built until Phase 5, and
-`install.sh` refuses to clobber a real directory.
+is deliberately **not** linked — it is the user's own NvChad, `install.sh` refuses to
+clobber a real directory, and the editor does not need it linked (decision 6 above).
 
 Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit` and
 `settings.json.pre-cockpit` beside their live paths. Rollback is in `MANUAL-TEST.md`.
 
-**`MANUAL-TEST.md` is the next thing to do**, and it is not optional: every popup is
-unverified (`display-popup` needs an attached client) and the two-instance fleet
-cycle has never been observed end to end.
+### Where a new session picks up
 
-**Phase 4 is built and green.** `claude-diff-popup.sh` (the geometry),
+1. **`bash tests/preflight.sh`.** It runs every rig — 38 checks plus the four suites,
+   about four minutes, because two of those suites drive a real keyboard.
+2. **The one open decision** is #6 above: what to do about `~/.config/nvim`. Ask.
+3. **Phase 5** — labels, notifications, the Claude Code TUI theme, the status line,
+   the shell, and nvim. `MAC-HANDOFF.md` in the Windows repo has the shopping list.
+4. **`MANUAL-TEST.md`** is the user's, not yours, and it has shrunk to what genuinely
+   needs a finger: the iTerm2 `Option` setting, the two-instance fleet cycle, and
+   whether the widths and colours read well. Do not add to it anything
+   `tests/attach-client.exp` could drive.
+
+`tokyonightstorm.itermcolors` sits untracked in the repo root — the iTerm2 colour
+scheme Round 0 asks you to import. `git add` it if it should be kept here.
+
+**Phase 4 is built and pinned.** `claude-diff-popup.sh` (the geometry),
 `claude-diff.sh` (the picker), `claude-diff-preview.sh` (delta, cached),
-`claude-changed-files.sh`, and `Alt d`. `tests/review-test.sh` is 28 assertions over
+`claude-changed-files.sh`, and `Alt d`. `tests/review-test.sh` is 29 assertions over
 four rigs, and the last one drives the whole gesture **at a real keyboard**: `Alt d`
 draws the picker (read off the client's own pty, because a popup cannot be
 capture-paned), `Alt d` again closes it, `Tab Tab Tab Enter` puts three files in the
@@ -481,11 +514,11 @@ checks have been broken on purpose — two of them turned out to be inert first,
 `tests/BROKEN-ON-PURPOSE.md` says why.
 
 **Not verified: how it reads.** 118 columns of side-by-side delta is a judgement for
-your eyes -- Round 3c of `MANUAL-TEST.md`.
+your eyes — Round 3c of `MANUAL-TEST.md`.
 
-**Phase 3 is built and pinned.** It is `claude-edit.sh`, `claude-edit-attach.sh`, `claude-open.sh`, `claude-split.sh`,
-`claude-edit-toggle.sh`, `claude-divider.sh`, `nvim/lua/claude/init.lua`, and
-`Alt e` / `Alt .` / `Alt ,`. `tests/editor-test.sh`
+**Phase 3 is built and pinned.** `claude-edit.sh`, `claude-edit-attach.sh`,
+`claude-open.sh`, `claude-split.sh`, `claude-edit-toggle.sh`, `claude-divider.sh`,
+`nvim/lua/claude/init.lua`, and `Alt e` / `Alt .` / `Alt ,`. `tests/editor-test.sh`
 runs four rigs, 63 assertions: the argv-to-expression path with no tmux at all; a
 recording tmux stub for the calls that must **not** happen; a live nvim for the
 module and the socket; and the whole flow on a real server with a **real attached
