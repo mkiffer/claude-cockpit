@@ -199,7 +199,50 @@ Both take `--` now. On the Windows machine the encoded names began with a drive
 letter (`C--Source-Code-...`), so neither could ever fire there. `tests/pickers-test.sh`
 builds its fixture with dash-leading directory names for exactly this reason.
 
+## The locale trap
+
+**`tmux list-panes -F` sanitises its output according to the locale.** Measured
+2026-09-10, same tmux 3.5a, same format, same server:
+
+```
+LC_ALL=C          ->  %0_claude_claude_/Users/mk/projects/x_
+LC_CTYPE=C.UTF-8  ->  %0<TAB>claude<TAB>claude<TAB>/Users/mk/projects/x<TAB>
+```
+
+Under `C`, a tab in the format comes back as an **underscore** — so the whole row
+reads as one field, discovery matches nothing, and the bar draws `· claude idle`
+with a live instance on screen. No error anywhere.
+
+This is the production case, not a corner: **a tmux popup and a `#()` status command
+inherit the tmux *server's* environment**, and nothing guarantees that carries a
+locale. `claude-lib.sh` and `claude-fleet-update.sh` therefore set `LC_ALL=C.UTF-8`
+themselves — which the working-marker regex needed anyway, since it anchors on a
+multibyte glyph and needs character rather than byte semantics.
+
+`tests/hooks-test.sh` runs discovery under `LC_ALL=C` and `POSIX` and asserts it
+still returns rows.
+
+**A related rule for anyone editing this repo, agent or otherwise: no file here may
+contain a literal tab.** The tooling that maintains it turns a real tab in a command
+string into an underscore — the same transformation, which meant every attempt to
+reproduce the tmux bug was corrupted in the same way as the bug. Write `$'\t'`. This
+is the local equivalent of the Windows repo's NO-BACKSLASH rule, and for the same
+reason: a character that does not survive the boundary it is written through.
+
 ## Status
+
+**Cut over on 2026-09-10.** `~/.config/tmux/tmux.conf`, `~/.claude/settings.json`,
+`~/.claude/hooks` and `~/.claude/themes` are symlinks into this repo;
+`~/projects/terminalSetup`'s wiring is removed and its repo untouched. `~/.config/nvim`
+is deliberately **not** linked — the LazyVim tree is not built until Phase 5, and
+`install.sh` refuses to clobber a real directory.
+
+Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit` and
+`settings.json.pre-cockpit` beside their live paths. Rollback is in `MANUAL-TEST.md`.
+
+**`MANUAL-TEST.md` is the next thing to do**, and it is not optional: every popup is
+unverified (`display-popup` needs an attached client) and the two-instance fleet
+cycle has never been observed end to end.
 
 **Phase 2 is built and pinned.** `Alt a` switcher, `Alt s` launcher with the
 two-level RESUME, `Alt ?` menu, the repo scan and the popup bindings. The launcher
