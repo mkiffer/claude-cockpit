@@ -186,8 +186,18 @@ THEME="$REPO/claude/hooks/claude-theme.sh"
 if [ ! -r "$THEME" ]; then
     bad "claude/hooks/claude-theme.sh missing"
 else
-    for carrier in tmux/tmux.conf nvim/lua/plugins/colorscheme.lua \
-                   claude/hooks/claude-fleet-update.sh claude/statusline-command.sh \
+    # nvim/lua/plugins/colorscheme.lua IS NOT IN THIS LIST ANY MORE, and its absence
+    # is a decision rather than an omission: ~/.config/nvim is the user's own NvChad
+    # and Phase 5 leaves it alone (README decision 6), so that file will never exist
+    # and the skip it produced was permanent. A skip that can never resolve reads
+    # like work outstanding for as long as the repo lives.
+    #
+    # claude/statusline-command.sh is not here either, for the opposite reason: it is
+    # bash, so it SOURCES claude-theme.sh instead of restating the hexes. It is
+    # checked below on that basis -- scanning a file with no hexes in it for stray
+    # hexes is a check that cannot fail.
+    for carrier in tmux/tmux.conf \
+                   claude/hooks/claude-fleet-update.sh \
                    claude/hooks/claude-diff-preview.sh; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
@@ -197,6 +207,29 @@ else
         done
         [ "$stray" -eq 0 ] && ok "theme: $carrier agrees with claude-theme.sh"
     done
+
+    # The status line carries the palette by SOURCING it, so the claim is that it
+    # still does -- and that it has not quietly grown a hex of its own alongside.
+    SL="$REPO/claude/statusline-command.sh"
+    if [ ! -r "$SL" ]; then
+        skip "theme: claude/statusline-command.sh not built yet"
+    else
+        # ANCHORED ON THE ASSIGNMENT, NOT ON THE STRING ANYWHERE IN THE FILE. The
+        # first version was `grep -q claude-lib.sh`, and it could not fail: the
+        # script's own header explains at length why it sources the library, so
+        # pointing LIB at /dev/null left the name in four comments and the check
+        # green. It was the phase5 suite's CT_BLUE assertion that caught the
+        # mutation, not this line. A check that matches prose is a check that
+        # matches prose.
+        if grep -q -E '^LIB=.*claude-lib\.sh' "$SL"; then
+            ok "theme: the status line sources the palette rather than restating it"
+        else
+            bad "theme: claude/statusline-command.sh no longer sources claude-lib.sh"
+        fi
+        n=$(grep -c -E '#[0-9a-fA-F]{6}' "$SL")
+        [ "${n:-0}" -eq 0 ] && ok "theme: and carries no hex of its own" \
+                            || bad "theme: claude/statusline-command.sh has $n literal hexes; it should source them"
+    fi
 
     # THE CLAUDE CODE TUI THEME IS CHECKED DIFFERENTLY, and deliberately so. It is
     # the one carrier that DERIVES colours rather than only naming them: every
@@ -220,6 +253,49 @@ else
             grep -q -i -- "$v" "$THEME" || { stray=$((stray+1)); bad "theme: TUI key $k = $v is not in claude-theme.sh"; }
         done < <(jq -r '.overrides | to_entries[] | "\(.key)\t\(.value)"' "$T")
         [ "$stray" -eq 0 ] && ok "theme: the TUI theme's non-derived keys agree with claude-theme.sh"
+    fi
+fi
+
+# --- 4b. the keys the multiplexer owns, in two files --------------------------------
+#
+# nvim/lua/claude/cockpit.lua tells the editor which Alt chords tmux eats before the
+# terminal sees them. That list is a COPY of tmux.conf's root-table Alt bindings plus
+# the prefix, and a copy is a thing that drifts -- silently, because the symptom is a
+# keypress doing the wrong thing rather than an error. Checked in BOTH directions:
+# a binding added to tmux.conf and not to the module leaves nvim free to map a dead
+# key, and one removed from tmux.conf and left here reserves a key for nothing.
+#
+# bash 3.2 SAFE like the rest of this file: no associative arrays, no mapfile. Two
+# sorted lists and a `comm`.
+sect "4b. reserved keys"
+LUAK="$REPO/nvim/lua/claude/cockpit.lua"
+if [ ! -r "$LUAK" ]; then
+    skip "nvim/lua/claude/cockpit.lua not built yet"
+elif [ ! -r "$REPO/tmux/tmux.conf" ]; then
+    skip "tmux/tmux.conf missing"
+else
+    # From tmux.conf: every root-table Alt binding, plus whatever `set -g prefix` is.
+    # `tr -d` strips the quotes tmux.conf puts round 'M-?' and 'M-.'.
+    tmux_keys=$( { grep -E "^bind -n +'?M-" "$REPO/tmux/tmux.conf" | awk '{print $3}' | tr -d "\"'"
+                   grep -E '^set -g prefix ' "$REPO/tmux/tmux.conf" | awk '{print $4}'
+                 } | sort -u )
+    # From the module: the quoted entries of the M.reserved table.
+    lua_keys=$(sed -n '/^M.reserved = {/,/^}/p' "$LUAK" \
+               | grep -o -E "'M-[^']+'" | tr -d "'" | sort -u )
+
+    only_tmux=$(comm -23 <(printf '%s\n' "$tmux_keys") <(printf '%s\n' "$lua_keys") | tr '\n' ' ')
+    only_lua=$( comm -13 <(printf '%s\n' "$tmux_keys") <(printf '%s\n' "$lua_keys") | tr '\n' ' ')
+    only_tmux=$(printf '%s' "$only_tmux" | sed 's/ *$//')
+    only_lua=$(printf  '%s' "$only_lua"  | sed 's/ *$//')
+
+    if [ -z "$tmux_keys" ]; then
+        bad "reserved keys: parsed no Alt bindings out of tmux.conf at all"
+    elif [ -n "$only_tmux" ]; then
+        bad "reserved keys: tmux binds $only_tmux, which cockpit.lua does not reserve"
+    elif [ -n "$only_lua" ]; then
+        bad "reserved keys: cockpit.lua reserves $only_lua, which tmux does not bind"
+    else
+        ok "reserved keys: cockpit.lua and tmux.conf name the same $(printf '%s\n' "$tmux_keys" | grep -c .) chords"
     fi
 fi
 
@@ -288,6 +364,18 @@ else
     skip "review-test.sh needs brew bash"
 fi
 
+# --- 6e. the status line, the notifier and the tab label ----------------------------
+sect "6e. status line, notifier, tab label"
+if [ -x "$REPO/tests/phase5-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/phase5-test.sh" 2>&1); then
+        ok "phase5-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "phase5-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "phase5-test.sh needs brew bash"
+fi
+
 # --- 7. settings.json wiring -------------------------------------------------------
 sect "7. settings.json"
 if [ ! -r "$S" ]; then
@@ -302,6 +390,20 @@ else
     stray=$(jq -r '.hooks | to_entries[] | .value[] | .hooks[] | .command' "$S" | grep -cv "^$BREW_BASH ")
     [ "${stray:-0}" -eq 0 ] && ok "every hook command names brew bash absolutely" \
                             || bad "$stray hook commands do not start with $BREW_BASH"
+
+    # THE STATUS LINE IS NOT UNDER .hooks, AND THAT IS HOW IT ESCAPED. It ran as
+    # `bash ~/.claude/statusline-command.sh` for the whole of Phases 0-4 while this
+    # check reported every command clean, because the check only ever walked .hooks.
+    # `bash` from a PATH that does not have brew first is /bin/bash 3.2 on macOS, and
+    # invoking a script by name that way IGNORES ITS SHEBANG -- so a bash-5 status
+    # line would have been run by 3.2, where ${x:0:n} on a multibyte string and
+    # printf -v into a named variable both behave differently or not at all.
+    sl_cmd=$(jq -r '.statusLine.command // ""' "$S")
+    case "$sl_cmd" in
+        "") skip "settings.json has no statusLine" ;;
+        "$BREW_BASH "*) ok "the statusLine command names brew bash absolutely" ;;
+        *) bad "statusLine runs '$sl_cmd', which does not start with $BREW_BASH" ;;
+    esac
 fi
 
 # --- report ---------------------------------------------------------------------

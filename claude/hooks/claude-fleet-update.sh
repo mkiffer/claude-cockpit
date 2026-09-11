@@ -175,11 +175,30 @@ while IFS=$'\t' read -r pane title cwd; do
     # frontmost check -- an osascript round trip, and an Automation permission
     # prompt the first time -- only ever runs when there is something to mark.
     if [ -n "$sid" ] && [ "$pane" = "$focused" ]; then
-        if { [ "$st" = "done" ] && [ ! -f "$CLAUDE_MARKERS/viewed-$sid" ]; } || [ -f "$CLAUDE_MARKERS/notify-$sid" ]; then
+        # THE NOTIFY MARKERS ARE PER STATE -- notify-<sid>-done and
+        # notify-<sid>-permission. Phase 5 split them, because one marker per session
+        # meant a permission prompt consumed it and the finish that followed was
+        # never announced. Every reader has to match that shape: testing the bare
+        # notify-<sid> here would find nothing, forever, and this branch would
+        # silently stop retracting. Set the positional parameters from the glob
+        # rather than shelling out -- an unmatched glob stays unexpanded, which is
+        # not a file, so `[ -f "$1" ]` is the whole test.
+        set -- "$CLAUDE_MARKERS/notify-$sid"-*
+        if { [ "$st" = "done" ] && [ ! -f "$CLAUDE_MARKERS/viewed-$sid" ]; } || [ -f "$1" ]; then
+            # PHASE 5 BUILT claude-is-foreground.sh AND THIS BRANCH CHANGED MEANING.
+            # The file did not exist for Phases 1-4, so `[ ! -x "$fg" ]` was true and
+            # the frontmost half of the handoff's "viewed" rule -- "done, its pane is
+            # the active pane of the active window, AND iTerm2 is frontmost" -- was
+            # never actually applied: a focused pane counted as viewed with the whole
+            # terminal behind a browser. It now only counts when a terminal really is
+            # in front. Exit 1 (something else is front) and exit 2 (could not tell)
+            # both leave the ✅ standing, which is the safe direction here: showing a
+            # ✅ you have already seen costs a glance, hiding one you have not costs
+            # the notification's whole purpose.
             fg="${BASH_SOURCE[0]%/*}/claude-is-foreground.sh"
-            if [ ! -x "$fg" ] || "$CLAUDE_TIMEOUT" 3 "$fg" >/dev/null 2>&1; then
+            if [ -x "$fg" ] && "$CLAUDE_TIMEOUT" 3 "$fg" >/dev/null 2>&1; then
                 [ "$st" = "done" ] && : > "$CLAUDE_MARKERS/viewed-$sid"
-                rm -f "$CLAUDE_MARKERS/notify-$sid" 2>/dev/null
+                rm -f "$CLAUDE_MARKERS/notify-$sid" "$CLAUDE_MARKERS/notify-$sid"-* 2>/dev/null
             fi
         fi
     fi

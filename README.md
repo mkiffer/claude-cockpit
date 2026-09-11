@@ -79,25 +79,29 @@ Beyond the handoff's own "do not re-litigate" list.
    out to be forced rather than preferred: a tmux popup is modal and cannot be
    hidden, only closed.
 
-### Still open — needed before Phase 5
+### Settled in Phase 5
 
-6. **What to do about `~/.config/nvim`.** It is the user's own **NvChad**, and the
-   handoff assumes a ported LazyVim tree lives there. Nothing is blocked today: the
-   editor works with whatever config is live, because `claude-edit.sh` injects the
-   RPC module through `package.preload` instead of installing it. Three ways to go,
-   in order of preference:
+6. **`~/.config/nvim` is left alone.** It is the user's own **NvChad** — chadrc,
+   copilot, lspconfig, conform, a real `lazy-lock.json` — and the answer taken on
+   2026-09-10 was the first of the three offered: leave it, and port only the keymap
+   and option *decisions* into `nvim/lua/claude/cockpit.lua`, which is **opt-in and
+   installed by nothing**. `install.sh` still refuses to link over that path.
 
-   1. **Leave NvChad alone.** Phase 5's nvim bullet becomes a no-op; port only the
-      keymap and option *decisions* it lists (`;` → `:`, `[e`/`]e` for move-line
-      because `Alt j/k` belong to the multiplexer) into a file that can be sourced
-      or ignored.
-   2. **Port LazyVim under `NVIM_APPNAME=cockpit`**, so both configs coexist and
-      `nvim` at the prompt stays NvChad.
-   3. **Replace NvChad with the ported tree** — closest to the Windows machine, and
-      the only option that touches a config the user already owns.
+   The module carries two things. The `;` → `:` map, which is preference. And
+   `[e`/`]e` to move a line, which is not: the usual binding for that is `Alt j/k`,
+   and those are `bind -n` root bindings here, so the keys never reach nvim at all.
+   It also carries the list of every Alt chord the multiplexer eats, and
+   `require('claude.cockpit').check()` reports which of your own mappings can never
+   fire. **`tests/preflight.sh` asserts that list against `tmux.conf` in both
+   directions** — a key added to one and not the other is invisible until a keypress
+   does the wrong thing.
 
-   Ask before assuming. `install.sh` refuses to clobber a real `~/.config/nvim`, and
-   that refusal is deliberate, not an unfinished step.
+   To opt in, one line at the end of `~/.config/nvim/init.lua`, with this repo's
+   `nvim/lua` on the runtimepath:
+
+   ```lua
+   pcall(function() require('claude.cockpit').setup() end)
+   ```
 
 ## Conflicts with the handoff, found on this machine
 
@@ -195,8 +199,18 @@ identically on the same 115 frames.
   `terminalTitleFromRename`, so the feature exists — it appears to postdate this
   build, and homebrew-cask has no newer one. Discovery does not need it (it keys on
   the state file and the command name, which fixes their finding 11 by
-  construction), but **Phase 5's tab labelling has no source** until Claude Code is
-  newer.
+  construction).
+
+  **This was also recorded as blocking Phase 5's tab labelling. It is not, and the
+  correction is worth more than the original finding.** The terminal title is one
+  possible source for a topic; the *transcript* is another, and this repo was
+  already reading it — `claude-launcher.sh` builds every RESUME row by pulling the
+  first user message out of `~/.claude/projects/<encoded-cwd>/<session>.jsonl`, and
+  `claude-status.sh` writes the session id as its own state file's name. Those two
+  facts together name the file from inside a hook. `claude-tab-label.sh` does
+  exactly that, and the source turns out to be the better one: a title is whatever
+  the TUI last drew, while the first user message is **fixed for the life of the
+  conversation** — which is the property a tab label actually needs.
 - **tmux escapes control characters in `-F` output.** A raw US (0x1f) separator
   comes back as the four literal characters `\037`, so a non-printable field
   separator is not available. The useful half: a tab inside a window name or path
@@ -478,28 +492,217 @@ Round 0 of `MANUAL-TEST.md`.
 ## Status
 
 **Cut over on 2026-09-10.** `~/.config/tmux/tmux.conf`, `~/.claude/settings.json`,
-`~/.claude/hooks` and `~/.claude/themes` are symlinks into this repo;
+`~/.claude/hooks`, `~/.claude/themes` and — since Phase 5 —
+`~/.claude/statusline-command.sh` are symlinks into this repo;
 `~/projects/terminalSetup`'s wiring is removed and its repo untouched. `~/.config/nvim`
 is deliberately **not** linked — it is the user's own NvChad, `install.sh` refuses to
 clobber a real directory, and the editor does not need it linked (decision 6 above).
 
-Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit` and
-`settings.json.pre-cockpit` beside their live paths. Rollback is in `MANUAL-TEST.md`.
+Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit`,
+`settings.json.pre-cockpit` and `statusline-command.sh.pre-cockpit` beside their live
+paths. Rollback is in `MANUAL-TEST.md`.
 
 ### Where a new session picks up
 
-1. **`bash tests/preflight.sh`.** It runs every rig — 38 checks plus the four suites,
-   about four minutes, because two of those suites drive a real keyboard.
-2. **The one open decision** is #6 above: what to do about `~/.config/nvim`. Ask.
-3. **Phase 5** — labels, notifications, the Claude Code TUI theme, the status line,
-   the shell, and nvim. `MAC-HANDOFF.md` in the Windows repo has the shopping list.
-4. **`MANUAL-TEST.md`** is the user's, not yours, and it has shrunk to what genuinely
-   needs a finger: the iTerm2 `Option` setting, the two-instance fleet cycle, and
-   whether the widths and colours read well. Do not add to it anything
-   `tests/attach-client.exp` could drive.
+Phases 0–5 are built, **nothing is blocked on a decision**, and what is left is
+mostly not code: two verification debts (3 and 4), a commit (2), and one small
+removal that is already measured (6). Item 7 is the only place new code could go, and
+none of it is urgent. Read the list before writing anything new — the debts are older
+and far more likely to find something than any new feature is.
 
-`tokyonightstorm.itermcolors` sits untracked in the repo root — the iTerm2 colour
-scheme Round 0 asks you to import. `git add` it if it should be kept here.
+0. **`MAC-HANDOFF.md` is in this repo now** (copied 2026-09-11 from `~/Downloads`).
+   It is the specification all six phases were built from, and it was **unreadable
+   from this machine for the whole of Phases 0–5** — which is why several of its
+   answers were re-derived here by measurement, and why a few of its claims turned
+   out to be wrong on this hardware. It carries a banner saying so. Read it for
+   reasoning, not as a checklist; the deviations are listed under Phase 5 below.
+
+1. **`bash tests/preflight.sh` first.** It runs every rig — its own checks plus the
+   five suites, several minutes, because two of those suites drive a real keyboard.
+   It prints its own pass count; this file does not restate it, and neither should
+   you. It was clean with nothing skipped at the end of Phase 5.
+
+2. **`git status` is not clean, and that is expected.** Phase 5 is in the working
+   tree and uncommitted: `claude/statusline-command.sh`,
+   `claude/hooks/claude-notify.sh`, `claude/hooks/claude-tab-label.sh`,
+   `claude/hooks/claude-is-foreground.sh`, `nvim/lua/claude/cockpit.lua`,
+   `tests/phase5-test.sh`, `MAC-HANDOFF.md`, and edits to `claude-status.sh`,
+   `claude-fleet-update.sh`, `claude-theme.sh`, `settings.json`, `preflight.sh`,
+   `README.md`, `CLAUDE.md`, `MANUAL-TEST.md` and `BROKEN-ON-PURPOSE.md`. **It is all
+   live** — the repo *is* the machine — so this is uncommitted, not unfinished.
+   Committing it is the first small thing to do.
+
+   `tokyonightstorm.itermcolors` **was** sitting untracked in the repo root and has
+   been deleted on the user's instruction (2026-09-11). iTerm2 keeps its own copy of
+   an imported scheme, so the file was a spare; the ANSI-16 table it encoded is
+   written out in the **Theme** section below, which is the durable form. Do not
+   re-add it.
+
+3. **THE OLDEST DEBT: the two-instance acceptance run has still never happened.**
+   This has been outstanding since Phase 1 and every phase since has added to what
+   it would cover. The individual pieces are each verified — the renderer draws
+   `👀 2` against two real Claude sessions, discovery finds both and excludes a
+   plain shell — but a full `👀 2 → ●1 👀 1 → ✅ label` cycle through this repo's own
+   `settings.json` has never been observed end to end. It was blocked before cutover
+   and is not blocked now. **Do this before building anything else**; it is the
+   check most likely to find something, because it is the only one that exercises
+   the parts together. It is **Round 2** of `MANUAL-TEST.md`, and since Phase 5 that
+   round also exercises the tab labeller in passing — the `✅ <window>` breadcrumb
+   now names a window called `<repo>: <topic>` rather than just `<repo>`.
+
+4. **Phase 5's own manual rounds are unrun:** 5a–5d of `MANUAL-TEST.md`. Round 5b is
+   the one most likely to need something *granted* rather than fixed — the
+   notification banner is posted through `osascript`, so macOS attributes it to
+   Script Editor, and if notifications are off for that then every gate will behave
+   correctly and nothing will appear on screen. Round 5c asks a judgement call that
+   only eyes can answer: whether 24 characters of tab topic is the right width.
+
+5. **The shell bullet is closed, and it needed no code.** `MAC-HANDOFF.md` (item 0)
+   spells it out, in full: *"`.bashrc` here is
+   Windows junk (MSBuild, MSYS vars). Take only `zoxide init` — and not `--cmd cd`,
+   because every hook uses plain `cd`. Your zsh stays your zsh."*
+
+   Checked on 2026-09-11: `zoxide` is installed at `/opt/homebrew/bin/zoxide`, and
+   `~/.zshrc:22` already reads `eval "$(zoxide init zsh)"` — **without** `--cmd cd`,
+   which is the one thing that bullet cared about. It was satisfied by the user's own
+   config before this repo existed. Nothing to build, nothing to carry, and
+   `~/.zshrc` stays theirs.
+
+6. **A known dead line, deliberately left.** `claude-launcher.sh:283` sets
+   `automatic-rename off` on a window it has just created with `new-window -n`. That
+   is dead three times over — see finding 3 under Phase 5 — but it is Phase 2 code
+   with its own suite, so Phase 5 did not touch it. Removing it is a small, safe,
+   already-measured change; `tests/pickers-test.sh` must stay green and no check
+   should be weakened to keep it so.
+
+7. **If you want code, there are exactly three candidates, all optional.** Each is a
+   deviation from `MAC-HANDOFF.md` that was taken deliberately and written up under
+   Phase 5 below; none is a bug, and each needs the user's opinion before it is worth
+   building.
+
+   - **`tab-aliases`.** The spec resolves a window's alias from a file of
+     `alias path-component` lines, initials for anything unlisted, deepest-first up
+     the cwd — because *a session's cwd is not always a repo root*. This takes the
+     alias from the window's own name instead, which preserves the launcher's `~2`
+     disambiguation and makes relabelling idempotent, but has no answer for a session
+     started deep inside a repo. Ask whether that case actually comes up.
+   - **The status line's branch by builtin.** The spec walks up to `.git` and follows
+     a worktree's `gitdir:` file, forking nothing. This runs one `git` behind a 3s TTL
+     cache instead, because the Mac status line it replaced showed a **dirty** marker
+     and builtins cannot see dirtiness. The hybrid — branch by builtin, dirty by
+     cached git — is strictly better than either and is the actual next move here.
+   - **Repeated permission prompts.** Markers are per session per state as specified,
+     so a *second* permission prompt in the same turn is silent. An unanswered prompt
+     blocks the turn, so there is a real argument for notifying every time. The
+     user's call.
+
+8. **`MANUAL-TEST.md` is the user's, not yours.** It has shrunk to what genuinely
+   needs a finger. Do not add to it anything `tests/attach-client.exp` could drive —
+   four of the six day-one probes sat unrun on exactly that assumption and all four
+   turned out to be answerable.
+
+**Phase 5 is built, and not yet committed** — the working tree holds it; `git add`
+and a commit are the one step outstanding. `claude/statusline-command.sh`,
+`claude/hooks/claude-notify.sh`, `claude/hooks/claude-tab-label.sh`,
+`claude/hooks/claude-is-foreground.sh`, the seam in `claude-status.sh` that reaches
+the notifier and the labeller, and `nvim/lua/claude/cockpit.lua`.
+`tests/phase5-test.sh` is 61 assertions over five rigs — a stubbed `git` for what
+the status line re-spawns, a recording stub for which of `osascript`/`lsappinfo` the
+notifier calls and which it does **not**, a real tmux server for a window really
+renamed, a stubbed tmux for the fleet updater's retraction, and the hook itself for
+the seam. Every one has been broken on purpose;
+`tests/BROKEN-ON-PURPOSE.md` has all 47, plus the three that were inert first and
+what each of them turned out to be hiding.
+
+**The status line is a port, not a redesign.** Same layout, same fields, same bars
+as the `~/.claude/statusline-command.sh` that predates this repo — that design is
+the user's. What changed is what it cost: **eleven processes a render down to one**,
+measured at **81ms → 22ms** over twenty renders. Six `jq` became one `@tsv` row;
+three `git` became zero warm behind a 3-second TTL cache; `whoami`, `hostname` and
+up to three `bc` became builtins. The old file is at
+`~/.claude/statusline-command.sh.pre-cockpit`.
+
+**Three things Phase 5 found while building, before the handoff turned up.**
+
+1. **`statusLine` was running under whatever `bash` was on the PATH.** Preflight's
+   "every hook command names brew bash absolutely" walked `.hooks` only, so
+   `statusLine.command` sat outside it for the whole of Phases 0–4 reading `bash
+   ~/.claude/statusline-command.sh`. Invoking a script by name ignores its shebang,
+   and `bash` without brew first is **3.2** — where `printf -v` into a named
+   variable and character-wise `${x:0:n}` do not behave. Nothing had broken only
+   because nothing under `statusLine` had needed bash 5 yet. Both the setting and
+   the check are fixed.
+2. **A tab label is a format string, and the topic is user text.** `rename-window`
+   **format-expands its argument** — renaming to `topic #{session_name} #S` stores
+   `topic i i` — and `tmux.conf` draws the stored name through `#W`, where a
+   `#[fg=red]` in it is applied as **style** rather than shown. The topic is the
+   first thing typed into a session, so a prompt could put tmux's state into a tab
+   or restyle the status bar. `#(shell command)`, the form that would be a real
+   command injection, is **not** executed — `topic #(touch /tmp/PWNED)` stored
+   `topic ` and the file never appeared. `claude-tab-label.sh` doubles every `#`,
+   which makes all three inert, and `tests/phase5-test.sh` asserts it against a real
+   server.
+3. **`rename-window` already turns `automatic-rename` off.** Measured on 3.5a: `show
+   -wv` reads `on` before the call and `off` after. `new-window -n <name>` does the
+   same at creation, and `tmux.conf` sets it off globally on top of both — so
+   `claude-launcher.sh:283` is dead too, and is left alone only because it is Phase 2
+   code with its own suite. The tab labeller's copy is gone. **It was found by a
+   mutation that could not make its check fail**, which is the strongest case for
+   `BROKEN-ON-PURPOSE.md` this repo has produced.
+
+**`MAC-HANDOFF.md` arrived after Phase 5 was built, and reading it found three more
+things.** It had been unreadable from this machine throughout, so the phase was built
+from the README's own notes; the spec turned out to disagree in three places and to
+be right in all three.
+
+4. **The notifier deduped per session, and the spec says per session *per state*.**
+   With one marker per session, a `permission` notification consumed it and the
+   `done` that followed was suppressed — so you were told the thing had stopped to
+   ask you something and never told it had finished. Approving a permission prompt
+   fires no `UserPromptSubmit`, so nothing cleared the marker in between: the two
+   collided in the ordinary case, not a corner one. Markers are now
+   `notify-<sid>-<state>`. **A second permission prompt in the same turn is still
+   silent** — that is the spec's behaviour, kept as specified, but it is worth
+   revisiting since an unanswered prompt blocks the turn.
+5. **`claude-is-foreground.sh` never existed, and its absence quietly disabled half
+   of a Phase 1 rule.** The handoff defines "viewed" as *done, its pane is the active
+   pane of the active window, **and** iTerm2 is frontmost*.
+   `claude-fleet-update.sh` has had a seam for that helper since Phase 1 written as
+   `[ ! -x "$fg" ] || "$fg"` — so with the file missing the guard was simply true, and
+   a focused pane counted as viewed **with the whole terminal behind a browser**.
+   Nothing failed; a `✅` you had never seen just stopped being shown. The helper is
+   built now, `claude-notify.sh` shares it instead of carrying its own copy, and the
+   guard requires it. It has **three** exit codes, not two, because its two callers
+   degrade in opposite directions: the notifier notifies when it cannot tell, the
+   fleet updater declines to mark viewed when it cannot tell.
+6. **The status line's branch is a deviation, taken deliberately.** The spec says
+   builtins — walk up to `.git`, follow a worktree's `gitdir:` file — and no `git`
+   process at all. This one runs one `git status --porcelain=v2 --branch` behind a
+   3-second TTL cache, because **the Mac status line this replaced showed a dirty
+   marker and builtins cannot see dirtiness**. Keeping the user's feature cost one
+   process per repo per three seconds. The hybrid — branch by builtin, dirty by
+   cached git — would be strictly better and is not built.
+
+**Two smaller deviations, both written down rather than fixed.** The spec wants the
+alias resolved from a `tab-aliases` file (one `alias path-component` per line,
+initials for anything unlisted, resolved deepest-first up the cwd because a session's
+cwd is not always a repo root) and capped at 22 with an ellipsis; this takes the alias
+from the **window's own name** and caps the topic at 24 with no ellipsis. The window
+name is what preserves the launcher's `~2` disambiguation and makes relabelling
+idempotent, so it is not obviously worse — but it has no answer for a session started
+deep inside a repo. And the spec runs the label reconcile inside
+`claude-live-panes.sh`, on the hook path; this runs it from `claude-status.sh` behind
+a once-per-session marker, which is fewer spawns.
+
+**Not verified: whether the notification actually appears, and how any of it reads.**
+The notifier's gates are driven against stubs, but that a macOS notification banner
+is really drawn — and that the Notification permission is granted for whatever posts
+it — is a thing only eyes can settle. Same for whether 24 characters of topic is the
+right tab width and whether the ported status line reads well in truecolor. Rounds
+5a–5d of `MANUAL-TEST.md`. **Round 5b is the one most likely to need something
+granted rather than fixed:** the banner is posted through `osascript`, so macOS
+attributes it to Script Editor, and if notifications are off for that the gates will
+all behave correctly and nothing will appear.
 
 **Phase 4 is built and pinned.** `claude-diff-popup.sh` (the geometry),
 `claude-diff.sh` (the picker), `claude-diff-preview.sh` (delta, cached),
@@ -571,9 +774,11 @@ cutover**, not something to assume.
 `install.sh`, `tests/preflight.sh`, and `tests/BROKEN-ON-PURPOSE.md` — the record of
 every check being made to fail on purpose.
 
-**Preflight is clean** — 36 passed, 0 failed, 3 skipped, the three skips being
-carriers that Phase 5 has not built yet. The four prerequisites it used to fail on
-are installed:
+**Preflight is clean, with nothing skipped.** The skips that used to sit here were
+carriers Phase 5 had not built; both are resolved — `claude/statusline-command.sh`
+exists, and `nvim/lua/plugins/colorscheme.lua` never will, so it is out of the
+carrier list rather than skipped forever. The four prerequisites preflight used to
+fail on are installed:
 
 ```bash
 brew install bash fd && brew upgrade git-delta && brew install --cask font-caskaydia-cove-nerd-font
@@ -582,6 +787,9 @@ brew install bash fd && brew upgrade git-delta && brew install --cask font-caska
 `install.sh` refuses to do anything until brew bash exists, because every script
 here names it by absolute path in its shebang.
 
-Phase 5 next: labels, notifications, the Claude Code TUI theme, the status line, and
-the shell — plus the LazyVim tree, which is the first thing here that has to decide
-what to do about a config the user already owns.
+That was the end of Phase 0. Every bullet it listed as next has since been built or
+settled: the Claude Code TUI theme in Phase 0 itself, labels and notifications and
+the status line in Phase 5, and the LazyVim tree — "the first thing here that has to
+decide what to do about a config the user already owns" — decided in Phase 5 by not
+touching it. **The shell is the only one still open**, and the pickup list at the top
+of this section says why.

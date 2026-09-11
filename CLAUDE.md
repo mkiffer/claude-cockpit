@@ -14,12 +14,17 @@ It prints its own pass count. **Do not hardcode that number anywhere**, includin
 here. If it is clean, `README.md`'s **Status** section says what is built and what is
 next; `MANUAL-TEST.md` holds the checks that need a human.
 
+`MAC-HANDOFF.md` is the original specification, and it is **history, not
+instructions** — it was written on the Windows machine before any of this existed and
+several of its claims are false on this hardware. Where it and the code disagree,
+`README.md` says which is right and why.
+
 ## The repo IS the machine. Editing it changes the live system.
 
 The inverse of the Windows tree, which was a mirror. Here `~/.config/tmux/tmux.conf`,
-`~/.claude/hooks`, `~/.claude/settings.json` and `~/.claude/themes` are **symlinks
-into this repo** — `install.sh` made them, and there is no sync script. Edit the repo
-and it is live on the next keypress.
+`~/.claude/hooks`, `~/.claude/settings.json`, `~/.claude/themes` and
+`~/.claude/statusline-command.sh` are **symlinks into this repo** — `install.sh` made
+them, and there is no sync script. Edit the repo and it is live on the next keypress.
 
 So: a broken script here is a broken cockpit *now*, and `git checkout` is the undo.
 Rollback of the whole cutover is in `MANUAL-TEST.md`.
@@ -28,8 +33,13 @@ Rollback of the whole cutover is in `MANUAL-TEST.md`.
 
 - **`~/.config/nvim` is the user's own NvChad.** `install.sh` deliberately does not
   link `nvim/` over it, and the RPC module is injected with `--cmd package.preload`
-  rather than installed. Keep it that way unless the user says otherwise — see the
-  open decision in `README.md`.
+  rather than installed. **Settled in Phase 5 and not to be reopened without asking:**
+  `nvim/lua/claude/cockpit.lua` is opt-in and installed by nothing.
+- **`~/.zshrc`, `~/.zprofile` and `~/.p10k.zsh` are theirs.** No carrier here has
+  ever owned them and none should. `MAC-HANDOFF.md`'s shell bullet asked for exactly
+  one thing — `zoxide init` **without** `--cmd cd`, because every hook uses plain
+  `cd` — and `~/.zshrc` already did it before this repo existed. There is nothing
+  left to build here.
 - **`~/.gitconfig` is theirs too.** The diff preview overrides the *colours* it needs
   and leaves the *layout* alone.
 - `~/projects/terminalSetup` is the system this replaced. Its wiring is removed; the
@@ -73,7 +83,7 @@ tool call. Preflight section 5 is the regression test. Do not weaken it.
 The pane list costs ~6ms here against ~500ms on the Windows machine, so most of that
 tree's caching is deliberately absent. Measure before reintroducing any of it.
 
-## Three tmux facts that shape every picker
+## Four tmux facts, measured here
 
 Measured, not assumed — the details are in `README.md`.
 
@@ -85,6 +95,13 @@ Measured, not assumed — the details are in `README.md`.
 3. **A popup belongs to its client and dies with it.** This bites tests hardest: a
    check that acts in one client attachment and asserts in the next cannot see a
    popup at all.
+4. **`rename-window` DOES format-expand its argument, and a window name is drawn
+   through `#W`.** So user text going into a tmux name is a format string twice
+   over: `#{...}` is expanded on the way in, and `#[fg=red]` is applied as *style*
+   on the way out. **Double every `#`** — `claude-tab-label.sh` is the one place
+   this arises today and it is written up there. `#(shell command)` is *not*
+   executed by `rename-window`; that was checked hardest, because it is the form
+   that would be a real injection.
 
 ## You can attach a client without a keyboard
 
@@ -100,6 +117,14 @@ probes sat unrun on that assumption and all four were answerable.
 
 `tests/BROKEN-ON-PURPOSE.md` records every check in this repo being made to fail by
 breaking its subject. **Add to it whenever you add a check**, and confirm the
-mutation actually landed — a mutation that does not apply, and one that applies and
-changes nothing, both look exactly like a check that cannot fail. Several already
-have.
+mutation actually landed. Four ways a check turns out to be inert, all of which have
+happened here and all of which look identical to a passing check:
+
+- **the mutation did not apply** — an anchor that missed, so nothing changed;
+- **it applied and changed nothing** — the subject was already dead code, or the two
+  states are indistinguishable where the check looks;
+- **the harness destroyed the subject** between the action and the assertion;
+- **the check matches prose** — a `grep` for a name that also appears in the
+  comments explaining that name. This repo is mostly comments, so this one is easy.
+
+Each of those has cost a real check. Phase 5's write-up names which was which.

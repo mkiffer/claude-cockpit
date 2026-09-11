@@ -14,15 +14,26 @@
 # rather than your interactive shell's. Anything exported in .zshrc would never
 # arrive.
 #
-# Tokyo Night Storm. The same hexes are set in six other places that cannot source
-# a bash file -- keep them in step, and tests/preflight.sh asserts that they are:
+# Tokyo Night Storm. The same hexes are RESTATED in the places that cannot source a
+# bash file -- keep them in step, and tests/preflight.sh asserts that they are:
 #   * iTerm2 profile     the ANSI-16 table everything else resolves against
 #   * tmux               tmux/tmux.conf
-#   * neovim             nvim/lua/plugins/colorscheme.lua
 #   * fleet bar          claude/hooks/claude-fleet-update.sh   (sources nothing)
-#   * Claude status line claude/statusline-command.sh          (runs per TUI render)
 #   * review preview     claude/hooks/claude-diff-preview.sh   (delta flags)
 #   * Claude Code TUI    claude/themes/tokyonight-storm.json
+#
+# TWO ENTRIES CAME OFF THAT LIST IN PHASE 5, for opposite reasons.
+#
+#   * claude/statusline-command.sh SOURCES THIS FILE. It was listed here as a
+#     restating carrier because it "runs per TUI render", on the assumption that
+#     sourcing would cost something -- but sourcing costs a file read and no process,
+#     which is the same argument the top of this file makes. Preflight now asserts
+#     that it still sources, and that it carries no hex of its own; scanning a file
+#     with no hexes for stray hexes is a check that cannot fail.
+#   * nvim/lua/plugins/colorscheme.lua WILL NEVER EXIST. ~/.config/nvim is the
+#     user's own NvChad and Phase 5 leaves it alone (README decision 6), so its
+#     colours are NvChad's business. It is out of the carrier list rather than
+#     skipped forever.
 
 # Sourced more than once per process on the picker paths (claude-lib.sh pulls it
 # in, and claude-lib.sh is itself sourced twice on the diff path). Do it once.

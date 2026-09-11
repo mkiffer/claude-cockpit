@@ -170,3 +170,209 @@ quote-and-parentheses assertion compared a full path against a basename, because
 `bufname('%')` returns whichever form the buffer was created with — relative to the
 tabpage cwd in one case, absolute in the other. `fnamemodify(..., ':t')` is what the
 question actually was.
+
+## Phase 5 — `tests/phase5-test.sh`
+
+Same rule, run through a harness that refuses to score a mutation it could not
+apply: it diffs the file after the `perl -pi -e` and prints **INERT MUTATION** if
+nothing changed, because a mutation that does not land and a check that cannot fail
+produce the same green.
+
+All 61 checks have been made to fail. The mutations, grouped by subject.
+
+**One of them found a live crash rather than confirming a guard.** `oid` is assigned
+only inside the `# branch.oid` arm of the parse loop, so a `git status` answering
+with a detached head and *no* oid line reached `${oid:0:7}` with the name unset and
+`set -u` aborted the whole script — which for a status line means an empty row and
+an error written wherever Claude Code sends a status-line command's stderr, i.e.
+nowhere anyone would look. Written up here because the check came second: the bug
+was found by handing the script a stub `git` and asking what it did, which is the
+same move that produced the row above it.
+
+### The status line — `claude/statusline-command.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the line carries every field | blank the model argument | `missing from the line: [Opus 5]` |
+| 42.7% fills three of eight | rounding `+50` → `+99` (a ceil) | `unexpected ctx bar` |
+| 0/6/7/50/100 round right | the same ceil | `bar for 6% is not ░░░░░░░░` |
+| a missing percentage draws no bar | treat `""` as 0 instead of returning | `a payload with no percentages still drew a bar` |
+| non-JSON still draws a line | `exit 1` when jq cannot parse | `non-JSON payload: rc=1 out=[]` |
+| an empty payload exits 0 | `exit 0` → `exit 3` | `empty payload rc=3` |
+| git runs once, then not again | never read the cache | `git spawns: 1 after one render, 3 after three` |
+| a stale cache respawns git | force `fresh=1` | `a cache older than the TTL respawns git` |
+| a non-repo caches the miss | only write the cache when a branch was found | `non-repo forked git 2 times in two renders` |
+| the cache is a subdirectory | touch a plain file in the status dir | `1 plain files in the status dir; a scanner would read them` |
+| a detached HEAD shows the sha | drop the `(detached)` translation | `a detached HEAD printed the literal (detached)` |
+| …and one with no oid line survives | drop the `oid=''` initialiser | `rc=1 err=[… line 170: oid: unbound variable]` |
+| a clean tree has no asterisk | hardcode `*` into `git_info` | `a clean tree printed the dirty marker` |
+| an untracked file is dirty | drop `?` from the status-line case | `an untracked file did not mark the tree dirty` |
+| `~` replaces the home prefix | remove the substitution | `the home prefix was not replaced with ~` |
+| …and only the prefix | `${cwd/#$HOME/~}` → `${cwd/$HOME/~}` | `the home path was replaced somewhere other than the start` |
+| the palette is sourced | point `LIB` at a nonexistent path | `CT_BLUE not found in the output` |
+
+**The anchored-`~` check was inert on the first attempt, and the reason generalises.**
+`${var/pat/rep}` replaces the first match and `${var/#pat/rep}` replaces a match at
+the start — **which are the same thing whenever the match IS at the start**, and for
+a cwd the home path always is. The check was written against an ordinary path, so
+deleting the anchor changed nothing. It now asserts both halves, and the second half
+uses a path with the home string deeper inside it, which is the only shape that can
+tell the two forms apart.
+
+**`a payload with no percentages still drew a bar` is the check worth keeping in
+mind.** An empty bar and a missing bar look nearly identical on screen and mean
+completely different things — zero, versus the payload not saying.
+
+### The notifier — `claude/hooks/claude-notify.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the stub is really on the path | — (asserted first, see below) | — |
+| the title names the repo | run the frontmost check unconditionally | `unexpected notification` |
+| once per work cycle | let the noclobber redirect fail open | `the marker did not suppress the second notification` |
+| …and silently | put `2>/dev/null` back after the redirect | `stderr on the dedup path` |
+| permission has a sound | — (see the row below) | `no sound on permission` |
+| a finished turn is silent | give `done` a sound too | `a finished turn should not make a sound` |
+| an unknown state is a no-op | accept `running` as a state | `a non-done/permission state was not a no-op` |
+| gate order: no lsappinfo when off-screen | drop the `visible` guard | `gate order wrong: lsappinfo=[front` |
+| frontmost terminal suppresses | compare `$front` against `""` | `a pane the user is looking at still notified` |
+| a backgrounded terminal does not | `exit 0` whenever the pane is visible | `a backgrounded terminal suppressed the notification` |
+| `session_attached` is a count | drop the `-gt 0` test | `session_attached=0 was treated as visible` |
+| a quote cannot end the literal | delete the quote-escaping line | `quote not escaped` |
+| a backslash is escaped first | delete the backslash-escaping line | `backslash not escaped` |
+
+**Rig B asserts its own stub before it asserts anything else**, because every "did
+NOT happen" check below it reads a zero, and a stub that is being bypassed produces
+exactly that zero. The `frontmost check runs unconditionally` mutation is the one
+that proves it: it failed nine checks at once, starting with `the osascript stub
+logged nothing; every check below is inert`.
+
+### The tab label — `claude/hooks/claude-tab-label.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| renamed to alias plus topic | take the alias from the cwd | `name is [repo: wire up the notifier]` |
+| the marker follows the rename | never write the marker | `no marker after a successful rename` |
+| a second pass is idempotent | stop truncating the alias at the colon | `name is [myrepo: wire up...: wire up...]` |
+| the launcher's `~2` survives | take the alias from the cwd | `name is [repo: ...]` |
+| a long topic is cut | delete the truncation | `name is [myrepo: xxx…107 chars]` |
+| array content is read | force the string branch | `name is [myrepo]` |
+| tags are stripped | delete the `gsub("<[^>]*>"; "")` | `name is [myrepo: <system-reminder>noise</]` |
+| a slash-command session is skipped | drop the `(local command session)` arm | `name is [myrepo: (local command session)]` |
+| no transcript ⇒ no marker | write the marker up front | `name=[myrepo] marker=[yes]` |
+| a dash-leading name is not options | drop the `--` from `rename-window` | `name is [-dashy]` |
+| a `#{...}` cannot be expanded | delete the `${topic//#/##}` line | `a #{...} in the topic was expanded into the window name` |
+| a `#[...]` cannot restyle the bar | the same | `a #[...] in the topic was not escaped` |
+
+**Three of these were inert, one of them found dead code, and one of them found a way in.**
+
+- **`automatic-rename is turned off` could not be made to fail, and the line it was
+  testing was doing nothing.** The script set the option off before renaming, on the
+  theory that tmux would otherwise overwrite the label with `zsh`. Measured on tmux
+  3.5a: **`rename-window` already sets `automatic-rename` off for the window it
+  renames** — `show -wv` reads `on` before the call and `off` after. `new-window -n
+  <name>` does the same at creation, and `tmux/tmux.conf` sets it off globally on top
+  of both. Triply redundant. The line is gone, the check with it, and the
+  measurement is written into the script. **The mutation that was supposed to break
+  the check is what proved the code was never doing anything** — which is the best
+  argument for this file that Phase 5 produced.
+- **The escape/truncate order check was inert because tmux erases the difference.**
+  It asserted that escaping after the cut cannot leave a dangling `#`, and it held
+  with the order reversed. Chasing that turned up why: **`rename-window` consumes
+  one level of escaping**, so `a##` and `a#` are stored as the same window name —
+  there is nowhere for a check to see the two orders differ. It was also not the
+  hazard it was written up as, since the topic is last in the name and a trailing
+  `#` has nothing after it. The check is gone, replaced by a comment where it was,
+  and the script's own note now gives the real (duller) reason for the order: the
+  budget should count characters the user typed.
+
+- **The `--` check was inert because the guard only matters for the WHOLE argument.**
+  It was written with a topic of `--force the thing`, but the argument
+  `rename-window` receives is `<alias>: <topic>` — which starts with the alias, so a
+  dash in the topic can never reach the front. The alias comes from the window's own
+  name, and `bind ,` lets the user set that to anything, so the reachable case is a
+  window named `-dashy`. That is what it tests now.
+
+**The two `#` rows are the one genuine security finding in Phase 5, and neither was
+on the list of things to test.** The topic is the first thing typed into a Claude
+session — arbitrary text, and in an agentic session not necessarily typed by a
+person. Measured on tmux 3.5a, 2026-09-10:
+
+- **`rename-window` format-expands its argument.** Renaming to `topic #{session_name}
+  #S` stores `topic i i`. So a prompt could put tmux's own state into a tab.
+- **A stored `#[fg=red]` is applied as STYLE**, not shown as text, because
+  `tmux.conf` draws the name through `#W`. So a prompt could restyle the status bar.
+- **`#(shell command)` is NOT executed.** This was the one worth checking hardest,
+  since it is the form that would be a real command injection: renaming to `topic
+  #(touch /tmp/PWNED)` stored `topic ` and the file never appeared, with two seconds
+  to do so. Doubling every `#` makes all three inert.
+
+### The frontmost helper and the fleet updater — added once `MAC-HANDOFF.md` arrived
+
+Reading the handoff turned up a rule that had never been applied and a marker rename
+that had broken a contract between two scripts. Neither had any coverage at all,
+which is how both survived.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a known terminal in front exits 0 | — (covered by the two below) | — |
+| "could not tell" is its own answer | `exit 2` → `exit 1` on an empty id | `an empty bundle id did not exit 2` |
+| the terminal override works | read a different variable name | `the override did not take` |
+| the marker test matches what the notifier writes | glob back to bare `notify-$sid` | `the notify-marker test did not match what the notifier writes` |
+| retraction sweeps per-state markers | drop the `-*` from the `rm` | `retraction failed` |
+| a missing helper is not "they are looking" | guard back to `[ ! -x "$fg" ] \|\|` | `a missing helper was treated as 'they are looking at it'` |
+| a permission does not swallow the finish | one marker per session again | `the permission marker suppressed the finish` |
+| new work sweeps every notify marker | drop `"$notify"-*` from the clear | `markers survived a running state: notify-…-done notify-…-permission` |
+
+**Two of these were inert on the first attempt, and both for the same reason: the rig
+never reached the code.**
+
+- **The marker-shape check could not fail**, because every fleet case in the rig used
+  state `done` with no `viewed` marker — which makes the *first* half of the
+  retraction condition true on its own, so the notify-marker test was never
+  evaluated. A `permission` state is the only case where the marker test can trigger
+  retraction alone, and that is what it uses now.
+- **The missing-helper check could not fail**, because the guard being mutated
+  (`[ -x "$fg" ] &&` back to `[ ! -x "$fg" ] ||`) only differs when the file is
+  absent — and the rig always had it. It now `chmod -x`es the helper for one run,
+  which is the pre-Phase-5 state exactly.
+
+Both are the same shape as the popup check in Phase 2: **a check whose subject the
+harness never puts into the failing state cannot fail.** That is now three times.
+
+### The seam — `claude/hooks/claude-status.sh`
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| `running` reaches the labeller | delete the call | `the labeller was not called on running` |
+| …once, then never again | drop the `[ -e ]` marker test | `the labeller ran despite the marker` |
+| `SessionStart` does not | drop the `running` test | `the labeller ran on idle` |
+| `done` reaches the notifier | delete the call | `the notifier was not called on done` |
+| `running` does not | add `running` to the notifier's case | `the notifier ran on running` |
+
+### Preflight's own new checks
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| reserved keys agree | append `bind -n M-g …` to tmux.conf | `tmux binds M-g, which cockpit.lua does not reserve` |
+| …in both directions | delete `'M-d'` from the module | `tmux binds M-d, which cockpit.lua does not reserve` |
+| the status line sources the palette | point its `LIB` elsewhere | `no longer sources claude-lib.sh` — **only after the check was tightened**, see below |
+| statusLine names brew bash | `statusLine.command` → `bash …` | `statusLine runs 'bash …', which does not start with /opt/homebrew/bin/bash` |
+
+**A fourth was inert, and the mutation is what showed it.** `theme: the status line
+sources the palette` was written as `grep -q claude-lib.sh "$SL"` — and pointing the
+script's `LIB` at a nonexistent path left the check green, because the script's own
+header explains at length *why* it sources the library, so the string is in four
+comments. What actually caught the mutation was the phase5 suite's `CT_BLUE not
+found in the output` assertion, one section further down. The check is anchored on
+the assignment now (`^LIB=.*claude-lib\.sh`), which fails on the same mutation.
+**A check that matches prose is a check that matches prose**, and this repo's files
+are mostly prose.
+
+**The `statusLine` check exists because the old one could not see it.** Section 7
+asserted "every hook command names brew bash absolutely" and walked `.hooks` only —
+so `statusLine` ran as plain `bash` for the whole of Phases 0–4 while the check
+reported clean. Invoking a script by name that way ignores its shebang, and `bash`
+on a PATH without brew first is **3.2**, where `printf -v` into a named variable and
+character-wise `${x:0:n}` do not behave. Nothing had broken yet only because nothing
+under `statusLine` had needed bash 5 until now.

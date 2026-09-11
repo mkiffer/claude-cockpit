@@ -49,12 +49,17 @@ fi
 [ -n "$sid" ] || sid="unknown"
 
 statefile="$CLAUDE_DIR/$sid"
+# A PREFIX, NOT A FILENAME. claude-notify.sh dedupes per session PER STATE, so the
+# real markers are notify-<sid>-done and notify-<sid>-permission; this name is the
+# stem they share and the clears below sweep both with "$notify"-*. The bare
+# "$notify" is still removed because an older build wrote exactly that, and a marker
+# left behind by a previous version would suppress a notification forever.
 notify="$CLAUDE_MARKERS/notify-$sid"
 viewed="$CLAUDE_MARKERS/viewed-$sid"
 pane="${TMUX_PANE:-}"
 
 if [ "$state" = "clear" ]; then
-    rm -f "$statefile" "$notify" "$viewed" 2>/dev/null
+    rm -f "$statefile" "$notify" "$notify"-* "$viewed" 2>/dev/null
     [ -n "$pane" ] && rm -f "$CLAUDE_HB/${pane#%}" 2>/dev/null
 else
     printf -v epoch '%(%s)T' -1
@@ -65,15 +70,31 @@ fi
 # New work resuming resets the notify marker, so the NEXT idle notifies again, and
 # drops the viewed marker, so a fresh cycle re-shows rather than staying collapsed.
 case "$state" in
-    idle|running) rm -f "$notify" "$viewed" 2>/dev/null ;;
+    idle|running) rm -f "$notify" "$notify"-* "$viewed" 2>/dev/null ;;
 esac
 
 # The notifier does its own slow work (osascript, and a frontmost check that costs an
-# Automation round trip) in its own process. Not built until Phase 5.
+# Automation round trip) in its own process, and detaches the slow half itself -- so
+# this call returns in ~44ms rather than the ~140ms an inline osascript would cost on
+# the path between the model finishing and the TUI saying so.
 case "$state" in
     done|permission)
         n="${BASH_SOURCE[0]%/*}/claude-notify.sh"
         [ -x "$n" ] && "$n" "$state" "$sid" "$cwd" >/dev/null 2>&1 ;;
 esac
+
+# THE TAB LABEL, ONCE A SESSION. The `[ -e ]` test is what keeps this from being a
+# process per turn: claude-tab-label.sh writes that marker only after it has
+# successfully renamed the window, so a turn that ran before Claude Code had flushed
+# the first user message to the transcript is retried on the next one, and every
+# turn after the rename costs one builtin test.
+#
+# Guarded on `running` rather than on `idle`, because SessionStart fires before there
+# is any user message to read at all -- the topic does not exist until a prompt has
+# been submitted, which is exactly what `running` means here.
+if [ "$state" = "running" ] && [ ! -e "$CLAUDE_MARKERS/label-$sid" ]; then
+    l="${BASH_SOURCE[0]%/*}/claude-tab-label.sh"
+    [ -x "$l" ] && "$l" "$sid" "$cwd" >/dev/null 2>&1
+fi
 
 exit 0

@@ -22,6 +22,11 @@ What is left for you:
 - **Whether the diff is readable at the width the panel gets.** The picker is driven
   end to end by real key presses in `tests/review-test.sh`, but 118 columns of
   side-by-side delta is a judgement only your eyes can make.
+- **Whether a notification banner actually appears** (Round 5b). Every gate deciding
+  *when* to notify is driven against stubs in `tests/phase5-test.sh`; that macOS
+  then draws the thing is a permission on your machine, not a branch in a script.
+- **Whether 24 characters of tab topic is the right width** (Round 5c), which is the
+  same kind of judgement as the diff width.
 
 Tick these in order. Where a step fails, `bash tests/doctor.sh` first — its job is
 to tell "this is broken" from "this state is stale".
@@ -62,7 +67,9 @@ without a keyboard". Only the physical keyboard is left.
       both with a **hook state** line whose age is small.
 - [ ] The status bar reads **`👀 2`**.
 - [ ] Prompt one of them. Within a turn the bar reads **`●1 👀 1`**.
-- [ ] Let it finish. The bar reads **`✅ <window> 👀 1`**.
+- [ ] Let it finish. The bar reads **`✅ <window> 👀 1`**. Since Phase 5 that window
+      is named `<repo>: <topic>`, so the breadcrumb is longer than it used to be —
+      that is the tab labeller working, not the bar misreading.
 - [ ] Look at that window. The bar collapses to **`👀 2`**.
 - [ ] **Interrupt test.** Prompt one, wait for it to start, press **Esc**. `Stop`
       fires no hook, so its state file still says `running` — the `●` must clear
@@ -174,6 +181,101 @@ still has no creator"), so the first press is also the test of the creation path
 
 ---
 
+## Round 5a — the status line
+
+It is a port: same layout, same fields, same bars as the one that was there before.
+So the question is not "does it work" — `tests/phase5-test.sh` answers that — but
+whether anything got worse in truecolor. The old file is still at
+`~/.claude/statusline-command.sh.pre-cockpit` if you want to compare.
+
+- [ ] The line reads `mk@host  ~/path  branch*   model  ctx:… 5h:… 7d:…`, same as
+      before.
+- [ ] The colours sit with the rest of the theme rather than beside it. The old
+      version used 256-colour approximations (`38;5;242` and friends); these are the
+      palette's exact hexes, so the greys and blues should now match the tmux bar and
+      the pickers instead of being close to them.
+- [ ] The dirty `*` appears within a few seconds of saving a file, and goes within a
+      few seconds of committing. **Up to three seconds late is correct** — that is
+      the git cache's TTL, and it is what keeps the status line from forking `git`
+      on every TUI render.
+- [ ] The three bars still read at a glance at your normal window width.
+
+## Round 5b — notifications
+
+**This is the round most likely to need something granted rather than fixed.** The
+notifier posts through `osascript`, which means the banner is attributed to whatever
+macOS considers the posting app — and if notifications are turned off for it, every
+gate below will behave correctly and you will still see nothing.
+
+- [ ] Start a long turn in a Claude pane, switch to another app, and wait for it to
+      finish. **A banner appears** saying `<repo> finished`.
+- [ ] If no banner appears: System Settings → Notifications, find `Script Editor`
+      (or `osascript`), and check it is allowed. This is the expected first failure.
+- [ ] Do the same but stay looking at that pane in a frontmost terminal. **No
+      banner** — you are already looking at it.
+- [ ] Same again with the terminal behind a browser. **Banner**, because on screen
+      in a hidden window is not being looked at.
+- [ ] A turn that ends, gets a follow-up, and ends again gives you **two** banners,
+      not one — the markers reset when work resumes.
+- [ ] A permission prompt notifies with a sound; a finished turn is silent.
+- [ ] **A prompt that stops to ask permission, then finishes, gives you TWO banners.**
+      This is the one the first build got wrong: the markers are per session *per
+      state*, so the permission banner no longer swallows the finish. Approving a
+      prompt fires no `UserPromptSubmit`, so nothing else clears them in between.
+- [ ] Known and left as specified: a **second** permission prompt in the same turn is
+      silent, because it is the same state. Say if that annoys you — an unanswered
+      prompt blocks the turn, so there is an argument for notifying every time.
+- [ ] **The `👀` / `✅` rule changed too.** Looking at a finished instance only
+      collapses its `✅` to `👀` when a terminal is actually frontmost. Before Phase 5
+      the helper that answers that did not exist and the check was skipped, so a
+      focused pane counted as seen with the terminal behind a browser. Try it: finish
+      a turn, click into a browser without touching the terminal, and the `✅` should
+      still be there when you come back.
+- [ ] If your terminal is not iTerm2, Terminal, Ghostty, WezTerm or Alacritty, the
+      frontmost check will not recognise it and you will get a banner even while
+      looking straight at the pane. Fix by exporting `CLAUDE_NOTIFY_TERMINALS` with
+      your bundle id — `lsappinfo info -only bundleID "$(lsappinfo front)"` prints it.
+
+## Round 5c — tab labels
+
+- [ ] Start a session and send a first message. Within a turn the window's tab reads
+      `<repo>: <the first thing you asked>`, cut to 24 characters.
+- [ ] **The width is the judgement call.** With three or four windows open, is 24
+      characters of topic right? Too long and the tabs crowd out the fleet bar; too
+      short and every tab reads the same. The number is `TOPIC_MAX` at the top of
+      `claude/hooks/claude-tab-label.sh`.
+- [ ] Two windows on the same repo still read `repo` and `repo~2` in front of their
+      topics — the launcher's disambiguation is preserved.
+- [ ] A session started with a slash command gets **no** label; the tab keeps the
+      repo name.
+- [ ] `Alt Space ,` still renames a window by hand, and the label does not come back
+      and overwrite it — it is written once per session.
+
+## Round 5d — nvim, only if you want it
+
+Nothing was installed. `~/.config/nvim` is untouched NvChad and `nvim` at the prompt
+is exactly what it was.
+
+- [ ] If you want the cockpit's two keymap decisions, add this to the end of
+      `~/.config/nvim/init.lua` with this repo's `nvim/lua` on the runtimepath:
+      `pcall(function() require('claude.cockpit').setup() end)`
+- [ ] Either way, worth running once inside your real config:
+      `:lua require('claude.cockpit').check()` — it lists any mapping of yours on an
+      Alt chord tmux eats first. Those mappings are not overridden, they are
+      **unreachable**, and they fail silently.
+- [ ] **There is already one, found 2026-09-11:** NvChad binds `<A-h>` (horizontal
+      terminal) in `nvchad/mappings.lua`, and `tmux.conf` binds `M-h` in the root
+      table, so `Alt h` moves pane focus and NvChad's horizontal terminal cannot be
+      opened that way at all. `<A-v>` and `<A-i>` are fine — tmux binds neither.
+      Nothing here changes your mapping; decide whether you want it rebound.
+- [ ] Note the `;` → `:` map in `cockpit.lua` is **already in your `mappings.lua`**
+      (line 7), so `setup()` really only adds `[e` / `]e`. The handoff warns that
+      with `flash.nvim` installed a plain `;` mapping silently does nothing, because
+      flash owns `f`/`t`/`;`/`,` — **you do not have flash**, so that trap does not
+      apply here. It will if you ever add it.
+
+---
+
 ## Rolling back
 
 The cutover backup is `~/cockpit-cutover-backup-<timestamp>/`, and the displaced
@@ -181,8 +283,10 @@ files are beside their live paths:
 
 ```bash
 rm ~/.config/tmux/tmux.conf ~/.claude/settings.json ~/.claude/hooks ~/.claude/themes
+rm ~/.claude/statusline-command.sh
 mv ~/.config/tmux/tmux.conf.pre-cockpit ~/.config/tmux/tmux.conf
 mv ~/.claude/settings.json.pre-cockpit  ~/.claude/settings.json
+mv ~/.claude/statusline-command.sh.pre-cockpit ~/.claude/statusline-command.sh
 ln -sfn ~/projects/terminalSetup/hooks ~/.claude/hooks-terminalSetup
 ln -sfn ~/projects/terminalSetup/tmux/claude-indicator.conf ~/.config/tmux/claude-indicator.conf
 tmux kill-server
