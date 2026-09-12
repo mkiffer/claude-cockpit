@@ -504,105 +504,107 @@ paths. Rollback is in `MANUAL-TEST.md`.
 
 ### Where a new session picks up
 
-Phases 0–6 are built, **nothing is blocked on a decision**, and what is left is
-**almost entirely verification by a human**. Items 2 and 6 are done; item 7's one
-undisputed piece is done. What remains is the two manual debts (3 and 4) and two
-questions in 7 that are the user's to answer, not anyone's to build. Read the list
-before writing anything new — the debts are older and far more likely to find
-something than any new feature is, and Round 2 has now proved that twice.
+Phases 0–6 are built and committed, and **nothing is blocked on a decision**. What
+is left is almost entirely **verification by a human** plus two questions that are
+the user's to answer. There is no queued code.
 
-0. **`MAC-HANDOFF.md` is in this repo now** (copied 2026-09-11 from `~/Downloads`).
-   It is the specification all six phases were built from, and it was **unreadable
-   from this machine for the whole of Phases 0–5** — which is why several of its
-   answers were re-derived here by measurement, and why a few of its claims turned
-   out to be wrong on this hardware. It carries a banner saying so. Read it for
-   reasoning, not as a checklist; the deviations are listed under Phase 5 below.
+Read this list before writing anything new. The verification debts are older than any
+feature idea and far more likely to find something — Round 2 has now proved that
+twice, once by existing at all and once by finding a live bug the whole suite could
+not reach.
 
-1. **`bash tests/preflight.sh` first.** It runs every rig — its own checks plus the
-   five suites, several minutes, because two of those suites drive a real keyboard.
-   It prints its own pass count; this file does not restate it, and neither should
-   you. It was clean with nothing skipped at the end of Phase 5.
+#### Do these, in this order
 
-2. **Phase 5 is committed, and so is Phase 6.** This item used to say the working
-   tree held an uncommitted Phase 5; it does not. `git status` between pieces of
-   work is expected to be dirty — the repo *is* the machine, so every change here is
-   live the moment it is saved and committing is bookkeeping rather than deployment.
+1. **`bash tests/preflight.sh`.** It runs its own checks plus the five suites —
+   several minutes, because two of those suites drive a real keyboard. It prints its
+   own pass count; this file does not restate it, and neither should you. It was
+   clean with nothing skipped at the end of Phase 6.
 
-   `tokyonightstorm.itermcolors` **was** sitting untracked in the repo root and has
-   been deleted on the user's instruction (2026-09-11). iTerm2 keeps its own copy of
-   an imported scheme, so the file was a spare; the ANSI-16 table it encoded is
-   written out in the **Theme** section below, which is the durable form. Do not
-   re-add it.
+2. **THE OLDEST DEBT: finish the two-instance acceptance run.** Outstanding since
+   Phase 1, and every phase since has added to what it covers. The pieces are each
+   verified — the renderer draws `👀 2` against two real Claude sessions, discovery
+   finds both and excludes a plain shell — but the full
+   `👀 2 → ●1 👀 1 → ✅ label` cycle through this repo's own `settings.json` has
+   never been signed off end to end. It is **Round 2** of `MANUAL-TEST.md`, and since
+   Phase 5 it exercises the tab labeller in passing: the `✅ <window>` breadcrumb now
+   names a window called `<repo>: <topic>` rather than just `<repo>`.
 
-3. **THE OLDEST DEBT: the two-instance acceptance run has still never happened.**
-   This has been outstanding since Phase 1 and every phase since has added to what
-   it would cover. The individual pieces are each verified — the renderer draws
-   `👀 2` against two real Claude sessions, discovery finds both and excludes a
-   plain shell — but a full `👀 2 → ●1 👀 1 → ✅ label` cycle through this repo's own
-   `settings.json` has never been observed end to end. It was blocked before cutover
-   and is not blocked now. **Do this before building anything else**; it is the
-   check most likely to find something, because it is the only one that exercises
-   the parts together. It is **Round 2** of `MANUAL-TEST.md`, and since Phase 5 that
-   round also exercises the tab labeller in passing — the `✅ <window>` breadcrumb
-   now names a window called `<repo>: <topic>` rather than just `<repo>`.
-
-4. **Phase 5's own manual rounds are unrun:** 5a–5d of `MANUAL-TEST.md`. Round 5b is
-   the one most likely to need something *granted* rather than fixed — the
-   notification banner is posted through `osascript`, so macOS attributes it to
-   Script Editor, and if notifications are off for that then every gate will behave
-   correctly and nothing will appear on screen. Round 5c asks a judgement call that
-   only eyes can answer: whether 24 characters of tab topic is the right width.
-
-5. **The shell bullet is closed, and it needed no code.** `MAC-HANDOFF.md` (item 0)
-   spells it out, in full: *"`.bashrc` here is
-   Windows junk (MSBuild, MSYS vars). Take only `zoxide init` — and not `--cmd cd`,
-   because every hook uses plain `cd`. Your zsh stays your zsh."*
-
-   Checked on 2026-09-11: `zoxide` is installed at `/opt/homebrew/bin/zoxide`, and
-   `~/.zshrc:22` already reads `eval "$(zoxide init zsh)"` — **without** `--cmd cd`,
-   which is the one thing that bullet cared about. It was satisfied by the user's own
-   config before this repo existed. Nothing to build, nothing to carry, and
-   `~/.zshrc` stays theirs.
-
-6. **The dead `automatic-rename off` is gone.** `claude-launcher.sh` set it on a
-   window it had just created with `new-window -n`. It was re-measured before being
-   touched — on tmux 3.5a with **`-f /dev/null`**, because a scratch server without
-   that flag loads this repo's own `tmux.conf` and reports a global default of `off`
-   that is this repo's setting rather than tmux's. With no config the default really
-   is `on`, and `new-window -n` sets the window option `off` by itself.
-   `tests/pickers-test.sh` stayed at 19 with no check touched; a comment in its place
-   records the measurement so it is not helpfully re-added. Written up in
+   **It has been started, and it immediately earned its keep.** A hand-run on
+   2026-09-12 found the `clip()` defect — `CLIP="$CLIP…"` unbraced, which aborted the
+   Stop hook under `set -u` and stopped the bar updating. That line was **unreachable
+   by every check in the repo**, because clipping needs two named instances and every
+   rig rendered one. It is fixed, with a two-instance rig and a repo-wide lint; see
    `tests/BROKEN-ON-PURPOSE.md`.
 
-7. **If you want code, there are exactly three candidates, all optional.** Each is a
-   deviation from `MAC-HANDOFF.md` that was taken deliberately and written up under
-   Phase 5 below; none is a bug, and each needs the user's opinion before it is worth
-   building.
+   **Round 2's boxes are still unticked, and that is deliberate** — Rounds 0 and 1
+   are ticked, Round 2 is not. An assistant cannot attest to a check a human
+   performed, so nobody but the user should tick them. Do not read the empty boxes as
+   "never run"; read them as "not signed off".
 
-   - **`tab-aliases`.** The spec resolves a window's alias from a file of
-     `alias path-component` lines, initials for anything unlisted, deepest-first up
-     the cwd — because *a session's cwd is not always a repo root*. This takes the
-     alias from the window's own name instead, which preserves the launcher's `~2`
-     disambiguation and makes relabelling idempotent, but has no answer for a session
-     started deep inside a repo. Ask whether that case actually comes up.
-   - ~~**The status line's branch by builtin.**~~ **Done — this was the one item
-     here that needed no opinion, and it is built.** The branch is read from
-     `.git/HEAD` with builtins on every render (walking up for `.git`, following a
-     worktree's or submodule's `gitdir:` file, absolute or relative); only the dirty
-     marker stays behind the 3s cache, because no builtin can see dirtiness. The
-     branch is therefore never stale and a `git` that times out can no longer take
-     it down, and **a directory that is not a repo now forks nothing at all** — the
-     old shape had to spawn a git to discover that and then cache the miss to stop
-     doing it again. Two questions remain in this item, and both are the user's.
-   - **Repeated permission prompts.** Markers are per session per state as specified,
-     so a *second* permission prompt in the same turn is silent. An unanswered prompt
-     blocks the turn, so there is a real argument for notifying every time. The
-     user's call.
+3. **Phase 5's manual rounds, 5a–5d of `MANUAL-TEST.md`, are unrun.** Round 5b is the
+   one most likely to need something *granted* rather than fixed: the banner is
+   posted through `osascript`, so macOS attributes it to Script Editor, and if
+   notifications are off for that then every gate behaves correctly and nothing
+   appears on screen. Round 5c asks a judgement only eyes can answer — whether 24
+   characters of tab topic is the right width.
 
-8. **`MANUAL-TEST.md` is the user's, not yours.** It has shrunk to what genuinely
-   needs a finger. Do not add to it anything `tests/attach-client.exp` could drive —
-   four of the six day-one probes sat unrun on exactly that assumption and all four
-   turned out to be answerable.
+#### Waiting on the user, not on anyone's keyboard
+
+Two deviations from `MAC-HANDOFF.md`, both taken deliberately, both written up under
+Phase 5 below. Neither is a bug and neither is worth building without an opinion.
+
+- **`tab-aliases`.** The spec resolves a window's alias from a file of
+  `alias path-component` lines, initials for anything unlisted, deepest-first up the
+  cwd — because *a session's cwd is not always a repo root*. This takes the alias
+  from the window's own name instead, which preserves the launcher's `~2`
+  disambiguation and makes relabelling idempotent, but has no answer for a session
+  started deep inside a repo. **Ask whether that case actually comes up.**
+- **Repeated permission prompts.** Markers are per session per state as specified, so
+  a *second* permission prompt in the same turn is silent. An unanswered prompt
+  blocks the turn, so there is a real argument for notifying every time.
+
+#### Closed — do not reopen without asking
+
+Here because knowing *why* something is closed is what stops it being redone.
+
+- **The status line's branch.** Phase 6 built the hybrid: branch by builtin on every
+  render, dirty marker behind the 3s cache. This was the one code item in the old
+  list that needed no opinion. See **Phase 6** below.
+- **The dead `automatic-rename off`** in `claude-launcher.sh` is gone, re-measured
+  before it was touched. The measurement is in `tests/BROKEN-ON-PURPOSE.md` and the
+  trap in taking it is worth knowing: a scratch tmux server **loads this repo's own
+  `tmux.conf`** and reports a global default of `off` that is this repo's setting,
+  not tmux's. Use `-f /dev/null`.
+- **The shell bullet, and it needed no code.** `MAC-HANDOFF.md` asked for exactly one
+  thing — *"Take only `zoxide init` — and not `--cmd cd`, because every hook uses
+  plain `cd`."* Checked 2026-09-11: `~/.zshrc:22` already reads
+  `eval "$(zoxide init zsh)"` without `--cmd cd`. Satisfied by the user's own config
+  before this repo existed. `~/.zshrc` stays theirs.
+- **`~/.config/nvim`** is the user's NvChad and is deliberately not linked. Settled
+  in Phase 5; see the decisions section above.
+- **`tokyonightstorm.itermcolors`** was untracked in the repo root and was deleted on
+  the user's instruction (2026-09-11). iTerm2 keeps its own copy of an imported
+  scheme, so the file was a spare; the ANSI-16 table it encoded is in the **Theme**
+  section below, which is the durable form. **Do not re-add it.**
+
+#### Two standing rules
+
+- **`MAC-HANDOFF.md` is history, not instructions.** It is the specification all six
+  phases were built from, and it was unreadable from this machine for the whole of
+  Phases 0–5 — which is why several of its answers were re-derived here by
+  measurement, and why a few of its claims turned out to be wrong on this hardware.
+  It carries a banner saying so. Read it for reasoning; where it and the code
+  disagree, the phase write-ups below say which is right and why.
+- **`MANUAL-TEST.md` is the user's, not yours.** It has shrunk to what genuinely
+  needs a finger. Do not add to it anything `tests/attach-client.exp` could drive —
+  four of the six day-one probes sat unrun on exactly that assumption and all four
+  turned out to be answerable. And do not tick its boxes on the user's behalf.
+
+#### On committing here
+
+`git status` between pieces of work is expected to be dirty. The repo **is** the
+machine: every change is live the moment it is saved, so committing is bookkeeping
+rather than deployment, and `git checkout` is the undo. History is linear on `main`.
 
 **Phase 6 is built: the status line's branch by builtin, the dirty marker by cached
 git.** `MAC-HANDOFF.md` asks for builtins here and Phase 5 deviated for a reason the
@@ -844,9 +846,11 @@ brew install bash fd && brew upgrade git-delta && brew install --cask font-caska
 `install.sh` refuses to do anything until brew bash exists, because every script
 here names it by absolute path in its shebang.
 
-That was the end of Phase 0. Every bullet it listed as next has since been built or
-settled: the Claude Code TUI theme in Phase 0 itself, labels and notifications and
-the status line in Phase 5, and the LazyVim tree — "the first thing here that has to
-decide what to do about a config the user already owns" — decided in Phase 5 by not
-touching it. **The shell is the only one still open**, and the pickup list at the top
-of this section says why.
+That was the end of Phase 0. **Every bullet it listed as next has since been built or
+settled**, and none is still open: the Claude Code TUI theme in Phase 0 itself,
+labels and notifications and the status line in Phase 5, the status line's branch in
+Phase 6, and the LazyVim tree — "the first thing here that has to decide what to do
+about a config the user already owns" — decided in Phase 5 by not touching it. The
+shell was the last of them and it needed no code: `~/.zshrc` already ran
+`zoxide init zsh` without `--cmd cd`, which is the only thing that bullet asked for.
+The pickup list at the top of this section records it as closed.
