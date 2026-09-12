@@ -140,5 +140,54 @@ for f in claude-lib.sh claude-fleet-update.sh; do
       || bad "$f does not set LC_ALL -- tmux output depends on it"
 done
 
+# --- 12. THE CLIP PATH ACTUALLY RENDERS -------------------------------------------
+# FOUND BY HAND ON 2026-09-12, DURING ROUND 2, AND NOTHING HERE COULD HAVE FOUND IT.
+# `clip()` ended with CLIP="$CLIP<ellipsis>" -- unbraced -- and bash absorbs the
+# ellipsis's leading \342 into the IDENTIFIER, looks up a variable named CLIP\342,
+# and `set -u` kills the whole hook. The Stop hook died with
+# "CLIP?: unbound variable" and the bar stopped updating.
+#
+# WHY IT SURVIVED EVERY EXISTING CHECK, which is the part worth keeping: the line
+# only runs when cut=1, and _per is FLEET_COLS/_named - 3. With ONE named instance
+# that is 51 columns and nothing clips; it takes TWO named instances (24 columns)
+# and a window name longer than that to reach the line at all. Every check above
+# renders one pane. So this is the second failure mode in CLAUDE.md -- the subject
+# was live code, but the two states were indistinguishable where the checks looked.
+#
+# The assertion is deliberately "the hook exits 0 and an ellipsis comes out", not a
+# byte-exact bar: the bug was an ABORT, and a width tweak must not fail this.
+cat > "$TMP/bin/tmux" <<'STUB5'
+#!/opt/homebrew/bin/bash
+case "$*" in
+  *list-clients*) printf '/dev/ttys001\n' ;;
+  *list-panes*)   printf '%%8\tclaude\ta-window-name-well-over-the-24-column-budget\t/tmp/a\t\n'
+                  printf '%%9\tclaude\tanother-name-also-well-over-that-budget\t/tmp/b\t\n' ;;
+  *capture-pane*) printf 'nothing here\n' ;;
+  *display*)      printf '@1\n' ;;
+esac
+exit 0
+STUB5
+chmod +x "$TMP/bin/tmux"
+_now=$(date +%s)
+printf 'done|%s|%%8|/tmp/a' "$_now" > "$HOME/.claude/status/clipsid-a"
+printf 'done|%s|%%9|/tmp/b' "$_now" > "$HOME/.claude/status/clipsid-b"
+clip_err=$("$STUBBED/claude-fleet-update.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
+clip_out=$(cat "$TMP/clip.out")
+rm -f "$HOME/.claude/status/clipsid-a" "$HOME/.claude/status/clipsid-b"
+
+[ "$clip_rc" -eq 0 ] \
+  && ok "two long names: the renderer exits 0 (the unbound-variable abort)" \
+  || bad "two long names: renderer exited $clip_rc" "$clip_err"
+
+case "$clip_err" in
+  *"unbound variable"*) bad "two long names: 'unbound variable' on stderr" "$clip_err" ;;
+  *)                    ok "two long names: nothing unbound on stderr" ;;
+esac
+
+case "$clip_out" in
+  *…*) ok "two long names: a clipped label reached the bar" ;;
+  *)        bad "two long names: no ellipsis in the bar" "$clip_out" ;;
+esac
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

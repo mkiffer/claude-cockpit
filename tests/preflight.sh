@@ -105,6 +105,32 @@ tabbed=$(grep -rl "$TAB_CHAR" "$REPO" --include='*.sh' --include='*.conf' --incl
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
                  || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
 
+# NO UNBRACED EXPANSION AGAINST A GLYPH. `CLIP="$CLIP<ellipsis>"` cost a live Stop
+# hook on 2026-09-12, in the middle of Round 2: bash reads an identifier byte by
+# byte, absorbs the ellipsis's leading \342 into the NAME, looks up a variable that
+# was never set, and `set -u` aborts the hook. It is NOT the locale trap -- measured
+# failing identically under en_US.UTF-8 and C.UTF-8 -- so nothing this repo does to
+# LC_ALL can prevent it, and `${...}` is the whole fix. The instance was one line;
+# the class is repo-wide, because the bar, the pickers and the status line are all
+# built out of glyphs.
+#
+# PERL, NOT grep, AND THAT IS THE SECOND BUG IN THIS CHECK. The first version asked
+# `grep -E` for `[^\x00-\x7F]`. Under the ugrep an interactive PATH resolves that is
+# a byte class and it found exactly the one line; under the BSD grep this script
+# actually gets it is the literal set {\, x, 0-7, F}, which matched `$USER ` and
+# fifty other innocent lines. Same pattern, same repo, two answers -- which is the
+# grep-dialect warning in CLAUDE.md arriving in person. perl reads bytes, everywhere.
+#
+# COMMENT LINES ARE SKIPPED, and that is not laziness: this repo is mostly comments,
+# the line above WRITES the broken form on purpose to explain it, and a check that
+# fires on the prose explaining it is the fourth inert-check mode in CLAUDE.md
+# wearing a different hat. Code is what is linted.
+GLYPH_LINT='print "$ARGV:$.: $_" if /^\s*#/ ? 0 : /\$[A-Za-z_]\w*[\x80-\xff]/; close ARGV if eof'
+glyphed=$(find "$REPO" \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
+          | xargs -0 perl -ne "$GLYPH_LINT" | sed "s|^$REPO/||")
+[ -z "$glyphed" ] && ok "no unbraced expansion runs into a multi-byte glyph" \
+                  || bad "unbraced expansion before a glyph:" "$glyphed"$'\n'"       write \${NAME} -- bash absorbs the glyph's first byte into the variable name"
+
 # --- 3. tmux.conf ---------------------------------------------------------------
 sect "3. tmux.conf"
 

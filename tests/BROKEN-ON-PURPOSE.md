@@ -376,3 +376,45 @@ reported clean. Invoking a script by name that way ignores its shebang, and `bas
 on a PATH without brew first is **3.2**, where `printf -v` into a named variable and
 character-wise `${x:0:n}` do not behave. Nothing had broken yet only because nothing
 under `statusLine` had needed bash 5 until now.
+
+---
+
+## Round 2, 2026-09-12 — the clip path, found by hand
+
+The first defect this repo's **manual** rounds found, and it had been live since the
+bar was written. `clip()` ended `CLIP="$CLIP…"`, unbraced; bash absorbs the
+ellipsis's leading `\342` into the identifier, looks up `CLIP\342`, and `set -u`
+aborts. The user saw it as a Stop hook error mid-turn — `CLIP?: unbound variable` —
+and the bar stopped updating from then on.
+
+**Why nothing above caught it, which is the part worth keeping.** The line only runs
+when `cut=1`, and the budget is `FLEET_COLS/_named - 3`: **51 columns with one named
+instance, 24 with two.** Every existing check renders one pane, so the line was
+unreachable in the whole suite. That is the second inert-check mode in `CLAUDE.md` —
+the subject was live code, but the two states were indistinguishable where the checks
+looked. It took two instances holding badges at once, which is Round 2's entire
+premise, and the README had already predicted Round 2 was the check most likely to
+find something.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| two long names: renderer exits 0 | `${CLIP}` → `$CLIP` | `renderer exited 1` |
+| …nothing unbound on stderr | same | `line 237: CLIP?: unbound variable` |
+| …a clipped label reached the bar | same | `no ellipsis in the bar` (empty output) |
+| no unbraced expansion before a glyph | same | `claude/hooks/claude-fleet-update.sh:237` |
+
+All four were confirmed to fail against the restored bug and pass against the fix.
+
+**The lint itself was wrong twice before it was right, both in ways this file already
+warns about.**
+
+1. **Dialect.** It began as `grep -E '[^\x00-\x7F]'`. Under the ugrep an interactive
+   PATH resolves, that is a byte class and it found exactly the one line. Under the
+   BSD grep `preflight.sh` actually gets, it is the literal set `{\, x, 0-7, F}` and
+   it matched `$USER `, `$LIB"` and fifty other innocent lines. Same pattern, same
+   repo, two answers. `CLAUDE.md` says never depend on which grep you got; this is
+   what that costs. It is `perl` now, which reads bytes everywhere.
+2. **Prose.** The corrected lint then flagged **its own explanatory comment**, which
+   writes the broken form deliberately in order to explain it. Comment lines are
+   skipped now. That is the fourth mode — *a check that matches prose* — arriving as
+   a false alarm rather than a false pass, in a repo that is mostly comments.

@@ -35,18 +35,18 @@ to tell "this is broken" from "this state is stale".
 
 ## Round 0 — iTerm2, once
 
-- [ ] **Profiles → Keys → General → Left Option key: `Esc+`.** Nothing here works
+- [x] **Profiles → Keys → General → Left Option key: `Esc+`.** Nothing here works
       without it: `Option-a` types `å` instead of reaching tmux.
 - [ ] **Profiles → Keys → Key Mappings:** remove the default `⌥←` / `⌥→` mappings if
       you ever want Alt-arrows. (This config deliberately binds none — Claude Code
       uses `Alt Up`/`Alt Down` itself.)
-- [ ] **Profiles → Text → Font: CaskaydiaCove Nerd Font**, ~12–13pt on Retina.
-- [ ] **Profiles → General → Command:** `/opt/homebrew/bin/tmux new -A -s claude`
-- [ ] **General → Selection → "Applications in terminal may access clipboard"** on.
-- [ ] Colours: Tokyo Night Storm. The ANSI-16 table is in `README.md` — it matters
+- [x] **Profiles → Text → Font: CaskaydiaCove Nerd Font**, ~12–13pt on Retina.
+- [x] **Profiles → General → Command:** `/opt/homebrew/bin/tmux new -A -s claude`
+- [x] **General → Selection → "Applications in terminal may access clipboard"** on.
+- [x] Colours: Tokyo Night Storm. The ANSI-16 table is in `README.md` — it matters
       more than it looks, because delta runs `--syntax-theme ansi` and git's colours
       are ANSI.
-- [ ] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
+- [x] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
       native tabs: no status bar, no popups, none of this works.
 
 ## Round 1 — the one probe that still needs a finger
@@ -54,11 +54,19 @@ to tell "this is broken" from "this state is stale".
 Probes 2, 3 and 4 are **done** — see the day-one table in `README.md` and "A client
 without a keyboard". Only the physical keyboard is left.
 
-- [ ] `tmux bind -n M-a display-message 'M-a arrived'` then press **Option-a** →
+- [x] `tmux bind -n M-a display-message 'M-a arrived'` then press **Option-a** →
       the message appears. (This temporarily shadows the switcher; reload with
       `Alt Space r` after.) If nothing happens, iTerm2 is sending `å` and Round 0's
       **Left Option key: `Esc+`** is not set.
-- [ ] `tmux bind -n M-Space display-message 'M-Space arrived'` then **Option-space**.
+- [x] **`Option-space` then `c`** -- a new window appears, and that is the whole
+      probe. It CANNOT be done the way the bullet above does it. `M-Space` is the
+      **prefix**, and tmux matches the prefix before it ever looks in the root
+      table, so `bind -n M-Space display-message` never fires however the key
+      arrives. Measured 2026-09-12, tmux 3.5a, through `tests/press-keys.exp`
+      against a throwaway client: `\033 ` left the root binding silent and the
+      following `c` created a window -- the key was fine and the CHECK was the
+      broken thing. Recorded because a probe that cannot pass and a key that never
+      came look the same from the keyboard, and this one cost a real diagnosis.
 
 ## Round 2 — the fleet bar
 

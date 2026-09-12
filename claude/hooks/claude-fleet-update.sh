@@ -228,7 +228,13 @@ clip() {
     CLIP="${s%…}"; [ "$CLIP" = "$s" ] || cut=1
     if [ "${#CLIP}" -gt "$n" ]; then CLIP="${CLIP:0:$((n - 1))}"; cut=1; fi
     while [ -n "$CLIP" ] && [ "${CLIP: -1}" = "-" ]; do CLIP="${CLIP%-}"; done
-    [ "$cut" -eq 1 ] && CLIP="$CLIP…"
+    # BRACES ARE LOAD-BEARING. `"$CLIP…"` is not the same string: bash reads the
+    # identifier byte by byte, absorbs the ellipsis's leading \342 into the NAME, and
+    # looks up a variable called CLIP\342 -- which `set -u` then kills the hook over.
+    # Measured 2026-09-12: it fails identically under en_US.UTF-8 and C.UTF-8, so it
+    # is NOT the locale trap in README and no locale forcing can save it. Any
+    # expansion touching one of this file's glyphs needs `${...}`.
+    [ "$cut" -eq 1 ] && CLIP="${CLIP}…"
 }
 
 tokens=""
