@@ -278,9 +278,13 @@ open_window() {
     local wid
     wid=$(ctmux new-window -n "$free" -c "$path" -P -F '#{window_id}') || return 1
     [ -n "$wid" ] || return 1
-    # A window name is ours from here: automatic-rename would overwrite it with the
-    # running command on the next redraw.
-    ctmux set -w -t "$wid" automatic-rename off
+    # NO `set -w automatic-rename off` HERE, AND THAT IS DELIBERATE -- it was three
+    # times redundant and is gone. Measured on tmux 3.5a with `-f /dev/null`, so the
+    # repo's own config could not colour the answer: the global default really is
+    # `on`, `new-window -n <name>` sets the WINDOW option to `off` by itself, and
+    # `rename-window` does the same. The window above is always created with -n, and
+    # `tmux.conf` sets it off globally on top of that. The name is ours from here
+    # regardless.
     # The shell in a brand-new pane is not ready to accept input instantly.
     sleep 1
     ctmux send-keys -t "$wid" "$cmd" Enter

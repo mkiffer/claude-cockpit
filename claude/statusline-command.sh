@@ -14,13 +14,20 @@
 #   | per render        | before          | now                                     |
 #   |-------------------|-----------------|-----------------------------------------|
 #   | jq                | 6               | 1  (one @tsv row, not six invocations)  |
-#   | git               | 3               | 0 warm, 1 cold  (a 3s TTL cache)        |
+#   | git (in a repo)   | 3               | 0 warm, 1 cold  (a 3s TTL cache)        |
+#   | git (not a repo)  | 3               | 0, always  (builtins answer it)         |
 #   | whoami, hostname  | 2               | 0  ($USER and $HOSTNAME are builtins)   |
 #   | bc                | up to 3         | 0  (integer arithmetic and slicing)     |
 #   | subshells for bars| up to 3         | 0                                       |
 #
 # Eleven processes a render down to one warm, and the one is jq, which is the only
 # thing here that can read the payload at all.
+#
+# The branch is not in that table any more because it costs nothing to draw: it is
+# read out of `.git/HEAD` with builtins on every render, so it is never stale and a
+# git that times out cannot take it down. Only DIRTINESS needs a process, and only
+# that half is behind the cache -- see the block that does it for why the two halves
+# were split.
 #
 # COLOURS COME FROM claude-theme.sh, WHICH THIS SOURCES. Every other carrier in the
 # repo restates the hexes because it cannot source a bash file -- tmux.conf, the TUI
@@ -97,87 +104,154 @@ IFS=$'\t' read -r cwd model ctx five seven < <(
         ] | @tsv' 2>/dev/null
 )
 
-# --- git, from a cache with a TTL -------------------------------------------------
+# --- the branch by builtin, the dirty marker by cached git ------------------------
 #
-# THE TTL IS THE RATE LIMIT. A render is not an event we control, so the only bound
-# available is "at most one git per repo per TTL seconds". Three seconds is chosen
-# against what the number is protecting: a stale branch name for up to three
-# seconds is invisible (branches change on a keystroke you just typed), while a
-# stale DIRTY MARKER for up to three seconds is the visible half, and three seconds
-# is shorter than the time it takes to look down at the status line after a save.
+# TWO SOURCES ON PURPOSE, because the two halves have opposite costs. A branch name
+# is sitting in a file -- `.git/HEAD` is one line and reading it forks nothing, so
+# there is no reason to pay a process or a staleness window for it. Dirtiness is the
+# opposite: nothing short of walking the index answers it, which is a `git`, which
+# is why it is the half behind the cache.
 #
-# NOT the Stop-hook breadcrumb, which would be the obvious cache to reuse: that
-# fires when a TURN ends, and the working tree changes between turns too -- every
-# file the editor writes by hand. A breadcrumb-driven cache would show a clean repo
-# through an afternoon of manual edits.
+# This replaced a single `status --porcelain=v2 --branch` that answered both. That
+# was one process for two answers and looked like the cheap shape, but it priced the
+# free half at the expensive half's rate: the branch went stale for up to three
+# seconds, and a `git` that timed out took the branch down with it. MAC-HANDOFF.md
+# specifies builtins here and it is right; what it leaves out is the dirty marker,
+# which the status line this ports from showed and which no builtin can see. Hence
+# the hybrid rather than either.
 #
-# ONE git PROCESS ON A MISS, not three. `status --porcelain=v2 --branch` answers
-# the branch and the dirtiness together; the old version ran rev-parse, then
-# symbolic-ref, then status.
+# THE REAL WIN IS THE DIRECTORY THAT IS NOT A REPO. The walk below answers that with
+# stats and no process at all, so the git is never reached -- where the old shape had
+# to spawn one and then CACHE THE MISS to stop itself doing it again every render.
+# That cache existed only to paper over a question builtins can answer for free.
 GIT_TTL=3
 
 git_info=''
 if [ -n "$cwd" ]; then
-    # The cache key is the path with every / turned into a dash -- the same shape
-    # Claude Code uses for its own project directories, and for the same reason: a
-    # path is not a filename. ${var///-} is a builtin substitution, not sed.
-    key="${cwd//\//-}"
-    cache="$CACHE_DIR/git${key}"
+    # --- walk up for .git ---------------------------------------------------------
+    # Bounded by the shrink itself: ${d%/*} takes a component off every pass and
+    # bottoms out at the empty string, where "$d/.git" is "/.git" -- so the root is
+    # TESTED and then the loop ends, rather than the loop ending one level early or
+    # spinning on "/" forever, which is what a `while [ "$d" != / ]` would do.
+    gitdir='' d="$cwd" _line=''
+    while :; do
+        if [ -d "$d/.git" ]; then gitdir="$d/.git"; break; fi
+        if [ -f "$d/.git" ]; then
+            # A .git FILE rather than a directory is a linked worktree or a
+            # submodule, and it holds one line: `gitdir: <path>`. This is the case
+            # `MANUAL-TEST.md` Round 3 calls "the one that read as a lost session on
+            # the Windows machine" -- a worktree is where this repo's users actually
+            # are, not an edge case to skip.
+            # 2>/dev/null COMES FIRST AND THAT IS NOT STYLE. Redirections are applied
+            # LEFT TO RIGHT, so `< file 2>/dev/null` opens the file -- and fails, and
+            # prints -- before stderr has been moved anywhere. A status line that writes
+            # to stderr writes it wherever Claude Code sends that, which is nowhere you
+            # will look. Caught by the no-HEAD check below, not by reading it.
+            read -r _line 2>/dev/null < "$d/.git" || :
+            case "$_line" in
+                'gitdir: '*)
+                    gitdir="${_line#gitdir: }"
+                    # RELATIVE IS THE NORMAL CASE FOR A SUBMODULE -- git writes
+                    # `gitdir: ../.git/modules/<name>` -- and resolving it against
+                    # the wrong directory silently yields no branch rather than an
+                    # error. It is relative to the directory HOLDING the .git file,
+                    # which is $d, not $cwd and not $PWD.
+                    case "$gitdir" in /*) ;; *) gitdir="$d/$gitdir" ;; esac
+                    ;;
+            esac
+            break
+        fi
+        [ -z "$d" ] && break
+        d="${d%/*}"
+    done
 
-    printf -v now '%(%s)T' -1
-    fresh=0 branch='' dirty=''
-    if [ -r "$cache" ]; then
-        IFS='|' read -r stamp branch dirty < "$cache" || :
-        case "${stamp:-}" in
-            ''|*[!0-9]*) ;;
-            *) [ "$(( now - stamp ))" -lt "$GIT_TTL" ] && fresh=1 ;;
+    # --- HEAD -> the name -------------------------------------------------------
+    branch='' _head=''
+    if [ -n "$gitdir" ]; then
+        # 2>/dev/null BEFORE the input redirection, for the reason spelled out at the
+        # other read above. A .git directory with no readable HEAD in it is the case
+        # that reaches this, and it must draw a line rather than print.
+        read -r _head 2>/dev/null < "$gitdir/HEAD" || :
+        case "$_head" in
+            'ref: refs/heads/'*) branch="${_head#ref: refs/heads/}" ;;
+            # A ref outside refs/heads/ is not a branch anybody names, but showing
+            # its last component beats showing nothing.
+            'ref: '*)            branch="${_head##*/}" ;;
+            '')                  ;;
+            # No `ref:` prefix means HEAD holds a raw sha: detached. The short form
+            # is the first seven, which is what git itself abbreviates to, and it is
+            # taken from the SAME read -- the old shape needed status's branch.oid
+            # line for this and had to guard against that line being absent.
+            *)                   branch="${_head:0:7}" ;;
         esac
     fi
 
-    if [ "$fresh" -eq 0 ]; then
-        # oid IS INITIALISED HERE AND THAT IS NOT DEFENSIVE PADDING. It is assigned
-        # only inside the `# branch.oid` arm below, so a `git status` that reports a
-        # detached HEAD without an oid line -- or any future output shape that drops
-        # it -- reaches ${oid:0:7} with the name unset, and `set -u` aborts. The
-        # status line then draws NOTHING, with the error going wherever Claude Code
-        # sends a status-line command's stderr, which is nowhere you will look.
-        # Reproduced with a stub git before it was fixed.
-        branch=''; dirty=''; oid=''
-        # -uall is deliberately NOT passed here, unlike claude-changed-files.sh: that
-        # one has to LIST every untracked file, this one only has to know whether any
-        # exists, and the default -unormal stops at the first untracked directory
-        # instead of walking it. On a repo with a fat node_modules that is the
-        # difference between a cheap call and a slow one.
-        while IFS= read -r line; do
-            case "$line" in
-                '# branch.head '*) branch="${line#\# branch.head }" ;;
-                '# branch.oid '*)  oid="${line#\# branch.oid }" ;;
-                '#'*) ;;
-                # 1, 2, u and ? are changed, renamed, unmerged and untracked. Any one
-                # of them means dirty, and the answer cannot change after the first,
-                # so stop reading -- on a repo with a thousand changed files this is
-                # the difference between reading one line and reading a thousand.
-                [12u?]' '*) dirty='*'; break ;;
+    # --- dirty, from a cache with a TTL -------------------------------------------
+    #
+    # THE TTL IS THE RATE LIMIT. A render is not an event we control, so the only
+    # bound available is "at most one git per repo per TTL seconds". Three seconds
+    # is chosen against what it is protecting: a stale dirty marker is the visible
+    # half, and three seconds is shorter than the time it takes to look down at the
+    # status line after a save. (Branch staleness used to be the other half of this
+    # trade and is not a consideration any more -- it is read fresh, above.)
+    #
+    # NOT the Stop-hook breadcrumb, which would be the obvious cache to reuse: that
+    # fires when a TURN ends, and the working tree changes between turns too -- every
+    # file the editor writes by hand. A breadcrumb-driven cache would show a clean
+    # repo through an afternoon of manual edits.
+    if [ -n "$branch" ]; then
+        # The cache key is the path with every / turned into a dash -- the same shape
+        # Claude Code uses for its own project directories, and for the same reason:
+        # a path is not a filename. ${var///-} is a builtin substitution, not sed.
+        #
+        # `dirty-`, NOT the `git-` this used to write. THE FILE FORMAT CHANGED under
+        # a repo that IS the live machine: the old line was `stamp|branch|dirty` and
+        # a two-field read of one lands the branch in `dirty`, which would draw
+        # `mainmain|` on the user's real status line until the entry aged out. A new
+        # name means the live caches written by the old shape are simply not found.
+        key="${cwd//\//-}"
+        cache="$CACHE_DIR/dirty${key}"
+
+        printf -v now '%(%s)T' -1
+        fresh=0 dirty=''
+        if [ -r "$cache" ]; then
+            IFS='|' read -r stamp dirty < "$cache" || :
+            case "${stamp:-}" in
+                ''|*[!0-9]*) ;;
+                *) [ "$(( now - stamp ))" -lt "$GIT_TTL" ] && fresh=1 ;;
             esac
-        done < <("$CLAUDE_TIMEOUT" 2 git -C "$cwd" status --porcelain=v2 --branch 2>/dev/null)
+        fi
 
-        # A detached HEAD reports the literal "(detached)" as branch.head, which is
-        # not a name anybody wants on a status line. The oid is already in hand from
-        # the same output, so the short sha costs no second call.
-        # An empty oid leaves branch empty rather than showing the literal
-        # "(detached)", which is a string no branch is named and which tells the
-        # reader nothing they can act on.
-        [ "$branch" = '(detached)' ] && branch="${oid:0:7}"
+        if [ "$fresh" -eq 0 ]; then
+            dirty=''
+            # -uall is deliberately NOT passed here, unlike claude-changed-files.sh:
+            # that one has to LIST every untracked file, this one only has to know
+            # whether any exists, and the default -unormal stops at the first
+            # untracked directory instead of walking it. On a repo with a fat
+            # node_modules that is the difference between a cheap call and a slow one.
+            #
+            # --branch is gone with the branch: it is the flag that made status
+            # resolve HEAD and the upstream, and nothing here reads those lines now.
+            while IFS= read -r line; do
+                case "$line" in
+                    # 1, 2, u and ? are changed, renamed, unmerged and untracked. Any
+                    # one of them means dirty, and the answer cannot change after the
+                    # first, so stop reading -- on a repo with a thousand changed
+                    # files this is the difference between reading one line and
+                    # reading a thousand.
+                    [12u?]' '*) dirty='*'; break ;;
+                esac
+            done < <("$CLAUDE_TIMEOUT" 2 git -C "$cwd" status --porcelain=v2 2>/dev/null)
 
-        # THE MISS IS CACHED EVEN WHEN IT FOUND NOTHING. A directory that is not a
-        # repo would otherwise spawn a git on every single render forever -- the
-        # exact shape of the pile-up rule 5 exists to prevent, and the easiest one
-        # to write by accident, because the cache looks like it is working.
-        printf '%s|%s|%s\n' "$now" "$branch" "$dirty" > "$cache.tmp-$$" 2>/dev/null &&
-            mv -f "$cache.tmp-$$" "$cache" 2>/dev/null
+            # A CLEAN TREE IS CACHED TOO, and that is the whole point of writing
+            # unconditionally: "no output" is an answer, and a cache that only stores
+            # the dirty case spawns a git on every render of every clean repo.
+            printf '%s|%s\n' "$now" "$dirty" > "$cache.tmp-$$" 2>/dev/null &&
+                mv -f "$cache.tmp-$$" "$cache" 2>/dev/null
+        fi
+
+        git_info=" ${branch}${dirty}"
     fi
-
-    [ -n "$branch" ] && git_info=" ${branch}${dirty}"
 fi
 
 # --- the bars ---------------------------------------------------------------------

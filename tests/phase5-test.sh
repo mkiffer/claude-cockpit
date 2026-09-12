@@ -105,12 +105,33 @@ payload() {
 RL=',"context_window":{"used_percentage":42.7},"rate_limits":{"five_hour":{"used_percentage":13},"seven_day":{"used_percentage":88.2}}}'
 RL=${RL%\}}
 
+# --- the git fixtures, WRITTEN BY HAND RATHER THAN BY `git init` ------------------
+#
+# The branch half of the status line reads `.git/HEAD` with builtins and forks
+# nothing, so what is under test is a FILE FORMAT READER and the fixtures are files.
+# Calling `git init` here would test git's ability to write those files, which is
+# not in doubt, and would put a real `git` in a rig whose whole point is that the
+# stubbed one is never reached.
+#
+# The shapes are real ones, checked against a `git worktree add` and a
+# `git submodule add` on 2026-09-12: a worktree's .git file holds an ABSOLUTE
+# gitdir, a submodule's holds a RELATIVE one. Both are covered below because the
+# relative case resolves against the directory holding the .git file rather than
+# against the cwd, and getting that wrong yields no branch rather than an error.
+W="$TMP/w"
+mkdir -p "$W/repo/.git" "$W/repo/a/b/c" "$W/plain" "$W/wt" "$W/sub/deep" "$W/realsub" \
+         "$W/repo/.git/worktrees/wt"
+printf 'ref: refs/heads/main\n'              > "$W/repo/.git/HEAD"
+printf 'ref: refs/heads/feature\n'           > "$W/repo/.git/worktrees/wt/HEAD"
+printf 'gitdir: %s/.git/worktrees/wt\n' "$W/repo" > "$W/wt/.git"
+printf 'gitdir: ../realsub\n'                > "$W/sub/.git"
+printf 'ref: refs/heads/submain\n'           > "$W/realsub/HEAD"
 printf '\n\033[1mA. the status line\033[0m\n'
 
-printf '# branch.oid abc1234def\n# branch.head main\n1 .M N... 100644 100644 100644 x x f\n' > "$TMP/git.out"
+printf '1 .M N... 100644 100644 100644 x x f\n' > "$TMP/git.out"
 : > "$TMP/git.log"
 
-out=$(payload /w/repo "$RL" | run_sl)
+out=$(payload "$W/repo" "$RL" | run_sl)
 plain=$(printf '%s' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
 
 # --- 1. every field lands --------------------------------------------------------
@@ -118,7 +139,7 @@ plain=$(printf '%s' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
 # has to match the whole line fails as ONE assertion and tells you nothing about
 # which half moved.
 miss=""
-for want in "@" "  /w/repo main*  " "Opus 5" " ctx:" " 5h:" " 7d:"; do
+for want in "@" "  $W/repo main*  " "Opus 5" " ctx:" " 5h:" " 7d:"; do
     case "$plain" in *"$want"*) ;; *) miss="$miss [$want]" ;; esac
 done
 [ -z "$miss" ] && ok "the line carries host, cwd, dirty branch, model and three bars" \
@@ -134,13 +155,13 @@ esac
 
 for pair in "0:░░░░░░░░" "100:████████" "50:████░░░░" "6:░░░░░░░░" "7:█░░░░░░░"; do
     pct=${pair%%:*}; want=${pair#*:}
-    o=$(payload /w/repo ",\"context_window\":{\"used_percentage\":$pct}" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+    o=$(payload "$W/repo" ",\"context_window\":{\"used_percentage\":$pct}" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
     case "$o" in *"ctx:$want $pct%"*) ;; *) bad "bar for $pct% is not $want" "$o"; continue ;; esac
 done
 ok "0, 6, 7, 50 and 100 percent each round to the right number of eighths"
 
 # --- 3. a missing percentage draws NO bar, not an empty one -----------------------
-o=$(payload /w/repo | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+o=$(payload "$W/repo" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
 case "$o" in
     *ctx:*|*5h:*|*7d:*) bad "a payload with no percentages still drew a bar" "$o" ;;
     *) ok "no percentage in the payload draws no bar at all" ;;
@@ -156,75 +177,179 @@ o=$(printf 'not json at all' | run_sl); rc=$?
 o=$(printf '' | run_sl); rc=$?
 [ "$rc" -eq 0 ] && ok "an empty payload exits 0" || bad "empty payload rc=$rc"
 
-# --- 5. the git cache: ONE spawn, then none inside the TTL ------------------------
+# --- 5. the dirty cache: ONE spawn, then none inside the TTL ----------------------
+# Only the DIRTY half is cached now. The branch is read from HEAD every render, so
+# nothing below may assert that a branch survives in a cache -- that would lock in
+# the behaviour this section exists to prove is gone.
 rm -rf "$TMP/home/.claude/status/statusline-cache"
 : > "$TMP/git.log"
-payload /w/repo "$RL" | run_sl >/dev/null
+payload "$W/repo" "$RL" | run_sl >/dev/null
 n1=$(grep -c . "$TMP/git.log")
-payload /w/repo "$RL" | run_sl >/dev/null
-payload /w/repo "$RL" | run_sl >/dev/null
+payload "$W/repo" "$RL" | run_sl >/dev/null
+payload "$W/repo" "$RL" | run_sl >/dev/null
 n2=$(grep -c . "$TMP/git.log")
 [ "$n1" -eq 1 ] && [ "$n2" -eq 1 ] \
   && ok "git runs once cold and not again inside the TTL" \
   || bad "git spawns: $n1 after one render, $n2 after three (want 1 and 1)"
 
+# --- 5b. git is asked for the STATUS ONLY, never for the branch -------------------
+# --branch is what made `status` resolve HEAD and the upstream, and it is the flag
+# that would come back first if someone folded the two halves together again. The
+# check is on the ARGUMENTS rather than on the output, because a git that still
+# reports a branch and a status line that ignores it look identical on screen.
+case "$(cat "$TMP/git.log")" in
+    *--branch*) bad "git was still asked for --branch" "$(cat "$TMP/git.log")" ;;
+    *status*--porcelain=v2*) ok "git is asked only for the status, not for the branch" ;;
+    *) bad "unexpected git invocation" "$(cat "$TMP/git.log")" ;;
+esac
+
 # --- 6. a stale cache DOES respawn ------------------------------------------------
 # The other half of the claim, and the one that fails silently: a cache that never
-# expires looks identical to a cache that is working until the branch changes.
-c=$(echo "$TMP/home/.claude/status/statusline-cache"/git-w-repo)
-IFS='|' read -r _ b d < "$c"
-printf '%s|%s|%s\n' 1 "$b" "$d" > "$c"
-: > "$TMP/git.log"
-payload /w/repo "$RL" | run_sl >/dev/null
-[ "$(grep -c . "$TMP/git.log")" -eq 1 ] && ok "a cache older than the TTL respawns git" \
-                                        || bad "stale cache did not respawn git"
+# expires looks identical to a cache that is working until the tree changes.
+CW="$W/repo"; ckey="${CW//\//-}"
+c="$TMP/home/.claude/status/statusline-cache/dirty${ckey}"
+# GUARDED RATHER THAN ASSUMED. A missing cache file used to fall straight into the
+# read below, which aborts the whole script -- so a mutation aimed at any LATER
+# check in this section never got to run, and the one failure on screen was this
+# one. That is the "harness destroyed the subject" mode in CLAUDE.md, and it cost a
+# real mutation while this section was being written.
+if [ -r "$c" ]; then
+    IFS='|' read -r _ d < "$c"
+    printf '1|%s\n' "$d" > "$c"
+    : > "$TMP/git.log"
+    payload "$W/repo" "$RL" | run_sl >/dev/null
+    [ "$(grep -c . "$TMP/git.log")" -eq 1 ] && ok "a cache older than the TTL respawns git" \
+                                            || bad "stale cache did not respawn git"
+else
+    bad "no dirty cache file at $c -- nothing cached the dirty marker"
+fi
 
-# --- 7. a directory that is NOT a repo caches the miss ----------------------------
-# The easiest pile-up in the repo to write by accident, because it looks like the
-# cache is working: only hits are stored, so every render in a non-repo forks git.
+# --- 6b. the OLD three-field cache file is not read -------------------------------
+# THE FILE FORMAT CHANGED UNDER A REPO THAT IS THE LIVE MACHINE. The old line was
+# `stamp|branch|dirty` and a two-field read of one puts the BRANCH where the dirty
+# marker goes -- which draws `mainmain|` on the user's real status line until the
+# entry ages out. Six such files were sitting in ~/.claude/status/statusline-cache
+# when this was written. The fix is the new `dirty-` name, and this is the check
+# that the old name is genuinely not consulted.
+printf '%s|zzz|*\n' "$(date +%s)" > "$TMP/home/.claude/status/statusline-cache/git${ckey}"
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in
+    *zzz*) bad "an old-format git- cache file was still read" "$o" ;;
+    *main*) ok "an old-format git- cache file is ignored, not misparsed" ;;
+    *) bad "no branch at all with an old cache file present" "$o" ;;
+esac
+rm -f "$TMP/home/.claude/status/statusline-cache/git${ckey}"
+
+# --- 7. a directory that is NOT a repo spawns NO git, EVER ------------------------
+# This is the reason the hybrid is worth having. The old shape had to spawn a git to
+# discover a non-repo and then cache the MISS to stop doing it every render; the
+# walk answers it with stats and no process, so there is nothing to rate-limit. The
+# assertion is ZERO, not "one and then no more" -- one would mean the walk is not
+# being consulted and the cache is doing the work again.
 : > "$TMP/git.out"
-rm -f "$TMP/home/.claude/status/statusline-cache"/git-w-plain
+rm -rf "$TMP/home/.claude/status/statusline-cache"
 : > "$TMP/git.log"
-payload /w/plain "$RL" | run_sl >/dev/null
-payload /w/plain "$RL" | run_sl >/dev/null
-[ "$(grep -c . "$TMP/git.log")" -eq 1 ] \
-  && ok "a non-repo caches the miss instead of forking git every render" \
+payload "$W/plain" "$RL" | run_sl >/dev/null
+payload "$W/plain" "$RL" | run_sl >/dev/null
+[ "$(grep -c . "$TMP/git.log")" -eq 0 ] \
+  && ok "a directory that is not a repo never forks git at all" \
   || bad "non-repo forked git $(grep -c . "$TMP/git.log") times in two renders"
+
+# --- 7b. ...and writes no cache entry either --------------------------------------
+# A cache file for a non-repo would mean the miss is still being stored, which is
+# the dead weight the walk removes.
+ls "$TMP/home/.claude/status/statusline-cache" 2>/dev/null | grep -q . \
+  && bad "a non-repo still wrote a cache entry" "$(ls "$TMP/home/.claude/status/statusline-cache")" \
+  || ok "a non-repo writes no cache entry"
 
 # --- 8. the cache is invisible to the four state-file scanners --------------------
 # Every one of them globs "$CLAUDE_DIR"/* and filters with [ -f ], so a DIRECTORY
 # costs them nothing and needs no new skip pattern in any of them.
+printf '1 .M N... 100644 100644 100644 x x f\n' > "$TMP/git.out"
+payload "$W/repo" "$RL" | run_sl >/dev/null
 found=0
 for f in "$TMP/home/.claude/status"/*; do [ -f "$f" ] && found=$((found+1)); done
 [ "$found" -eq 0 ] && ok "the cache is a subdirectory, so no state-file scanner sees it" \
                    || bad "$found plain files in the status dir; a scanner would read them"
 
-# --- 9. a detached HEAD shows the short sha, not "(detached)" ---------------------
-printf '# branch.oid abc1234def5678\n# branch.head (detached)\n' > "$TMP/git.out"
+# --- 9. the branch comes from HEAD, and is NEVER stale ----------------------------
+# THE WHOLE POINT OF THE CHANGE, AND THE CHECK THAT CATCHES A REVERT. The branch
+# used to ride the same 3s cache as the dirty marker, so a checkout showed the old
+# name for up to three seconds. Here the second render happens immediately after the
+# first -- well inside the TTL -- and must already say the new name. If someone
+# folds the branch back into the cached git, THIS is the check that fails, and
+# nothing else in this file would.
 rm -rf "$TMP/home/.claude/status/statusline-cache"
-o=$(payload /w/repo "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in *"main"*) ;; *) bad "fixture repo did not read as main" "$o" ;; esac
+printf 'ref: refs/heads/switched\n' > "$W/repo/.git/HEAD"
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
 case "$o" in
-    *"(detached)"*) bad "a detached HEAD printed the literal (detached)" "$o" ;;
-    *" abc1234 "*)  ok "a detached HEAD shows the short sha" ;;
-    *) bad "detached HEAD showed neither sha nor (detached)" "$o" ;;
+    *switched*) ok "a branch change shows on the very next render, inside the TTL" ;;
+    *main*)     bad "the branch is still cached -- it showed the old name" "$o" ;;
+    *) bad "no branch after the HEAD change" "$o" ;;
+esac
+printf 'ref: refs/heads/main\n' > "$W/repo/.git/HEAD"
+
+# --- 9b. a subdirectory walks up to the repo root ---------------------------------
+# A session's cwd is not always a repo root -- MAC-HANDOFF.md makes the same point
+# about tab aliases. Without the walk, every session started one directory in would
+# show no branch at all.
+o=$(payload "$W/repo/a/b/c" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in *"main"*) ok "a cwd below the repo root still finds the branch" ;;
+             *) bad "no branch from a subdirectory" "$o" ;; esac
+
+# --- 9c. a worktree's .git FILE is followed (absolute gitdir) ---------------------
+# The case MANUAL-TEST.md Round 3 calls the one that read as a lost session on the
+# Windows machine. `.git` here is a file, not a directory, so a reader that only
+# handles [ -d ] finds nothing and shows no branch.
+o=$(payload "$W/wt" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in *"feature"*) ok "a linked worktree's gitdir: file is followed" ;;
+             *) bad "no branch from a worktree" "$o" ;; esac
+
+# --- 9d. a RELATIVE gitdir resolves against the .git file, not the cwd ------------
+# A submodule's .git holds `gitdir: ../.git/modules/<name>`, and the base it is
+# relative to is the directory HOLDING the file, which is not in general the cwd.
+#
+# IT IS RUN FROM $W/sub/deep, AND THE SUBDIRECTORY IS THE ENTIRE CHECK. Run from
+# $W/sub itself this was INERT: there the .git file's directory and the cwd are the
+# same string, so `$d/$gitdir` and `$cwd/$gitdir` resolve identically and the
+# mutation that swaps one for the other changes nothing observable. It applied, it
+# altered real code, and every assertion still passed -- the second failure mode in
+# CLAUDE.md, caught here only because the mutation was actually run. One directory
+# deeper the two bases differ and the swap resolves to a path that does not exist.
+o=$(payload "$W/sub/deep" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in *"submain"*) ok "a relative gitdir: resolves against the .git file's directory" ;;
+             *) bad "no branch from a relative gitdir" "$o" ;; esac
+
+# --- 9e. a detached HEAD shows the short sha, not the raw 40 ----------------------
+printf 'abc1234def5678901234567890123456789012ab\n' > "$W/repo/.git/HEAD"
+rm -rf "$TMP/home/.claude/status/statusline-cache"
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+case "$o" in
+    *abc1234def*) bad "a detached HEAD printed more than seven characters" "$o" ;;
+    *abc1234*)    ok "a detached HEAD shows the seven-character short sha" ;;
+    *) bad "detached HEAD showed no sha" "$o" ;;
 esac
 
-# --- 9b. a detached HEAD with NO oid line does not kill the script ----------------
-# `oid` is assigned only inside the branch.oid arm, so this shape reached ${oid:0:7}
-# with the name unset and `set -u` aborted -- and an aborted status line draws an
-# empty row with the error going somewhere nobody looks. Found by handing it a git
-# that answers with the head and no oid.
-printf '# branch.head (detached)\n' > "$TMP/git.out"
-rm -rf "$TMP/home/.claude/status/statusline-cache"
-o=$(payload /w/repo "$RL" | run_sl 2>"$TMP/sl-err.log"); rc=$?
+# --- 9f. a .git with an UNREADABLE HEAD still draws a line ------------------------
+# The `set -u` shape that killed the old reader was an oid variable assigned only
+# inside one arm of a case. That parsing is gone, but the failure MODE is not: this
+# file sets -u, a status line that aborts draws an EMPTY ROW with the error going
+# somewhere nobody looks, and the branch reader has three names that are assigned
+# conditionally. A .git directory with no HEAD in it is the cheapest way to reach
+# them all unset.
+rm -f "$W/repo/.git/HEAD"
+o=$(payload "$W/repo" "$RL" | run_sl 2>"$TMP/sl-err.log"); rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$TMP/sl-err.log" ] && [ -n "$o" ] \
-  && ok "a detached HEAD with no oid line still draws a line instead of aborting" \
+  && ok "a .git with no readable HEAD still draws a line instead of aborting" \
   || bad "rc=$rc err=[$(cat "$TMP/sl-err.log")]"
+printf 'ref: refs/heads/main\n' > "$W/repo/.git/HEAD"
 
 # --- 10. a clean tree has no asterisk ---------------------------------------------
-printf '# branch.oid abc\n# branch.head main\n' > "$TMP/git.out"
+: > "$TMP/git.out"
 rm -rf "$TMP/home/.claude/status/statusline-cache"
-o=$(payload /w/repo "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
 case "$o" in
     *"main*"*) bad "a clean tree printed the dirty marker" "$o" ;;
     *"main"*)  ok "a clean tree prints the branch with no asterisk" ;;
@@ -234,16 +359,16 @@ esac
 # --- 11. an untracked file alone is dirty -----------------------------------------
 # `git diff` cannot see one, which is how a whole added file went missing from the
 # review panel on the Windows machine. The status line must not repeat it.
-printf '# branch.oid abc\n# branch.head main\n? newfile.txt\n' > "$TMP/git.out"
+printf '? newfile.txt\n' > "$TMP/git.out"
 rm -rf "$TMP/home/.claude/status/statusline-cache"
-o=$(payload /w/repo "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
+o=$(payload "$W/repo" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
 case "$o" in *"main*"*) ok "an untracked file alone counts as dirty" ;;
              *) bad "an untracked file did not mark the tree dirty" "$o" ;; esac
 
 # --- 12. ~ is substituted only as a PREFIX ----------------------------------------
 # Every repo here lives under ~/projects, so a path with the home string deeper
 # inside it is the normal case, not a corner one.
-printf '# branch.oid abc\n# branch.head main\n' > "$TMP/git.out"
+: > "$TMP/git.out"
 rm -rf "$TMP/home/.claude/status/statusline-cache"
 # TWO CASES, AND ONLY THE SECOND ONE HAS ANY TEETH. ${var/pat/rep} replaces the
 # FIRST match and ${var/#pat/rep} replaces a match AT THE START, so the two forms
@@ -266,7 +391,7 @@ esac
 # Not "some escape was printed": the exact truecolor SGR for CT_BLUE. A file that
 # stopped sourcing the theme would take its fallback branch and print no colour at
 # all, which every check above would still pass.
-o=$(payload /w/repo "$RL" | run_sl)
+o=$(payload "$W/repo" "$RL" | run_sl)
 case "$o" in
     *$'\033'"[38;2;122;162;247m"*) ok "the cwd is drawn in CT_BLUE's exact truecolor SGR" ;;
     *) bad "CT_BLUE not found in the output; is the theme still sourced?" ;;

@@ -504,11 +504,12 @@ paths. Rollback is in `MANUAL-TEST.md`.
 
 ### Where a new session picks up
 
-Phases 0–5 are built, **nothing is blocked on a decision**, and what is left is
-mostly not code: two verification debts (3 and 4), a commit (2), and one small
-removal that is already measured (6). Item 7 is the only place new code could go, and
-none of it is urgent. Read the list before writing anything new — the debts are older
-and far more likely to find something than any new feature is.
+Phases 0–6 are built, **nothing is blocked on a decision**, and what is left is
+**almost entirely verification by a human**. Items 2 and 6 are done; item 7's one
+undisputed piece is done. What remains is the two manual debts (3 and 4) and two
+questions in 7 that are the user's to answer, not anyone's to build. Read the list
+before writing anything new — the debts are older and far more likely to find
+something than any new feature is, and Round 2 has now proved that twice.
 
 0. **`MAC-HANDOFF.md` is in this repo now** (copied 2026-09-11 from `~/Downloads`).
    It is the specification all six phases were built from, and it was **unreadable
@@ -522,15 +523,10 @@ and far more likely to find something than any new feature is.
    It prints its own pass count; this file does not restate it, and neither should
    you. It was clean with nothing skipped at the end of Phase 5.
 
-2. **`git status` is not clean, and that is expected.** Phase 5 is in the working
-   tree and uncommitted: `claude/statusline-command.sh`,
-   `claude/hooks/claude-notify.sh`, `claude/hooks/claude-tab-label.sh`,
-   `claude/hooks/claude-is-foreground.sh`, `nvim/lua/claude/cockpit.lua`,
-   `tests/phase5-test.sh`, `MAC-HANDOFF.md`, and edits to `claude-status.sh`,
-   `claude-fleet-update.sh`, `claude-theme.sh`, `settings.json`, `preflight.sh`,
-   `README.md`, `CLAUDE.md`, `MANUAL-TEST.md` and `BROKEN-ON-PURPOSE.md`. **It is all
-   live** — the repo *is* the machine — so this is uncommitted, not unfinished.
-   Committing it is the first small thing to do.
+2. **Phase 5 is committed, and so is Phase 6.** This item used to say the working
+   tree held an uncommitted Phase 5; it does not. `git status` between pieces of
+   work is expected to be dirty — the repo *is* the machine, so every change here is
+   live the moment it is saved and committing is bookkeeping rather than deployment.
 
    `tokyonightstorm.itermcolors` **was** sitting untracked in the repo root and has
    been deleted on the user's instruction (2026-09-11). iTerm2 keeps its own copy of
@@ -568,12 +564,15 @@ and far more likely to find something than any new feature is.
    config before this repo existed. Nothing to build, nothing to carry, and
    `~/.zshrc` stays theirs.
 
-6. **A known dead line, deliberately left.** `claude-launcher.sh:283` sets
-   `automatic-rename off` on a window it has just created with `new-window -n`. That
-   is dead three times over — see finding 3 under Phase 5 — but it is Phase 2 code
-   with its own suite, so Phase 5 did not touch it. Removing it is a small, safe,
-   already-measured change; `tests/pickers-test.sh` must stay green and no check
-   should be weakened to keep it so.
+6. **The dead `automatic-rename off` is gone.** `claude-launcher.sh` set it on a
+   window it had just created with `new-window -n`. It was re-measured before being
+   touched — on tmux 3.5a with **`-f /dev/null`**, because a scratch server without
+   that flag loads this repo's own `tmux.conf` and reports a global default of `off`
+   that is this repo's setting rather than tmux's. With no config the default really
+   is `on`, and `new-window -n` sets the window option `off` by itself.
+   `tests/pickers-test.sh` stayed at 19 with no check touched; a comment in its place
+   records the measurement so it is not helpfully re-added. Written up in
+   `tests/BROKEN-ON-PURPOSE.md`.
 
 7. **If you want code, there are exactly three candidates, all optional.** Each is a
    deviation from `MAC-HANDOFF.md` that was taken deliberately and written up under
@@ -586,11 +585,15 @@ and far more likely to find something than any new feature is.
      alias from the window's own name instead, which preserves the launcher's `~2`
      disambiguation and makes relabelling idempotent, but has no answer for a session
      started deep inside a repo. Ask whether that case actually comes up.
-   - **The status line's branch by builtin.** The spec walks up to `.git` and follows
-     a worktree's `gitdir:` file, forking nothing. This runs one `git` behind a 3s TTL
-     cache instead, because the Mac status line it replaced showed a **dirty** marker
-     and builtins cannot see dirtiness. The hybrid — branch by builtin, dirty by
-     cached git — is strictly better than either and is the actual next move here.
+   - ~~**The status line's branch by builtin.**~~ **Done — this was the one item
+     here that needed no opinion, and it is built.** The branch is read from
+     `.git/HEAD` with builtins on every render (walking up for `.git`, following a
+     worktree's or submodule's `gitdir:` file, absolute or relative); only the dirty
+     marker stays behind the 3s cache, because no builtin can see dirtiness. The
+     branch is therefore never stale and a `git` that times out can no longer take
+     it down, and **a directory that is not a repo now forks nothing at all** — the
+     old shape had to spawn a git to discover that and then cache the miss to stop
+     doing it again. Two questions remain in this item, and both are the user's.
    - **Repeated permission prompts.** Markers are per session per state as specified,
      so a *second* permission prompt in the same turn is silent. An unanswered prompt
      blocks the turn, so there is a real argument for notifying every time. The
@@ -601,12 +604,61 @@ and far more likely to find something than any new feature is.
    four of the six day-one probes sat unrun on exactly that assumption and all four
    turned out to be answerable.
 
-**Phase 5 is built, and not yet committed** — the working tree holds it; `git add`
-and a commit are the one step outstanding. `claude/statusline-command.sh`,
+**Phase 6 is built: the status line's branch by builtin, the dirty marker by cached
+git.** `MAC-HANDOFF.md` asks for builtins here and Phase 5 deviated for a reason the
+spec does not cover — the dirty marker, which no builtin can see. The two halves are
+split rather than traded off: **the branch is read from `.git/HEAD` on every render**
+and forks nothing, walking up for `.git` and following a worktree's or a submodule's
+`gitdir:` file, absolute or relative; **only dirtiness stays behind the 3-second
+cache**, because only dirtiness needs a process.
+
+Three things follow, and the third is the one worth having:
+
+- **The branch is never stale.** It used to ride the same three-second cache, so a
+  checkout showed the old name for up to three seconds.
+- **A `git` that times out no longer takes the branch with it.** The two answers had
+  one failure mode; now they have their own.
+- **A directory that is not a repo forks nothing at all.** This is the real win. The
+  old shape had to spawn a `git` to *discover* it was not in a repo, and then cache
+  that miss to stop doing it on every render — a cache that existed only to paper
+  over a question builtins answer for free. The walk answers it with stats.
+
+The cost on a miss is unchanged: one `git`, now `status --porcelain=v2` without
+`--branch`, which is the flag that made it resolve HEAD and the upstream.
+
+**The rig changed shape with it, and that is the part that took the work.**
+`tests/phase5-test.sh` section A used to hand the script `/w/repo` — a path that does
+not exist — and let a stubbed `git` answer both halves. A branch reader that reads
+*files* cannot be tested through a path with no files at it, so the fixtures are real
+directories with hand-written `.git` files, in the shapes a real `git worktree add`
+and `git submodule add` were checked to produce: a worktree's `gitdir:` is
+**absolute**, a submodule's is **relative**. It is **68 assertions** now, and running
+the new suite against the *previous* implementation fails 14 of them.
+
+Three findings, all in `tests/BROKEN-ON-PURPOSE.md`:
+
+1. **A real defect, found by a new check on its first run.**
+   `read -r _head < "$gitdir/HEAD" 2>/dev/null` does not silence the failure it looks
+   like it silences — **redirections are applied left to right**, so the open fails
+   and prints *before* `2>` has moved stderr anywhere. A status line that writes to
+   stderr writes it wherever Claude Code sends that, which is nowhere anyone looks.
+   `2>/dev/null` goes **first**, at both reads.
+2. **One new check was inert**, and it is the second failure mode in `CLAUDE.md`
+   again. The relative-`gitdir:` check ran from the directory that *holds* the `.git`
+   file, where "resolve against the file's directory" and "resolve against the cwd"
+   are the same string — the mutation changed real code and nothing observable. It
+   runs one directory deeper now. The assertion was fine; the **fixture** could not
+   tell the two states apart.
+3. **The rig destroyed a subject.** The stale-cache check read its cache file without
+   testing it existed, so a missing file aborted the script and a mutation aimed at a
+   *later* check never ran — while the one failure on screen pointed elsewhere. Third
+   mode, and it cost a real mutation before anyone noticed.
+
+**Phase 5 is built and committed.** `claude/statusline-command.sh`,
 `claude/hooks/claude-notify.sh`, `claude/hooks/claude-tab-label.sh`,
 `claude/hooks/claude-is-foreground.sh`, the seam in `claude-status.sh` that reaches
 the notifier and the labeller, and `nvim/lua/claude/cockpit.lua`.
-`tests/phase5-test.sh` is 61 assertions over five rigs — a stubbed `git` for what
+`tests/phase5-test.sh` was 61 assertions over five rigs at the end of Phase 5 — a stubbed `git` for what
 the status line re-spawns, a recording stub for which of `osascript`/`lsappinfo` the
 notifier calls and which it does **not**, a real tmux server for a window really
 renamed, a stubbed tmux for the fleet updater's retraction, and the hook itself for
@@ -621,6 +673,10 @@ measured at **81ms → 22ms** over twenty renders. Six `jq` became one `@tsv` ro
 three `git` became zero warm behind a 3-second TTL cache; `whoami`, `hostname` and
 up to three `bc` became builtins. The old file is at
 `~/.claude/statusline-command.sh.pre-cockpit`.
+
+Phase 6 split that last one further — see **Phase 6** below. The branch no longer
+rides the cache at all, and **a directory that is not a repo now costs zero
+processes** rather than one per three seconds.
 
 **Three things Phase 5 found while building, before the handoff turned up.**
 
@@ -675,13 +731,14 @@ be right in all three.
    guard requires it. It has **three** exit codes, not two, because its two callers
    degrade in opposite directions: the notifier notifies when it cannot tell, the
    fleet updater declines to mark viewed when it cannot tell.
-6. **The status line's branch is a deviation, taken deliberately.** The spec says
-   builtins — walk up to `.git`, follow a worktree's `gitdir:` file — and no `git`
-   process at all. This one runs one `git status --porcelain=v2 --branch` behind a
-   3-second TTL cache, because **the Mac status line this replaced showed a dirty
-   marker and builtins cannot see dirtiness**. Keeping the user's feature cost one
-   process per repo per three seconds. The hybrid — branch by builtin, dirty by
-   cached git — would be strictly better and is not built.
+6. **The status line's branch was a deviation, taken deliberately — and Phase 6
+   closed it.** The spec says builtins — walk up to `.git`, follow a worktree's
+   `gitdir:` file — and no `git` process at all. Phase 5 ran one
+   `git status --porcelain=v2 --branch` behind a 3-second TTL cache instead, because
+   **the Mac status line this replaced showed a dirty marker and builtins cannot see
+   dirtiness**. That kept the user's feature at one process per repo per three
+   seconds, and priced the free half at the expensive half's rate. The hybrid is
+   built now; see **Phase 6**.
 
 **Two smaller deviations, both written down rather than fixed.** The spec wants the
 alias resolved from a `tab-aliases` file (one `alias path-component` per line,

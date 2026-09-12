@@ -418,3 +418,84 @@ warns about.**
    writes the broken form deliberately in order to explain it. Comment lines are
    skipped now. That is the fourth mode — *a check that matches prose* — arriving as
    a false alarm rather than a false pass, in a repo that is mostly comments.
+
+---
+
+## Phase 6, 2026-09-12 — the branch by builtin, the dirty marker by cached git
+
+The status line's two halves were split. The branch is read from `.git/HEAD` with
+builtins on every render; only dirtiness stays behind the 3-second cache. This is
+`MAC-HANDOFF.md`'s "builtins for the branch (walks up to `.git`, follows a worktree's
+`gitdir:` file)", with the dirty marker the spec leaves out kept as the cached half —
+the README had already named the hybrid as the next move here.
+
+The section A rig changed shape with it. It used to hand the script `/w/repo`, a path
+that does not exist, and let a stubbed `git` answer both halves. A branch reader that
+reads files cannot be tested through a path with no files at it, so the fixtures are
+now **real directories with hand-written `.git` files** — not `git init`, because
+what is under test is a format reader and a real `git` in a rig whose premise is that
+the stub is never reached would be a second subject. The shapes were checked against
+an actual `git worktree add` and `git submodule add` first: a worktree's `.git` holds
+an **absolute** `gitdir:`, a submodule's holds a **relative** one.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| git asked for status only, never `--branch` | put `--branch` back on the call | `git was still asked for --branch` |
+| an old-format `git-` cache is ignored | cache filename back to `git${key}` | `an old-format git- cache file was still read` |
+| a non-repo never forks git at all | `if [ -n "$branch" ]` → `if true` | `non-repo forked git 1 times in two renders` |
+| …and writes no cache entry | same | `a non-repo still wrote a cache entry` |
+| a branch change shows on the next render | *(see the revert below)* | `no branch after the HEAD change` |
+| a cwd below the root still finds the branch | `d="${d%/*}"` → `break` | `no branch from a subdirectory` |
+| a worktree's `gitdir:` file is followed | `[ -f "$d/.git" ]` → `if false` | `no branch from a worktree` |
+| a relative `gitdir:` resolves against the file | `$d/$gitdir` → `$cwd/$gitdir` | `no branch from a relative gitdir` |
+| a detached HEAD shows seven characters | `${_head:0:7}` → `$_head` | `printed more than seven characters` |
+| a `.git` with no readable HEAD still draws | silence stderr after the open | `err=[... HEAD: No such file or directory]` |
+
+**The last one was not a mutation — it was a real defect the check found on its first
+run.** `read -r _head < "$gitdir/HEAD" 2>/dev/null` looks like it silences the
+failure and does not: redirections are applied **left to right**, so the open fails
+and prints *before* `2>` has moved stderr anywhere. A status line that writes to
+stderr writes it wherever Claude Code sends that, which is nowhere anyone looks —
+the same invisible-degradation class as the `set -u` abort the old reader had. The
+fix is `read -r _head 2>/dev/null < "$gitdir/HEAD"`, and the order is now commented
+at both reads.
+
+**One check was inert on its first writing, and it is the second failure mode again.**
+`a relative gitdir: resolves against the .git file's directory` was run from
+`$W/sub` — the directory that *holds* the `.git` file. There `$d` and `$cwd` are the
+same string, so swapping one for the other changes real code and nothing observable:
+the mutation applied, and every assertion still passed. It is run from `$W/sub/deep`
+now, one level down, where the two bases differ. Nothing was wrong with the
+assertion; the **fixture** could not tell the two states apart.
+
+**A second harness fault, caught the same way.** The stale-cache check read its cache
+file without testing it was there, so a missing file aborted the whole script — and
+the mutation aimed at the check *after* it never ran, while the one failure on screen
+pointed somewhere else entirely. That is the third mode, the harness destroying the
+subject, and it cost a real mutation before it was spotted. The read is guarded now.
+
+**The strongest mutation available was the previous implementation itself.** Running
+the new suite against `git show HEAD:claude/statusline-command.sh` fails **14**
+checks. A revert cannot pass quietly.
+
+### The dead `automatic-rename off`, removed
+
+`claude-launcher.sh` set `automatic-rename off` on a window it had just created with
+`new-window -n`. Phase 5 recorded it as dead three times over but left it alone as
+Phase 2 code. Re-measured here before touching it, on tmux 3.5a and with
+**`-f /dev/null`** so the repo's own config could not colour the answer — the earlier
+attempt at this measurement ran on a scratch server that had loaded
+`~/.config/tmux/tmux.conf` and reported a global default of `off`, which is this
+repo's setting and not tmux's:
+
+| | `automatic-rename` |
+|---|---|
+| global default, no config | `on` |
+| window after `new-window -n mywin` | `off` |
+| window after `new-window` with no `-n` | *(unset — inherits)* |
+| window after `rename-window` | `off` |
+
+So `-n` sets it by itself, and the call was redundant. `pickers-test.sh` stays at 19
+and no check was touched to keep it there — nothing asserted the line; the only
+mentions of `automatic-rename` under `tests/` are the prose in this file and in
+`phase5-test.sh` explaining why there is no check for it.
