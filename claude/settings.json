@@ -1,5 +1,6 @@
 {
   "$comment": "Managed by ~/projects/claude-cockpit. Edit the repo; this path is a symlink into it.",
+  "autoUpdatesChannel": "stable",
   "model": "opus[1m]",
   "tui": "fullscreen",
   "agentPushNotifEnabled": true,
