@@ -3,7 +3,11 @@
 iTerm2 → tmux → Claude Code. A port of the Windows cockpit (Windows Terminal →
 Zellij → Claude Code) described in `MAC-HANDOFF.md`.
 
-Reference: the Windows repo, read-only, at `~/Source/TerminalSetup-windows/`.
+Reference: the Windows repo, read-only, at `~/Source/TerminalSetup-windows/` — that
+is `ed9a36d`, the tree `MAC-HANDOFF.md` describes. The current one (`51202a9`,
+2026-09-24) arrived on 2026-09-26 and is at
+`~/Source/TerminalSetup-windows-current/TerminalSetup/`; what it added is
+**Catching up with Windows**, under Status.
 
 Not to be confused with `~/projects/terminalSetup`, which is a smaller,
 independently-built status indicator still installed and running on this
@@ -504,9 +508,11 @@ paths. Rollback is in `MANUAL-TEST.md`.
 
 ### Where a new session picks up
 
-Phases 0–6 are built and committed, and **nothing is blocked on a decision**. What
-is left is almost entirely **verification by a human** plus two questions that are
-the user's to answer. There is no queued code.
+Phases 0–6 are built and committed. What is left is **verification by a human**, two
+questions that are the user's to answer, and — since 2026-09-26 — **a port backlog**:
+the Windows tree moved on by 38 commits after `MAC-HANDOFF.md` was written, and this
+repo was specified from the older copy. That backlog is **Catching up with Windows**
+below; nothing in it is blocked.
 
 Read this list before writing anything new. The verification debts are older than any
 feature idea and far more likely to find something — Round 2 has now proved that
@@ -547,6 +553,116 @@ not reach.
    notifications are off for that then every gate behaves correctly and nothing
    appears on screen. Round 5c asks a judgement only eyes can answer — whether 24
    characters of tab topic is the right width.
+
+#### Catching up with Windows
+
+**Where this came from.** `MAC-HANDOFF.md` and `~/Source/TerminalSetup-windows/` are
+the Windows repo at `ed9a36d` (2026-09-10). The user supplied the current tree on
+2026-09-26; it is `51202a9` (2026-09-24), kept at
+`~/Source/TerminalSetup-windows-current/TerminalSetup/`. The older copy is its direct
+ancestor, so the 38 commits between them are the whole difference. Each item below
+was checked against *this* repo's code before it was listed — none is here on the
+strength of the Windows docs alone. The Windows record for each is named so the
+reasoning is read there rather than restated here.
+
+In the order to take them — cheapest and most certain first:
+
+1. **The fleet bar's markup goes into every conversation.** Found on Windows in the
+   Claude Code binary (`history/2026-09-23-phase-2.md`, *What Claude Code actually
+   does with a hook*): **a `SessionStart` or `UserPromptSubmit` hook's stdout is added
+   to the conversation.** `claude-fleet-update.sh --refresh` prints the bar, and it is
+   in both here — so every prompt carries `#[fg=#7aa2f7,bold]●1#[default]` into the
+   model's context, visible in any session as `UserPromptSubmit hook success: …`. The
+   bar itself is drawn from `~/.claude/status/.rendered` by the status line's `#()`,
+   so that stdout feeds nothing. Discard it on the two hook paths. Pin it with a check
+   that runs the hook commands out of `settings.json` and asserts empty stdout.
+2. **The launcher's groups run LIVE, NEW, RESUME on Windows** (`97bf4e9`, 2026-09-13;
+   Windows `README.md`, the `Alt s` row). Here they run LIVE, RESUME, NEW.
+   NEW is one row per repo and a fixed length, RESUME grows with every repo ever
+   opened, so NEW first keeps the row you press to start work at the same offset.
+   `claude-launcher.sh` builds the groups in three blocks; the change is their order.
+3. **Bound every preview call** (Windows phase 1, item 4). Same shape here as there
+   before the fix: the switcher's `--preview` runs `capture-pane` with no timeout on
+   every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`
+   run `git` with none. fzf's kill misses a preview's children. On Windows the diff
+   preview also refuses to *seal* a render cut short (status 124) into its cache —
+   `claude-diff-preview.sh` has the same cache and needs the same rule.
+4. **The stale-lock reap races** (Windows phase 1, item 3). `claude_lock` in
+   `claude-lib.sh` is the Windows code before the fix: it checks the age and then
+   removes the lock in two steps, so B sees it stale, A reaps it and takes a fresh
+   one, and B's `rmdir` removes A's. The fix is a reaper lock, `<lock>.reap`, with the
+   age asked again inside it. Reaping by rename does **not** close it — measured
+   there.
+5. **The state record carries no session** (Windows phase 1, item 2). A state file
+   here is `running|epoch|%0|cwd`, the Windows format before the fix. tmux pane ids
+   restart at `%0` with every server, so a killed server's leftover row can lend a
+   live pane its state or cwd — the same aliasing that made `tests/pickers-test.sh`
+   list its own scratch pane as a live Claude on 2026-09-26. Windows added the
+   session as field five, readers skip a foreign row and trust an untagged one, and
+   the full refresh prunes rows untouched for 7 days, once a day. **Deploy the readers
+   before the writer** — an old reader folds a fifth field into the cwd. On tmux the
+   tag wants to be the server's identity (`#{pid}` or `#{socket_path}` plus
+   `#{session_name}`), not the session name alone.
+6. **The pickers are modal on Windows** — the user's decision there, 2026-09-11
+   (`7912260`; Windows `README.md`, *The pickers are modal*). A picker opens in
+   NORMAL mode: `hjkl` move and open, `i` or `/` start filtering, `g`/`G`, `d`/`u`,
+   `q` closes, `space` marks in the review picker, and the prompt reads `claude ● ` in
+   normal and `claude > ` in insert. Two things to carry over rather than rediscover:
+   **`unbind(esc)` leaves the key inert rather than restoring abort**, so a two-meaning
+   `Esc` needs `transform`, which is one process per `Esc`; and `h` at the launcher's
+   top level is deliberately inert, because `Esc` there can drop to a bare shell. It
+   meets `ct_fzf_close_bind` here, which is already a `transform` on the picker's own
+   key. **Ask before building** — it changes every picker, and "faithful" may not
+   mean this one.
+7. **Every session boots the system** (Windows `c389c91`; Windows `README.md`, *Every
+   zellij session boots an editor*). zellij's `default_layout "claude"` starts the
+   launcher in `main` and the one Neovim in `edit` whenever a session is created. Here
+   that is still **What still has no creator**, above, and the `session-created` hook
+   was rejected because the rigs' scratch servers load this config. Windows paid for
+   exactly that: its modal rig's throwaway session booted a second editor into the
+   **live** status directory and took over the user's editor record
+   (`history/2026-09-11-shared-pipe-record.md`). Its answer was to tag every record
+   with its session, which is item 5 — **do item 5 first**. The creator belongs in the
+   iTerm2 profile command, and that same command is what makes a second iTerm2 window
+   a mirror of the first (`new -A` attaches to the existing session): decide both
+   together.
+8. **One process per hook event, and a prompt that does not wait for the fleet**
+   (Windows phases 1 and 2: `claude-hook.sh <event>`, `--prompt`). There it was
+   1943ms → 357ms per prompt. **Measure before porting**: the same `--refresh` costs
+   **~76ms** here (five runs, 2026-09-26), and each event starts two or three brew
+   bash processes. The rule in `CLAUDE.md` applies — most of the Windows caching is
+   absent here on purpose.
+9. **Ideas from Claude Code's own `/diff` panel**, not built on either machine
+   (Windows `NEXT-SESSION.md` item 4): a test-and-generated-file noise filter in
+   `claude-changed-files.sh` behind an fzf toggle; diff bases (uncommitted, branch via
+   `git merge-base`, session) cycled with `ctrl-b`, where only the session base is
+   real work because it needs a baseline commit written at `SessionStart`; and the
+   pre-session split, near-free once that baseline exists. And the **ref jumper**
+   (item 6 there): scrape `path:line` out of the Claude pane, list them in fzf, open
+   the editor on the line.
+10. **The suite's own tooling**, if and when it earns it: `tests/mutation-test.sh`
+    keeps every deliberate breakage as a runnable script where `BROKEN-ON-PURPOSE.md`
+    here keeps it as prose; preflight split one file per section with `preflight.sh
+    N...` and `--strict` counting skips; `docs-check.sh` and an `INDEX.md`. Windows
+    built these at 2,700 lines of preflight. This one is a fraction of that.
+
+**Not ported, and why** — so nobody ports them by accident:
+
+- **The grid, the divider's clamp repair and `claude-regrid.sh`'s rebuild** — zellij
+  and conhost resizing one Neovim grid to the smallest UI. The Mac's views have
+  their own measured behaviour (*The editor is one Neovim* above).
+- **`Alt d` as a panel that hides and comes back with its diff intact.** A tmux popup
+  is modal and can only be closed (decision 5).
+- **`Alt ?` floating**, **`Alt f`**, and **the status bar's per-tab poll** — zellij
+  layouts and zjstatus. Here every picker is already a popup, and the bar is one
+  `#()` for the whole server.
+- **The toast relay, `claude-notify.ps1`, the P/Invoke foreground check, the
+  credential scripts, `sync-configs.ps1`** — Windows and two-user specifics. The Mac
+  equivalents are `claude-notify.sh` and `claude-is-foreground.sh`.
+- **Build and run from the editor, C# highlighting, `:CsSolution`** — decision 4.
+- **`.pane_command` flicker, orphaned shells after a pane closes** — zellij on
+  Windows. Neither has been seen here, and neither has been looked for; if a closed
+  pane is ever found to leave its shell, Windows' `GOTCHAS.md` has the account.
 
 #### Waiting on the user, not on anyone's keyboard
 
