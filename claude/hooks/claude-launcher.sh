@@ -327,7 +327,7 @@ while :; do
         --prompt="$fzf_prompt" --header="$fzf_header" \
         --bind "start:reload($HOOKS/claude-launcher.sh --rows)" \
         --bind "ctrl-r:reload($HOOKS/claude-launcher.sh --rows)+refresh-preview" \
-        --bind 'alt-s:abort' \
+        --bind "$(ct_fzf_close_bind alt-s)" \
         --preview "$HOOKS/claude-launcher-preview.sh {1} {2}" \
         --preview-window="$CLAUDE_FZF_PREVIEW") || sel=""
 

@@ -37,6 +37,15 @@ for r in alpha beta; do ( cd "$ROOT/$r" && git init -q . && git commit -q --allo
 # a worktree under alpha, whose .git is a FILE
 ( cd "$ROOT/alpha" && git worktree add -q -b wt ".claude/worktrees/wt" >/dev/null 2>&1 ) || true
 
+# A SCRATCH HOME, from here on -- after the commits above, which need the real
+# ~/.gitconfig for an identity. The launcher reads LIVE rows out of
+# ~/.claude/status, and the scratch server's only pane is %0, which on the real
+# server is usually a Claude pane. With the real HOME the rig's own pane was listed
+# as a live instance, sorted first, and its preview was a capture of the rig's own
+# fzf -- so "the preview is blank" failed whenever a real Claude sat in %0, and
+# passed otherwise. It also rewrote the real .resume-titles with fixture entries.
+export HOME="$TMP/home"; mkdir -p "$HOME/.claude/status"
+
 PROJ="$TMP/projects"; mkdir -p "$PROJ"
 enc() { printf '%s' "${1//[^A-Za-z0-9]/-}"; }
 mk_conv() {   # <cwd> <session-id> <first user message>
@@ -148,16 +157,65 @@ done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/claude-menu.sh")
 # --- 7. both choosers exit after acting, and neither loops on success -------------
 # ANCHORED ON THE fzf --bind LINE, not on the string anywhere in the file. Both
 # scripts explain alt-a:abort in a comment, so a bare grep for it matched the PROSE
-# and stayed green with the binding deleted.
-for f in claude-switcher.sh claude-launcher.sh; do
-    grep -qE "^ *--bind '(alt-a|alt-s):abort'" "$REPO/claude/hooks/$f" \
-      && ok "$f carries its own close-again binding (a popup is modal)" \
-      || bad "$f has no alt-*:abort binding -- a second press cannot close it"
+# and stayed green with the binding deleted. The binding is built by
+# ct_fzf_close_bind (claude-theme.sh), which ignores the key while it is still the
+# repeat of the press that opened the picker -- section 8 drives that for real.
+for fk in claude-switcher.sh:alt-a claude-launcher.sh:alt-s claude-diff.sh:alt-d; do
+    f="${fk%%:*}"; k="${fk#*:}"
+    grep -qF -- "--bind \"\$(ct_fzf_close_bind $k)\"" "$REPO/claude/hooks/$f" \
+      && ok "$f carries its own close-again binding for $k (a popup is modal)" \
+      || bad "$f has no $k close binding -- a second press cannot close it"
 done
 grep -q 'start:reload' "$REPO/claude/hooks/claude-switcher.sh" \
   && grep -q -- '--no-scrape' "$REPO/claude/hooks/claude-switcher.sh" \
   && ok "the switcher pairs a scrape-free first draw with start:reload" \
   || bad "the switcher's two-phase draw is broken"
+
+# --- 8. a held Alt s does not close the picker it just opened ---------------------
+# One of two causes of "Alt s flashes open but then closes" (2026-09-26); the other
+# is the PATH below. A key held a beat too long auto-repeats, and the repeat lands in the popup the first press opened -- a
+# bare alt-s:abort took it as "press again to close". A delay of 0 sends the second
+# Alt s straight behind the first, which is the repeat at its most hostile: it is
+# waiting in the pty before fzf has even started.
+#
+# THE WITNESS IS WHERE TYPED TEXT LANDS, NOT WHAT THE PICKER DREW. Keys typed after
+# the presses go into fzf while the popup is up and into the pane's shell once it is
+# gone, and capture-pane reads the pane. Matching "claude > qqz" in the client's log
+# looked like the obvious check and could not pass: fzf redraws only what changed,
+# so the query never appears on the same line as the prompt.
+#
+# DELAYS ARE WHOLE SECONDS. press-keys.exp hands them to `expect -timeout`, which
+# rejects 0.25 with an error that kills the client -- and a dead client takes its
+# popup with it, which reads exactly like the bug. Every sub-second schedule tried
+# while chasing this was measuring that instead.
+#
+# THE POPUP GETS THE LIVE SERVER'S PATH, NOT THIS SHELL'S. iTerm starts the real
+# server with no login shell, so its PATH has no /opt/homebrew/bin -- and a popup
+# built from this rig's PATH found fzf regardless, which is how "fzf: command not
+# found" shipped with this whole section green. claude-lib.sh puts brew back.
+"$TM" -L "$SOCK" bind -n M-s display-popup -E -w 70% -h 70% \
+    -e "PATH=/usr/bin:/bin:/usr/sbin:/sbin" \
+    -e "CLAUDE_REPO_ROOTS=$ROOT" -e "CLAUDE_PROJECTS_DIR=$PROJ" \
+    "$BASH5 $REPO/claude/hooks/claude-launcher.sh"
+LOG="$TMP/press.log"
+press() {   # <key-schedule...> -> $LOG; the pane's input line is cleared first
+    "$TM" -L "$SOCK" send-keys -t p C-u; sleep 0.3
+    rm -f "$LOG"
+    CLAUDE_PRESS_LOG="$LOG" /usr/bin/expect -f "$REPO/tests/press-keys.exp" \
+        "$TM" "$SOCK" p 50 200 "$@" >/dev/null 2>&1
+}
+drew()   { sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$LOG" 2>/dev/null | tr -d '\r' | grep -ac 'claude >'; }
+landed() { "$TM" -L "$SOCK" capture-pane -p -t p | grep -c qqz; }
+press 2 alt-s 0 alt-s 3 qqz 1 esc
+[ "$(drew)" -ge 1 ] && [ "$(landed)" -eq 0 ] \
+  && ok "a repeated Alt s is ignored -- the picker is still up to type into" \
+  || bad "the repeat of the opening Alt s closed the picker (drew $(drew), typed text in the pane $(landed))"
+# And the guard must not have eaten the toggle: a real second press, well after the
+# first, still closes it. The drew check keeps "it never opened" from passing here.
+press 2 alt-s 2 alt-s 2 qqz
+[ "$(drew)" -ge 1 ] && [ "$(landed)" -ge 1 ] \
+  && ok "a deliberate second Alt s still closes it" \
+  || bad "the second press did not close the picker (drew $(drew), typed text in the pane $(landed))"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

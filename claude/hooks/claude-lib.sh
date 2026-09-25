@@ -37,6 +37,20 @@ CLAUDE_HOOKS="${BASH_SOURCE[0]%/*}"
 # nothing here starts sorting or casing by region. Both exist on this machine.
 export LC_ALL=C.UTF-8
 
+# THE SAME TRAP FOR PATH, AND IT BIT FOR REAL. iTerm's profile starts the server as
+# `tmux new -A -s claude` straight from launchd, with no login shell in between --
+# so brew's `shellenv` never runs and the SERVER'S PATH is /usr/bin:/bin:/usr/sbin:
+# /sbin. Every popup inherits that. Alt s drew for ~80ms and closed, because the
+# launcher's `fzf` was "command not found" and the empty selection is "Esc".
+# Measured 2026-09-26 on the live server; the scratch servers in tests/ never saw
+# it, because they are started from a shell that already has brew on PATH.
+#
+# Prepended, and only when missing: a caller that already has it keeps its order.
+case ":$PATH:" in
+    *:/opt/homebrew/bin:*) ;;
+    *) export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH" ;;
+esac
+
 CLAUDE_DIR="$HOME/.claude/status"
 CLAUDE_MARKERS="$CLAUDE_DIR/markers"
 CLAUDE_HB="$CLAUDE_DIR/hb"

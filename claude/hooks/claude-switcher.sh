@@ -6,7 +6,8 @@
 #
 # Runs inside a tmux display-popup, which is MODAL: while it is open no tmux
 # binding fires, so a second Alt a cannot be caught by tmux. That is why the
-# "press it again to close" behaviour lives INSIDE fzf as alt-a:abort.
+# "press it again to close" behaviour lives INSIDE fzf, as the
+# binding ct_fzf_close_bind builds (claude-theme.sh), which also ignores key repeat.
 #
 # IT EXITS AFTER ACTING rather than looping. On the Windows machine a looping
 # chooser was fine while it was a tiled split -- it visibly held the space it took
@@ -55,7 +56,7 @@ while :; do
         --header="Enter jumps - Esc closes - $CLAUDE_FZF_KEYHINT" \
         --bind "start:reload($rows_cmd --switcher)" \
         --bind "ctrl-r:reload($rows_cmd --switcher)+refresh-preview" \
-        --bind 'alt-a:abort' \
+        --bind "$(ct_fzf_close_bind alt-a)" \
         --preview "$CLAUDE_TMUX capture-pane -e -p -t {1}" \
         --preview-window="$CLAUDE_FZF_PREVIEW") || exit 0
 

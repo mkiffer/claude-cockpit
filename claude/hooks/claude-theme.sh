@@ -153,6 +153,29 @@ CLAUDE_FZF_OPTS=(
     --bind='ctrl-u:preview-page-up'
 )
 
+# "PRESS IT AGAIN TO CLOSE", as the --bind for a picker's own key. It lives inside fzf
+# because a popup is modal (tmux.conf), and it is NOT a bare `KEY:abort`.
+#
+# A HELD KEY REPEATS, AND THE REPEAT LANDS IN THE PICKER IT JUST OPENED. tmux fires
+# the binding on the first ESC-s, the popup is up in ~100ms, and macOS starts
+# auto-repeat after ~225-375ms -- so a press held a beat too long delivered a second
+# Alt s to fzf, which aborted before it had drawn anything. Found 2026-09-26 while
+# chasing "Alt s flashes open but then closes" and reproduced on a scratch server --
+# but that report turned out to be a missing PATH (claude-lib.sh). This is a second,
+# real way to get the same flash.
+#
+# So the key is ignored for the first CLAUDE_FZF_CLOSE_GUARD_MS after the picker
+# opens. The clock is taken HERE, when the bind is built, which is immediately before
+# fzf starts -- call this inline in the fzf command line, never cache it, or a
+# looping picker (the launcher's drill) would measure from its first level.
+# ${EPOCHREALTIME/./} is microseconds; the transform runs under --with-shell, which
+# every picker sets to brew bash, because 3.2 has no EPOCHREALTIME.
+ct_fzf_close_bind() {
+    local key="$1" guard_us=$(( ${CLAUDE_FZF_CLOSE_GUARD_MS:-600} * 1000 ))
+    printf '%s:transform:(( ${EPOCHREALTIME/./} - %s < %s )) || echo abort' \
+        "$key" "${EPOCHREALTIME/./}" "$guard_us"
+}
+
 # One preview geometry for every picker that has a preview. These were 55% / 60% /
 # 70% with two different narrow-terminal breakpoints.
 CLAUDE_FZF_PREVIEW='right:65%,<80(up:70%),border-left'

@@ -4,6 +4,9 @@
 #   expect -f tests/press-keys.exp <tmux> <socket> <session> <rows> <cols> \
 #          <delay> <key> [<delay> <key> ...]
 #
+# DELAYS ARE WHOLE SECONDS, 0 included. `expect -timeout` rejects 0.25 with an error
+# that kills the client -- and its popup with it, which looks like a popup closing.
+#
 # `tmux send-keys` writes into a PANE'S tty and no key table ever sees it, so it
 # cannot test a binding at all. A key sent down a client's pty is a key press: tmux
 # reads it, matches the root table, and fires. It is also the only way to drive

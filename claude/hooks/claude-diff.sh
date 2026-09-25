@@ -21,8 +21,9 @@
 # in the editor, then abort closes the popup on top of it, so the press ends with the
 # file on screen and nothing in the way. Alt d re-opens a fresh picker.
 #
-# THE SECOND PRESS CLOSES IT, and that binding lives INSIDE fzf as `alt-d:abort` for
-# the same modality reason -- there is no tmux binding to press while it is up.
+# THE SECOND PRESS CLOSES IT, and that binding lives INSIDE fzf
+# (ct_fzf_close_bind, in claude-theme.sh) for the same modality reason -- there is
+# no tmux binding to press while it is up.
 #
 # IT NEVER OPENS ITSELF. The Stop hook on the Windows machine used to open this panel
 # at the end of every turn behind a flag; that is gone (claude-git-refresh.sh leaves
@@ -164,7 +165,7 @@ printf '%s\n' "$files" | fzf \
     --delimiter=$'\t' --with-nth=1.. --nth=2 --tabstop=4 \
     --prompt='changes > ' \
     --header="${PWD##*/} - Tab marks, ctrl-a all, Enter opens - Alt d or Esc closes - $CLAUDE_FZF_KEYHINT" \
-    --bind 'alt-d:abort' \
+    --bind "$(ct_fzf_close_bind alt-d)" \
     --bind 'ctrl-a:toggle-all' \
     --bind "ctrl-r:reload(. '$CHANGED')+execute-silent(rm -f '$CLAUDE_DIFF_CACHE'*)+refresh-preview" \
     --bind "enter:execute-silent('$OPEN' --origin '$ORIGIN' \"\$CLAUDE_DIFF_REPO\" {+2})+abort" \

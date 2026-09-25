@@ -65,9 +65,37 @@ believing either result.
 | a worktree's `.git` is a file | `-e` → `-d` in claude-repos.sh | `expected 1 worktree row, got 0` |
 | worktrees offer no NEW row | drop the `$owner` guard | `a worktree offered a NEW row` |
 | the drill is only conversations | force the `-z $drill` branch true | `the drill offered a NEW row` |
-| a chooser can close itself | delete the `alt-a:abort` bind | `claude-switcher.sh has no alt-*:abort binding` |
+| a chooser can close itself | delete the `ct_fzf_close_bind alt-s` bind | `claude-launcher.sh has no alt-s close binding` |
+| a held Alt s leaves it open | guard `600` → `0` in `ct_fzf_close_bind` | `the repeat of the opening Alt s closed the picker` |
+| a second Alt s still closes it | delete the launcher's close bind | `the second press did not close the picker` |
+| a popup finds brew tools | drop the PATH prepend in `claude-lib.sh` | both section 8 checks: `drew 0, typed text in the pane 1` |
+| the preview renders | drop the scratch `export HOME` (with a real Claude in `%0`) | `the preview is blank -- check --with-shell` |
 | the menu names real commands | `next-window` → `next-windoww` | `menu names a command tmux does not have` |
 | …including aliases | `set` → `sett` | `menu names a command tmux does not have: sett` |
+
+**The two Alt s repeat checks (2026-09-26) went wrong twice before they measured
+anything, and both are traps in the rig rather than the subject.**
+
+- **`press-keys.exp` delays are whole seconds.** `expect -timeout 0.25` is an error,
+  the error kills the spawned client, and a dead client takes its popup with it — so
+  every sub-second schedule reproduced "the popup flashes and closes" whether the
+  fix was in or not. A delay of `0` is the repeat: the second key is already waiting
+  when the popup's job starts.
+- **Matching `claude > qqz` in the client log could not pass.** fzf redraws only what
+  changed, so the query is never on the same line as the prompt. The witness is
+  where typed text lands instead: fzf's query while the popup is up, the pane's shell
+  once it is gone, and `capture-pane` reads the pane.
+
+**And both then passed while the real bug shipped.** The scratch server took this
+shell's PATH, which has brew; the live server, started by iTerm with no login
+shell, has none — so on the real machine the launcher's `fzf` was *command not
+found* and the popup closed in 80ms. The rig was green because its world was
+kinder than the real one. The popup now gets `-e PATH=/usr/bin:/bin:/usr/sbin:/sbin`.
+
+The preview check was not inert but **environment-dependent**: the rig used the real
+`$HOME`, so the real `~/.claude/status` named the scratch server's `%0` as a live
+Claude pane whenever the real `%0` was one. It failed exactly when a session was
+running in the first pane, which is most of the time a human runs preflight.
 
 **Three of these checks were inert when first written, and each was inert for a
 different reason worth keeping.**
