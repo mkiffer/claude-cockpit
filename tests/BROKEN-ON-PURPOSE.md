@@ -7,6 +7,11 @@ notice. This is the record; re-run it after changing preflight.
 The rig copies the repo to a scratch directory, mutates the copy, runs preflight
 against it and greps for the specific failure. Nothing touches the real repo.
 
+**Since 2026-09-27 part of this record also runs:** `bash tests/mutation-test.sh`
+keeps the mutations below that later work is most likely to move code under, as
+runnable ones. The prose here is still the reasoning. The rig is the part you can
+re-run, and its own breakages are at the end of this file.
+
 | Check | Mutation | Failure seen |
 |---|---|---|
 | every `set` takes effect | `pane-border-lines single` → `rounded` | `option did not take: pane-border-lines` |
@@ -527,3 +532,40 @@ So `-n` sets it by itself, and the call was redundant. `pickers-test.sh` stays a
 and no check was touched to keep it there — nothing asserted the line; the only
 mentions of `automatic-rename` under `tests/` are the prose in this file and in
 `phase5-test.sh` explaining why there is no check for it.
+
+---
+
+## 2026-09-27 — `tests/mutation-test.sh`, the rig that keeps these runnable
+
+Seeded with eight rows from the tables above: the ones on code that backlog items 2–6
+(README, *Catching up with Windows*) will move. They are the fleet updater's clip and
+retraction, the seam's marker sweep, discovery's role and shell guards, the launcher's
+owner guard and close bind, and the diff preview's seal. `--list` names them.
+`claude_lock` has no check at all, so it has no row; item 5 brings both.
+
+A mutation rig is a check too, so it was broken the same way. It was run against a
+scratch copy of the repo with bad mutations appended, one for each verdict other than
+`killed`:
+
+| Verdict | Made to happen by | Seen |
+|---|---|---|
+| INERT, anchor missing | an anchor that is not in the file | `anchor found 0 times` |
+| INERT, nothing changed | old and new the same string | `is byte-identical after the mutation` |
+| SURVIVED | rewrite a comment in `claude-live-panes.sh` | `hooks-test.sh still passes` |
+| WRONG | the role-guard mutation, expecting the shell guard's text | `failed, but not with "a shell was counted…"`, followed by the FAIL line it did produce |
+| BASELINE | the copy's subject broken before any mutation | `hooks-test.sh fails unmutated, so nothing it says counts` |
+
+**BASELINE exists because a red suite kills every mutation.** If a suite was already
+failing for some other reason, each mutation would then look as though it had been
+caught. **WRONG exists for the same reason at a finer grain.** A mutation can break
+something real without breaking the thing its row names (the symlink row in Phase 3).
+The rig also requires the expected text to be on a `FAIL` line, not just anywhere in
+the output, because a check's `ok` message can carry the same words (the no-editor
+gate, Phase 3).
+
+**Preflight's glyph lint caught the rig on its first run.** The `fleet-clip` row has
+to write `CLIP="$CLIP` followed by an ellipsis, because that is the defect. Written out
+literally in `mutation-test.sh`, that string is the defect, so section 2 flagged the
+file and failed. The lint was right: the lint does not know the line is a string
+rather than code. The rig now writes the ellipsis as `$'\xe2\x80\xa6'`, and the
+mutation it produces is byte-for-byte the same. It was re-run and was still killed.

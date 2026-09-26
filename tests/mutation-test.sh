@@ -1,0 +1,170 @@
+#!/opt/homebrew/bin/bash
+# Every mutation in tests/BROKEN-ON-PURPOSE.md that can be kept, kept as one that RUNS.
+# That file is the prose record and stays the reasoning; this is the part that can be
+# re-run after a change moves the code a check was written against.
+#
+#   bash tests/mutation-test.sh            every mutation below
+#   bash tests/mutation-test.sh NAME...    just those
+#   bash tests/mutation-test.sh --list     names, suites, what each expects
+#
+# Nothing here touches the live system. The repo is the machine -- ~/.claude/hooks is a
+# symlink into it -- so a mutation made in place would be a broken cockpit for as long
+# as the suite ran. Each mutation is made in a SCRATCH COPY of the working tree and the
+# suite is run from inside that copy; every suite finds its subject through its own
+# `cd "$(dirname "$0")/.."`, so a copy tests itself.
+#
+# A mutation scores only when all four hold, one per way a check turns out inert
+# (CLAUDE.md, "A check that cannot fail is worse than none"):
+#
+#   the anchor is found exactly once   otherwise INERT: the mutation did not apply
+#   the file differs afterwards        otherwise INERT: it applied and changed nothing
+#   the suite passes UNMUTATED first   otherwise BASELINE: a red suite kills everything
+#   the expected text is on a FAIL line  otherwise WRONG: it failed, but not for this.
+#                                        The text alone is not enough -- a check's ok
+#                                        message can carry the same words (Phase 3).
+#
+# Adding one: `mut <name> <suite> <file> <old> <new> <expected>`. <old> must occur once
+# in <file>; to delete a line, include its newline in <old> with $'...\n'. Add the row
+# to BROKEN-ON-PURPOSE.md too, and run it once against the fix to see it killed.
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+BASH5=/opt/homebrew/bin/bash
+PY=/usr/bin/python3
+TO=gtimeout
+SUITE_TIMEOUT=900
+
+M_NAME=(); M_SUITE=(); M_FILE=(); M_OLD=(); M_NEW=(); M_WANT=()
+mut() { M_NAME+=("$1"); M_SUITE+=("$2"); M_FILE+=("$3"); M_OLD+=("$4"); M_NEW+=("$5"); M_WANT+=("$6"); }
+
+# --- the mutations -----------------------------------------------------------------
+# Seeded 2026-09-27 with the checks that backlog items 2-6 (README, Catching up with
+# Windows) will move code under: the fleet updater and the hook seam, the launcher,
+# the diff preview's cache, and instance discovery. claude_lock has no check at all
+# yet; item 5 brings one, and its mutation goes here with it.
+
+# The broken form is spelled with the ellipsis as bytes: written out literally it IS
+# the defect, and preflight's glyph lint flags this file -- correctly -- for holding it.
+mut fleet-clip hooks-test.sh claude/hooks/claude-fleet-update.sh \
+    'CLIP="${CLIP}…"' 'CLIP="$CLIP'$'\xe2\x80\xa6''"' \
+    'two long names: renderer exited'
+mut fleet-retract phase5-test.sh claude/hooks/claude-fleet-update.sh \
+    '"$CLAUDE_MARKERS/notify-$sid"-* 2>/dev/null' '2>/dev/null' \
+    'retraction failed'
+mut status-sweep phase5-test.sh claude/hooks/claude-status.sh \
+    'idle|running) rm -f "$notify" "$notify"-* "$viewed"' 'idle|running) rm -f "$notify" "$viewed"' \
+    'markers survived a running state'
+mut panes-role hooks-test.sh claude/hooks/claude-live-panes.sh \
+    $'    [ -n "$role" ] && continue' $'    :' \
+    'an editor view was counted as an instance'
+mut panes-shell hooks-test.sh claude/hooks/claude-live-panes.sh \
+    'case "$cmd" in claude|node) ;;' 'case "$cmd" in claude|node|zsh) ;;' \
+    'a shell was counted as an instance'
+mut launcher-owner pickers-test.sh claude/hooks/claude-launcher.sh \
+    '[ -n "$owner" ] || { names+=' '{ names+=' \
+    'a worktree offered a NEW row'
+mut launcher-close pickers-test.sh claude/hooks/claude-launcher.sh \
+    $'        --bind "$(ct_fzf_close_bind alt-s)" \\\n' '' \
+    'has no alt-s close binding'
+mut preview-seal review-test.sh claude/hooks/claude-diff-preview.sh \
+    $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
+    'an unsealed file was served as a complete render'
+
+# --- which to run ------------------------------------------------------------------
+if [ "${1:-}" = "--list" ]; then
+    for i in "${!M_NAME[@]}"; do
+        printf '%-16s %-16s %s\n' "${M_NAME[$i]}" "${M_SUITE[$i]}" "${M_WANT[$i]}"
+    done
+    exit 0
+fi
+PICK=()
+if [ $# -eq 0 ]; then
+    PICK=("${!M_NAME[@]}")
+else
+    for want in "$@"; do
+        hit=""
+        for i in "${!M_NAME[@]}"; do [ "${M_NAME[$i]}" = "$want" ] && { PICK+=("$i"); hit=1; }; done
+        [ -n "$hit" ] || { printf 'no mutation named %s (--list)\n' "$want" >&2; exit 2; }
+    done
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# A copy of the WORKING TREE, uncommitted edits included -- the thing under test is
+# what is live, and what is live is the working tree. .git stays behind: no suite
+# reads the repo's history, and it is most of the bytes.
+fresh_copy() {   # <dir>
+    rm -rf "$1"; mkdir -p "$1"
+    rsync -a --exclude .git "$REPO/" "$1/"
+}
+
+# Colour is stripped before matching, so the check is on the words a person reads.
+run_suite() {   # <copy> <suite> -> $OUT, $RC
+    OUT=$("$TO" "$SUITE_TIMEOUT" "$BASH5" "$1/tests/$2" 2>&1 | perl -pe 's/\e\[[0-9;]*m//g')
+    # The exit status is lost through the pipe, so ask the output: every suite ends
+    # with "N passed, M failed", and one that died or timed out before it failed.
+    local tail; tail=$(printf '%s\n' "$OUT" | perl -ne 'print if /^\d+ passed, \d+ failed/' | tail -1)
+    if [[ "$tail" =~ ^[0-9]+\ passed,\ 0\ failed ]]; then RC=0; else RC=1; fi
+}
+
+fail_lines() { printf '%s\n' "$OUT" | perl -ne 'print if /\bFAIL\b/'; }
+
+# --- baseline: every suite involved passes on the unmutated copy -------------------
+declare -A BASE_OK=()
+fresh_copy "$TMP/base"
+for i in "${PICK[@]}"; do
+    s="${M_SUITE[$i]}"
+    [ -n "${BASE_OK[$s]+set}" ] && continue
+    printf 'baseline %s ... ' "$s"
+    run_suite "$TMP/base" "$s"
+    if [ "$RC" -eq 0 ]; then BASE_OK[$s]=1; echo ok
+    else BASE_OK[$s]=0; echo FAILED; fail_lines | sed -n '1,10p'; fi
+done
+echo
+
+# --- each mutation -----------------------------------------------------------------
+killed=0; other=0
+for i in "${PICK[@]}"; do
+    name="${M_NAME[$i]}"; s="${M_SUITE[$i]}"; f="${M_FILE[$i]}"; want="${M_WANT[$i]}"
+    if [ "${BASE_OK[$s]}" != 1 ]; then
+        printf '  BASELINE %-16s %s fails unmutated, so nothing it says counts\n' "$name" "$s"
+        other=$((other+1)); continue
+    fi
+    w="$TMP/m-$name"; fresh_copy "$w"
+    if ! msg=$(OLD="${M_OLD[$i]}" NEW="${M_NEW[$i]}" "$PY" - "$w/$f" <<'PY'
+import os, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old, new = os.environ["OLD"], os.environ["NEW"]
+n = s.count(old)
+if n != 1:
+    print(f"anchor found {n} times")
+    sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new))
+PY
+    ); then
+        printf '  INERT    %-16s %s: %s\n' "$name" "$f" "$msg"; other=$((other+1)); rm -rf "$w"; continue
+    fi
+    if cmp -s "$REPO/$f" "$w/$f"; then
+        printf '  INERT    %-16s %s is byte-identical after the mutation\n' "$name" "$f"
+        other=$((other+1)); rm -rf "$w"; continue
+    fi
+    run_suite "$w" "$s"
+    if [ "$RC" -eq 0 ]; then
+        printf '  SURVIVED %-16s %s still passes -- the check cannot see this\n' "$name" "$s"
+        other=$((other+1))
+    elif fail_lines | W="$want" perl -ne 'BEGIN{$w=$ENV{W}} $h=1 if index($_,$w)>=0; END{exit !$h}'; then
+        printf '  killed   %-16s %s: %s\n' "$name" "$s" "$want"
+        killed=$((killed+1))
+    else
+        printf '  WRONG    %-16s %s failed, but not with "%s":\n' "$name" "$s" "$want"
+        fail_lines | sed 's/^/             /'
+        other=$((other+1))
+    fi
+    rm -rf "$w"
+done
+
+printf '\n%d killed, %d not\n' "$killed" "$other"
+[ "$other" -eq 0 ]

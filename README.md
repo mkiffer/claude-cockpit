@@ -608,10 +608,13 @@ reasoning is read there rather than restated here.
 In the order settled 2026-09-27 (decisions 8–15 above). The Windows item each came
 from is kept in brackets, because the Windows records are cited by it.
 
-1. **`tests/mutation-test.sh`** (was 10; decision 14). On Windows it keeps every
-   deliberate breakage as a runnable script, where `BROKEN-ON-PURPOSE.md` here keeps
-   it as prose. Seed it from the entries the items below will touch, so each fix
-   lands with a mutation that runs and shows it landed. The rest of Windows' suite
+1. **`tests/mutation-test.sh`** (was 10; decision 14). **Built 2026-09-27.** On
+   Windows it keeps every deliberate breakage as a runnable script, where
+   `BROKEN-ON-PURPOSE.md` here keeps it as prose. It is seeded from the entries the
+   items below will touch. **Each item below adds its check's mutation to it, and is
+   not done until `bash tests/mutation-test.sh` shows that mutation `killed`.** It is
+   not part of preflight: its baselines alone run four suites. How the rig was itself
+   broken is at the end of `BROKEN-ON-PURPOSE.md`. The rest of Windows' suite
    tooling — preflight split one file per section with `preflight.sh N...`,
    `--strict` counting skips, `docs-check.sh`, an `INDEX.md` — was built at 2,700
    lines of preflight, and this one is 438. Not yet.
