@@ -107,6 +107,43 @@ Beyond the handoff's own "do not re-litigate" list.
    pcall(function() require('claude.cockpit').setup() end)
    ```
 
+### Settled 2026-09-27
+
+An interview on the direction after the Windows tree moved on. **Catching up with
+Windows**, under Status, is ordered to match.
+
+8. **Converge on Windows' behaviour, not its mechanisms.** A key or a picker should
+   behave the same on both machines; how it is built stays tmux-native. The **Not
+   ported** list under Catching up with Windows stands as written.
+9. **Every session boots the system, and a second iTerm2 window is a grouped
+   session.** The profile command becomes one script. With no `claude` session it
+   creates one and boots `main` (the launcher) and `edit` (the one Neovim). With a
+   `claude` that nobody is attached to it attaches and boots nothing. With a client
+   already attached it makes a session grouped with `claude` (`new-session -t`,
+   `destroy-unattached on`): the same windows and panes, but its own current window,
+   and it goes when its iTerm2 window closes. Still **no `session-created` hook**, for
+   the reason in **What still has no creator**. This ends the mirrored second window.
+10. **The state record's tag is the server, not the session: `#{pid}.#{start_time}`.**
+    Forced by 9. Measured 2026-09-27 on a `-f /dev/null` scratch server: a grouped
+    session reports the same `#{pid}` and `#{start_time}` as `claude` and a different
+    `#{session_name}`, so a tag that named the session would make every row written
+    from `claude-2` look foreign to `claude`.
+11. **The pickers become modal, exactly as on Windows**, opening in NORMAL. The iPad's
+    13-inch Magic Keyboard has a real `Esc`, so the key the design leans on is there
+    from both keyboards.
+12. **`tab-aliases` stays as built.** The user does not start Claude below a repo
+    root, so the case the spec's alias file exists for does not come up.
+13. **Every permission prompt notifies**, still behind the foreground gate. The bar's
+    marker stays once per state. The user is often on the iPad away from the pane, and
+    a silent second prompt blocks the whole turn.
+14. **Of Windows' suite tooling, only `tests/mutation-test.sh`**, built before the
+    fixes so each lands with a mutation that runs. Split preflight, `--strict`,
+    `docs-check.sh` and `INDEX.md` wait until preflight is long enough to need them.
+15. **Manual rounds interleave with the backlog.** Round 5b goes with the hook-stdout
+    fix, because it decides whether 13 can be seen at all. Round 2, then 5a, 5c and
+    5d, go after the session tag, because the fixes before it change the hook paths
+    Round 2 signs off.
+
 ## Conflicts with the handoff, found on this machine
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
@@ -521,6 +558,9 @@ not reach.
 
 #### Do these, in this order
 
+Since 2026-09-27 the manual rounds below interleave with **Catching up with
+Windows** rather than all coming first (decision 15); that list says where each goes.
+
 1. **`bash tests/preflight.sh`.** It runs its own checks plus the five suites —
    several minutes, because two of those suites drive a real keyboard. It prints its
    own pass count; this file does not restate it, and neither should you. It was
@@ -565,10 +605,18 @@ was checked against *this* repo's code before it was listed — none is here on 
 strength of the Windows docs alone. The Windows record for each is named so the
 reasoning is read there rather than restated here.
 
-In the order to take them — cheapest and most certain first:
+In the order settled 2026-09-27 (decisions 8–15 above). The Windows item each came
+from is kept in brackets, because the Windows records are cited by it.
 
-1. **The fleet bar's markup goes into every conversation.** Found on Windows in the
-   Claude Code binary (`history/2026-09-23-phase-2.md`, *What Claude Code actually
+1. **`tests/mutation-test.sh`** (was 10; decision 14). On Windows it keeps every
+   deliberate breakage as a runnable script, where `BROKEN-ON-PURPOSE.md` here keeps
+   it as prose. Seed it from the entries the items below will touch, so each fix
+   lands with a mutation that runs and shows it landed. The rest of Windows' suite
+   tooling — preflight split one file per section with `preflight.sh N...`,
+   `--strict` counting skips, `docs-check.sh`, an `INDEX.md` — was built at 2,700
+   lines of preflight, and this one is 438. Not yet.
+2. **The fleet bar's markup goes into every conversation** (was 1). Found on Windows in
+   the Claude Code binary (`history/2026-09-23-phase-2.md`, *What Claude Code actually
    does with a hook*): **a `SessionStart` or `UserPromptSubmit` hook's stdout is added
    to the conversation.** `claude-fleet-update.sh --refresh` prints the bar, and it is
    in both here — so every prompt carries `#[fg=#7aa2f7,bold]●1#[default]` into the
@@ -576,75 +624,75 @@ In the order to take them — cheapest and most certain first:
    bar itself is drawn from `~/.claude/status/.rendered` by the status line's `#()`,
    so that stdout feeds nothing. Discard it on the two hook paths. Pin it with a check
    that runs the hook commands out of `settings.json` and asserts empty stdout.
-2. **The launcher's groups run LIVE, NEW, RESUME on Windows** (`97bf4e9`, 2026-09-13;
-   Windows `README.md`, the `Alt s` row). Here they run LIVE, RESUME, NEW.
+   **Run `MANUAL-TEST` Round 5b with it** (decision 15).
+3. **The launcher's groups run LIVE, NEW, RESUME on Windows** (was 2; `97bf4e9`,
+   2026-09-13; Windows `README.md`, the `Alt s` row). Here they run LIVE, RESUME, NEW.
    NEW is one row per repo and a fixed length, RESUME grows with every repo ever
    opened, so NEW first keeps the row you press to start work at the same offset.
    `claude-launcher.sh` builds the groups in three blocks; the change is their order.
-3. **Bound every preview call** (Windows phase 1, item 4). Same shape here as there
-   before the fix: the switcher's `--preview` runs `capture-pane` with no timeout on
-   every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`
+4. **Bound every preview call** (was 3; Windows phase 1, item 4). Same shape here as
+   there before the fix: the switcher's `--preview` runs `capture-pane` with no timeout
+   on every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`
    run `git` with none. fzf's kill misses a preview's children. On Windows the diff
    preview also refuses to *seal* a render cut short (status 124) into its cache —
    `claude-diff-preview.sh` has the same cache and needs the same rule.
-4. **The stale-lock reap races** (Windows phase 1, item 3). `claude_lock` in
+5. **The stale-lock reap races** (was 4; Windows phase 1, item 3). `claude_lock` in
    `claude-lib.sh` is the Windows code before the fix: it checks the age and then
    removes the lock in two steps, so B sees it stale, A reaps it and takes a fresh
    one, and B's `rmdir` removes A's. The fix is a reaper lock, `<lock>.reap`, with the
    age asked again inside it. Reaping by rename does **not** close it — measured
    there.
-5. **The state record carries no session** (Windows phase 1, item 2). A state file
-   here is `running|epoch|%0|cwd`, the Windows format before the fix. tmux pane ids
-   restart at `%0` with every server, so a killed server's leftover row can lend a
+6. **The state record carries no session** (was 5; Windows phase 1, item 2). A state
+   file here is `running|epoch|%0|cwd`, the Windows format before the fix. tmux pane
+   ids restart at `%0` with every server, so a killed server's leftover row can lend a
    live pane its state or cwd — the same aliasing that made `tests/pickers-test.sh`
-   list its own scratch pane as a live Claude on 2026-09-26. Windows added the
-   session as field five, readers skip a foreign row and trust an untagged one, and
-   the full refresh prunes rows untouched for 7 days, once a day. **Deploy the readers
-   before the writer** — an old reader folds a fifth field into the cwd. On tmux the
-   tag wants to be the server's identity (`#{pid}` or `#{socket_path}` plus
-   `#{session_name}`), not the session name alone.
-6. **The pickers are modal on Windows** — the user's decision there, 2026-09-11
-   (`7912260`; Windows `README.md`, *The pickers are modal*). A picker opens in
-   NORMAL mode: `hjkl` move and open, `i` or `/` start filtering, `g`/`G`, `d`/`u`,
-   `q` closes, `space` marks in the review picker, and the prompt reads `claude ● ` in
-   normal and `claude > ` in insert. Two things to carry over rather than rediscover:
-   **`unbind(esc)` leaves the key inert rather than restoring abort**, so a two-meaning
-   `Esc` needs `transform`, which is one process per `Esc`; and `h` at the launcher's
-   top level is deliberately inert, because `Esc` there can drop to a bare shell. It
-   meets `ct_fzf_close_bind` here, which is already a `transform` on the picker's own
-   key. **Ask before building** — it changes every picker, and "faithful" may not
-   mean this one.
-7. **Every session boots the system** (Windows `c389c91`; Windows `README.md`, *Every
-   zellij session boots an editor*). zellij's `default_layout "claude"` starts the
-   launcher in `main` and the one Neovim in `edit` whenever a session is created. Here
-   that is still **What still has no creator**, above, and the `session-created` hook
-   was rejected because the rigs' scratch servers load this config. Windows paid for
-   exactly that: its modal rig's throwaway session booted a second editor into the
-   **live** status directory and took over the user's editor record
-   (`history/2026-09-11-shared-pipe-record.md`). Its answer was to tag every record
-   with its session, which is item 5 — **do item 5 first**. The creator belongs in the
-   iTerm2 profile command, and that same command is what makes a second iTerm2 window
-   a mirror of the first (`new -A` attaches to the existing session): decide both
-   together.
-8. **One process per hook event, and a prompt that does not wait for the fleet**
-   (Windows phases 1 and 2: `claude-hook.sh <event>`, `--prompt`). There it was
-   1943ms → 357ms per prompt. **Measure before porting**: the same `--refresh` costs
-   **~76ms** here (five runs, 2026-09-26), and each event starts two or three brew
-   bash processes. The rule in `CLAUDE.md` applies — most of the Windows caching is
-   absent here on purpose.
-9. **Ideas from Claude Code's own `/diff` panel**, not built on either machine
-   (Windows `NEXT-SESSION.md` item 4): a test-and-generated-file noise filter in
-   `claude-changed-files.sh` behind an fzf toggle; diff bases (uncommitted, branch via
-   `git merge-base`, session) cycled with `ctrl-b`, where only the session base is
-   real work because it needs a baseline commit written at `SessionStart`; and the
-   pre-session split, near-free once that baseline exists. And the **ref jumper**
-   (item 6 there): scrape `path:line` out of the Claude pane, list them in fzf, open
-   the editor on the line.
-10. **The suite's own tooling**, if and when it earns it: `tests/mutation-test.sh`
-    keeps every deliberate breakage as a runnable script where `BROKEN-ON-PURPOSE.md`
-    here keeps it as prose; preflight split one file per section with `preflight.sh
-    N...` and `--strict` counting skips; `docs-check.sh` and an `INDEX.md`. Windows
-    built these at 2,700 lines of preflight. This one is a fraction of that.
+   list its own scratch pane as a live Claude on 2026-09-26. Windows added the session
+   as field five, readers skip a foreign row and trust an untagged one, and the full
+   refresh prunes rows untouched for 7 days, once a day. **Deploy the readers before
+   the writer** — an old reader folds a fifth field into the cwd. **The tag is
+   `#{pid}.#{start_time}`** (decision 10): the server, never the session name, because
+   item 7's grouped sessions share one server under two names.
+   **Then run `MANUAL-TEST` Round 2, and 5a, 5c and 5d** (decision 15).
+7. **Every session boots the system, and a second window is a grouped session** (was
+   7; Windows `c389c91`, *Every zellij session boots an editor*; decision 9). The
+   iTerm2 profile command becomes one script that boots `main` and `edit` only when it
+   creates `claude`, attaches when nobody is attached, and otherwise makes a grouped
+   session with `destroy-unattached on`. Windows paid for booting from the wrong place:
+   its modal rig's throwaway session booted a second editor into the **live** status
+   directory and took over the user's editor record
+   (`history/2026-09-11-shared-pipe-record.md`). That is why the creator is the
+   profile command and not a `session-created` hook, and why item 6 comes first.
+   Closes **What still has no creator**; `MANUAL-TEST` Round 0's command line changes
+   with it.
+8. **The pickers are modal** (was 6; `7912260`; Windows `README.md`, *The pickers are
+   modal*; decision 11). A picker opens in NORMAL mode: `hjkl` move and open, `i` or
+   `/` start filtering, `g`/`G`, `d`/`u`, `q` closes, `space` marks in the review
+   picker, and the prompt reads `claude ● ` in normal and `claude > ` in insert. Two
+   things to carry over rather than rediscover: **`unbind(esc)` leaves the key inert
+   rather than restoring abort**, so a two-meaning `Esc` needs `transform`, which is
+   one process per `Esc`; and `h` at the launcher's top level is deliberately inert,
+   because `Esc` there can drop to a bare shell. It meets `ct_fzf_close_bind` here,
+   which is already a `transform` on the picker's own key.
+9. **Every permission prompt notifies** (not from Windows; decision 13). Markers are per
+   session per state, so today a second permission prompt in one turn is silent. Keep
+   the bar's marker once per state and the foreground gate as they are; only the
+   banner fires every time.
+10. **Measure the per-prompt cost, then decide on one process per hook event** (was 8;
+    Windows phases 1 and 2: `claude-hook.sh <event>`, `--prompt`). There it was 1943ms
+    → 357ms per prompt. The same `--refresh` costs **~76ms** here (five runs,
+    2026-09-26), and each event starts two or three brew bash processes. Take the
+    number after items 2–6 have changed the hook paths; port only if it justifies it.
+    The rule in `CLAUDE.md` applies — most of the Windows caching is absent here on
+    purpose.
+11. **The ref jumper** (was 9; Windows `NEXT-SESSION.md` item 6): scrape `path:line` out
+    of the Claude pane, list them in fzf, open the editor on the line. Every piece
+    exists here already — `capture-pane`, the pickers, `claude-open.sh`.
+12. **Ideas from Claude Code's own `/diff` panel** (was 9; Windows `NEXT-SESSION.md` item
+    4): a test-and-generated-file noise filter in `claude-changed-files.sh` behind an
+    fzf toggle; diff bases (uncommitted, branch via `git merge-base`, session) cycled
+    with `ctrl-b`, where only the session base is real work because it needs a
+    baseline commit written at `SessionStart`; and the pre-session split, near-free
+    once that baseline exists.
 
 **Not ported, and why** — so nobody ports them by accident:
 
@@ -666,18 +714,8 @@ In the order to take them — cheapest and most certain first:
 
 #### Waiting on the user, not on anyone's keyboard
 
-Two deviations from `MAC-HANDOFF.md`, both taken deliberately, both written up under
-Phase 5 below. Neither is a bug and neither is worth building without an opinion.
-
-- **`tab-aliases`.** The spec resolves a window's alias from a file of
-  `alias path-component` lines, initials for anything unlisted, deepest-first up the
-  cwd — because *a session's cwd is not always a repo root*. This takes the alias
-  from the window's own name instead, which preserves the launcher's `~2`
-  disambiguation and makes relabelling idempotent, but has no answer for a session
-  started deep inside a repo. **Ask whether that case actually comes up.**
-- **Repeated permission prompts.** Markers are per session per state as specified, so
-  a *second* permission prompt in the same turn is silent. An unanswered prompt
-  blocks the turn, so there is a real argument for notifying every time.
+Nothing, since 2026-09-27. The two questions that were here — `tab-aliases` and
+repeated permission prompts — are decisions 12 and 13 above.
 
 #### Closed — do not reopen without asking
 
