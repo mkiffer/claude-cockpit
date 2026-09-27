@@ -50,7 +50,7 @@ fails silently-ish under zsh otherwise.
 | bash | 5.3.15 (brew) | ≥5 from brew | ok — installed 2026-09-10 |
 | tmux | 3.5a | ≥3.3 | ok |
 | nvim | 0.11.4 | ≥0.11 | ok |
-| nvim config | **NvChad, the user's own** | the ported LazyVim tree | ⚠ see "the module cannot be found" |
+| nvim config | **LazyVim, the user's own** (NvChad until 2026-09-25) | the ported LazyVim tree | ⚠ see "the module cannot be found" |
 | fzf | 0.66.0 | ≥0.44 | ok |
 | delta | 0.19.2 | 0.19.2 | ok — upgraded 2026-09-10 |
 | jq | 1.7.1-apple | current | ok |
@@ -106,6 +106,17 @@ Beyond the handoff's own "do not re-litigate" list.
    ```lua
    pcall(function() require('claude.cockpit').setup() end)
    ```
+
+### Settled 2026-09-25
+
+7. **`~/.config/nvim` is now LazyVim, still the user's and still not in this repo.**
+   Of the two ways offered, the user took the standalone one: a LazyVim starter in
+   `~/.config/nvim`, NvChad moved aside to `*.nvchad-20260925` under `~/.config`,
+   `~/.local/share`, `~/.local/state` and `~/.cache` (rollback is renaming them back).
+   Decision 6 otherwise stands: `install.sh` links nothing there, and the RPC module is
+   still injected by `claude-edit.sh`. The config opts in to `claude.cockpit` from its
+   own `lua/config/keymaps.lua`, and turns off flash's `;` so the `;` to `:` map lands.
+   `[e`/`]e` there replace LazyVim's jump-to-error; `[d`/`]d` still jump diagnostics.
 
 ### Settled 2026-09-27
 

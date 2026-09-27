@@ -31,7 +31,8 @@ Rollback of the whole cutover is in `MANUAL-TEST.md`.
 
 ## Things that are not yours to clobber
 
-- **`~/.config/nvim` is the user's own NvChad.** `install.sh` deliberately does not
+- **`~/.config/nvim` is the user's own config** — NvChad until 2026-09-25, a
+  standalone LazyVim since (README decision 7). `install.sh` deliberately does not
   link `nvim/` over it, and the RPC module is injected with `--cmd package.preload`
   rather than installed. **Settled in Phase 5 and not to be reopened without asking:**
   `nvim/lua/claude/cockpit.lua` is opt-in and installed by nothing.
