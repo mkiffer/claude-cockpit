@@ -210,15 +210,21 @@ whether anything got worse in truecolor. The old file is still at
 
 ## Round 5b — notifications
 
-**This is the round most likely to need something granted rather than fixed.** The
-notifier posts through `osascript`, which means the banner is attributed to whatever
-macOS considers the posting app — and if notifications are turned off for it, every
-gate below will behave correctly and you will still see nothing.
+**The banner is iTerm2's own** (OSC 9, since 2026-09-27), so it carries iTerm2's name
+and icon, and iTerm2's entry in System Settings → Notifications is the one that
+matters. It used to go through `osascript` and be attributed to Script Editor, and on
+this Mac Script Editor never appeared in that list at all: every banner was accepted
+and silently dropped. This round found that.
 
-- [ ] Start a long turn in a Claude pane, switch to another app, and wait for it to
-      finish. **A banner appears** saying `<repo> finished`.
-- [ ] If no banner appears: System Settings → Notifications, find `Script Editor`
-      (or `osascript`), and check it is allowed. This is the expected first failure.
+**"Switch to another app" means on the Mac.** Switching apps on the iPad changes
+nothing the Mac can see; through Jump Desktop, iTerm2 stays frontmost and the
+notifier correctly decides you are looking at it. Click into another Mac window —
+with yabai, *clicking* it is what moves focus, not merely having it on screen.
+
+- [ ] Start a long turn in a Claude pane, focus another Mac app, and wait for it to
+      finish. **A banner appears** saying `✅ <repo> finished`.
+- [ ] If no banner appears: System Settings → Notifications → iTerm2, and check it is
+      allowed, with Banners or Alerts as the style.
 - [ ] Do the same but stay looking at that pane in a frontmost terminal. **No
       banner** — you are already looking at it.
 - [ ] Same again with the terminal behind a browser. **Banner**, because on screen

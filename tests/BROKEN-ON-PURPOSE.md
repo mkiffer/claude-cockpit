@@ -624,3 +624,39 @@ The other four are rows in `tests/mutation-test.sh` (`skhd-meta`, `skhd-relpath`
 skhd running, and skhd needs Accessibility, a click in System Settings.
 `yabai-layout` also needs yabai running: with it stopped the check
 skips, and the rig reports that as WRONG, correctly.
+
+---
+
+## 2026-09-27 — the banner is iTerm2's, and the rows it replaced
+
+MANUAL-TEST Round 5b's first run found that no banner had ever been shown. `osascript
+-e 'display notification …'` is attributed to Script Editor, Script Editor never
+appeared in this Mac's System Settings → Notifications, and so every banner was
+accepted with exit 0 and dropped. **The notifier's rig was green throughout,
+because it stubbed `osascript`.** That is the kinder-world trap from Phase 2's Alt s
+checks again: the stub answered the question the real system was never asked. The
+same text as OSC 9, written to the client's tty with Finder in front, showed as an
+iTerm2 banner first time, and that is the delivery now.
+
+The two escaping rows in *The notifier* table above (`a quote cannot end the
+literal`, `a backslash is escaped first`) tested AppleScript escaping, and there is
+no AppleScript any more. They are replaced by these:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a BEL or ESC in the repo name cannot end the sequence | delete the `[![:print:]]` replacement | `a control character in the repo name reached the tty` |
+| …nor a C1 ST (U+009C) | the same | `a C1 control in the repo name reached the tty` |
+| a quote and a backslash arrive unescaped | — (a regression guard for the old escaping) | — |
+| one banner, on the client used last | pick the first client listed instead | `the banner went to the wrong client, or to both` |
+| permission has a sound | `sound=` empty for permission | `no sound on permission` |
+| a finished turn is silent | give `done` the Ping | `a finished turn should not make a sound` |
+
+The four mutations are in `tests/mutation-test.sh` (`notify-*`) and all four are
+killed. The checks also compare the bytes written to the stub tty exactly, rather than
+grepping for a substring. A substring match would pass with junk on either side, and
+junk on either side of an OSC is exactly what a bad repo name would produce.
+
+**The quote row is unmutated on purpose.** The mutation that breaks it would be to
+put the AppleScript escaping back, and that can't be written as a one-anchor
+replacement against code that no longer contains it. The row is there to catch that
+if it ever returns.

@@ -73,10 +73,10 @@ case "$state" in
     idle|running) rm -f "$notify" "$notify"-* "$viewed" 2>/dev/null ;;
 esac
 
-# The notifier does its own slow work (osascript, and a frontmost check that costs an
-# Automation round trip) in its own process, and detaches the slow half itself -- so
-# this call returns in ~44ms rather than the ~140ms an inline osascript would cost on
-# the path between the model finishing and the TUI saying so.
+# The notifier does its own slow work (a frontmost check, a tty write that could
+# block, a sound) in its own process, and detaches what could stall -- so this call
+# stays off the path between the model finishing and the TUI saying so. It measured
+# ~44ms when the banner was an osascript that would have cost ~140ms inline.
 case "$state" in
     done|permission)
         n="${BASH_SOURCE[0]%/*}/claude-notify.sh"

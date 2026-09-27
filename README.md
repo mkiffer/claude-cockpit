@@ -625,10 +625,11 @@ Windows** rather than all coming first (decision 15); that list says where each 
    "never run"; read them as "not signed off".
 
 3. **Phase 5's manual rounds, 5a–5d of `MANUAL-TEST.md`, are unrun.** Round 5b is the
-   one most likely to need something *granted* rather than fixed: the banner is
-   posted through `osascript`, so macOS attributes it to Script Editor, and if
-   notifications are off for that then every gate behaves correctly and nothing
-   appears on screen. Round 5c asks a judgement only eyes can answer — whether 24
+   one that needed something changed rather than fixed. Its first run, on 2026-09-27,
+   found that `osascript` banners are attributed to Script Editor, and Script Editor
+   never appears in this Mac's Notifications list, so every banner was silently
+   dropped. The banner is now iTerm2's own (OSC 9, written to the client's tty), and
+   the rest of 5b is still to be ticked. Round 5c asks a judgement only eyes can answer — whether 24
    characters of tab topic is the right width.
 
 #### Catching up with Windows
@@ -956,7 +957,9 @@ right tab width and whether the ported status line reads well in truecolor. Roun
 5a–5d of `MANUAL-TEST.md`. **Round 5b is the one most likely to need something
 granted rather than fixed:** the banner is posted through `osascript`, so macOS
 attributes it to Script Editor, and if notifications are off for that the gates will
-all behave correctly and nothing will appear.
+all behave correctly and nothing will appear. *(2026-09-27: worse than that. Script
+Editor was never listed at all, so there was nothing to grant. The banner is iTerm2's
+OSC 9 now; see `claude-notify.sh`.)*
 
 **Phase 4 is built and pinned.** `claude-diff-popup.sh` (the geometry),
 `claude-diff.sh` (the picker), `claude-diff-preview.sh` (delta, cached),

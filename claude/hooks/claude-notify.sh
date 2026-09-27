@@ -141,39 +141,63 @@ fi
 repo="${cwd##*/}"
 [ -n "$repo" ] || repo="claude"
 
+# The bar's own glyphs lead, so a banner and the bar say the same thing -- and the
+# text never starts with a digit, which keeps it clear of iTerm2's OSC 9;4 progress
+# form for a repo called `4`.
 case "$state" in
-    permission) title="$repo needs permission"; body="A tool call is waiting."; sound="Ping" ;;
-    done)       title="$repo finished";         body="The turn is done.";      sound="" ;;
+    permission) text="✋ $repo needs permission"; sound=/System/Library/Sounds/Ping.aiff ;;
+    done)       text="✅ $repo finished";         sound="" ;;
 esac
 
-# APPLESCRIPT STRING ESCAPING, AND IT IS NOT OPTIONAL. These strings are
-# interpolated into an AppleScript source literal, so a repo directory containing a
-# double quote or a backslash would end the literal and run the rest as code. The
-# review panel already documents a real repo path here with a quote and parentheses
-# in it, so this is a path shape that exists on this machine rather than a
-# hypothetical. Backslash FIRST -- escaping the quotes first would then have their
-# new backslashes escaped again.
-esc() {
-    local v="$2"
-    v="${v//\\/\\\\}"
-    v="${v//\"/\\\"}"
-    printf -v "$1" '%s' "$v"
-}
-esc title "$title"
-esc body "$body"
-
-script="display notification \"$body\" with title \"$title\""
-[ -n "$sound" ] && script="$script sound name \"$sound\""
-
-# BACKGROUNDED, AND THAT IS THE POINT OF THE WHOLE FILE BEING SEPARATE.
-# osascript measured ~140ms here. The Stop hook is on the path between the model
-# finishing and the TUI saying so, and 140ms there is visible. Everything above
-# this line is builtins and two cheap lookups; only the slow part detaches.
+# THE BANNER IS iTERM2'S OWN, via OSC 9 -- `ESC ] 9 ; text BEL` -- and not osascript.
+# Until 2026-09-27 this was `osascript -e 'display notification ...'`, which macOS
+# attributes to Script Editor. On this machine Script Editor never appeared in System
+# Settings -> Notifications at all, so there was nothing to allow: every banner since
+# Phase 5 was accepted with exit 0 and never shown. Found by MANUAL-TEST Round 5b; the
+# same text as OSC 9, written by hand to the client's tty with Finder in front, showed
+# as an iTerm2 banner first time. iTerm2 is an app the user has already allowed.
 #
-# `disown` so the shell does not wait, and stdio to /dev/null so nothing keeps the
-# hook's pipes open -- a backgrounded child holding stdout is how a hook that
-# "finished" goes on blocking the thing reading it.
-{ "$CLAUDE_TIMEOUT" 10 /usr/bin/osascript -e "$script" >/dev/null 2>&1 & } 2>/dev/null
-disown 2>/dev/null || :
+# WRITTEN TO THE CLIENT'S TTY, NOT THE PANE'S. tmux swallows an OSC 9 from a pane
+# unless allow-passthrough is on, and `all` -- which a pane that is not on screen
+# needs, and that is the pane this is for -- would let any program in any pane send
+# iTerm2 any escape at all, OSC 1337 file transfers included. The client's tty goes
+# to iTerm2 directly and needs no setting. The cost is that the write can land in the
+# middle of one of tmux's redraws, which spoils one frame, once.
+#
+# ONE CLIENT: the one with the latest activity. Every attached client is the same
+# iTerm2, so writing to each would stack one banner per window. No client attached
+# means no iTerm2 to post it, and nothing is sent.
+#
+# NOTHING BUT PRINTABLE TEXT GOES INSIDE THE SEQUENCE. The repo name is a directory
+# name, and a BEL, an ESC or a C1 ST (U+009C) in it would end the OSC early and hand
+# the rest to iTerm2 as escapes of its own. Under the C.UTF-8 that claude-lib.sh
+# forces, [:print:] drops C0, DEL and C1 and keeps accents and emoji -- measured
+# 2026-09-27. There is nothing to escape any more: OSC 9 has no quoting, and a quote
+# or a backslash is only text.
+text="${text//[![:print:]]/?}"
+
+tty=""; best=-1
+while read -r act t; do
+    case "$act" in ''|*[!0-9]*) continue ;; esac
+    [ "$act" -gt "$best" ] && { best=$act; tty=$t; }
+done < <(ctmux list-clients -F '#{client_activity} #{client_tty}')
+
+# BACKGROUNDED AND BOUNDED. A tty write can block when the terminal stops reading --
+# a hung iTerm2, a stalled remote session -- and the Stop hook is on the path between
+# the model finishing and the TUI saying so. /bin/sh rather than a builtin so the
+# timeout has a process to kill; stdio to /dev/null so nothing keeps the hook's pipes
+# open, which is how a hook that "finished" goes on blocking the thing reading it.
+if [ -n "$tty" ] && [ -w "$tty" ]; then
+    { "$CLAUDE_TIMEOUT" 3 /bin/sh -c 'printf "\033]9;%s\007" "$2" > "$1"' _ "$tty" "$text" \
+        >/dev/null 2>&1 & } 2>/dev/null
+    disown 2>/dev/null || :
+fi
+
+# OSC 9 carries no sound, so a permission prompt -- the one that blocks a turn --
+# plays one itself. A finished turn stays silent, as it always has.
+if [ -n "$sound" ]; then
+    { "$CLAUDE_TIMEOUT" 5 /usr/bin/afplay "$sound" >/dev/null 2>&1 & } 2>/dev/null
+    disown 2>/dev/null || :
+fi
 
 exit 0

@@ -3,8 +3,9 @@
 # claims are of four kinds.
 #
 #   A. NO TMUX, A STUB git       what the status line draws, and what it re-spawns
-#   B. A RECORDING STUB          which of osascript / lsappinfo the notifier calls,
-#                                and -- the whole point -- which it does NOT
+#   B. A RECORDING STUB          what the notifier writes to the client's tty, which
+#                                of lsappinfo / afplay it calls, and -- the whole
+#                                point -- which it does NOT
 #   C. A LIVE tmux SERVER        a real window, really renamed
 #   D. THE SEAM                  that claude-status.sh reaches the two new scripts
 #
@@ -57,7 +58,7 @@ H="$TMP/claude/hooks"
 # same problem in tests/editor-test.sh.
 perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}"          "$H/claude-lib.sh"
 perl -pi -e "s{^CLAUDE_TIMEOUT=.*}{CLAUDE_TIMEOUT=$TMP/bin/gtimeout}" "$H/claude-lib.sh"
-perl -pi -e "s{/usr/bin/osascript}{$TMP/bin/osascript}g"              "$H/claude-notify.sh"
+perl -pi -e "s{/usr/bin/afplay}{$TMP/bin/afplay}g"                    "$H/claude-notify.sh"
 # THE FRONTMOST CHECK LIVES IN ITS OWN FILE, so the stub has to be pointed at THAT
 # one. It moved there in Phase 5 so claude-fleet-update.sh could share it, and the
 # rig rewriting only claude-notify.sh silently fell through to the REAL lsappinfo --
@@ -74,9 +75,9 @@ shift
 exec "$@"
 EOF
 
-cat > "$TMP/bin/osascript" <<EOF
+cat > "$TMP/bin/afplay" <<EOF
 #!/opt/homebrew/bin/bash
-printf '%s\n' "\$*" >> "$TMP/osascript.log"
+printf '%s\n' "\$*" >> "$TMP/afplay.log"
 EOF
 
 cat > "$TMP/bin/lsappinfo" <<EOF
@@ -400,13 +401,23 @@ esac
 printf '\n\033[1mB. the notifier\033[0m\n'
 
 NOTIFY="$H/claude-notify.sh"
+# THE BANNER IS A FILE. The notifier writes OSC 9 to a client's tty, found through
+# `tmux list-clients`; the stub below names regular files as the ttys, so what
+# would have reached iTerm2 is read back byte for byte. $TMP/clients is the client
+# list, one `<activity> <tty>` per line.
+BANNER="$TMP/tty1"; BANNER2="$TMP/tty2"
+osc9() { printf '\033]9;%s\007' "$1"; }
 run_notify() {  # <state> <sid> <cwd> [pane]
-    : > "$TMP/osascript.log"; : > "$TMP/lsappinfo.log"; : > "$TMP/tmux.log"
+    : > "$BANNER"; : > "$BANNER2"; : > "$TMP/afplay.log"; : > "$TMP/lsappinfo.log"; : > "$TMP/tmux.log"
     HOME="$TMP/home" TMUX_PANE="${4:-}" "$BASH5" "$NOTIFY" "$1" "$2" "$3" 2>"$TMP/err.log"
-    # THE SLOW HALF IS DETACHED ON PURPOSE, so the log is written after the script
-    # has already returned. Bounded wait: a fixed sleep is either flaky or slow.
+    # THE WRITE IS DETACHED ON PURPOSE, so the file fills after the script has
+    # already returned. Bounded wait: a fixed sleep is either flaky or slow. The
+    # sound is detached separately, so a permission waits for that too.
     local i=0
-    while [ "$i" -lt 40 ] && [ ! -s "$TMP/osascript.log" ]; do sleep 0.05; i=$((i+1)); done
+    while [ "$i" -lt 40 ] && [ ! -s "$BANNER" ] && [ ! -s "$BANNER2" ]; do sleep 0.05; i=$((i+1)); done
+    if [ "$1" = permission ]; then
+        i=0; while [ "$i" -lt 40 ] && [ ! -s "$TMP/afplay.log" ]; do sleep 0.05; i=$((i+1)); done
+    fi
 }
 
 # A tmux stub that answers the visibility query. `visible` decides what it says.
@@ -416,10 +427,12 @@ printf '%s\n' "\$*" >> "$TMP/tmux.log"
 case "\$*" in
   *pane_active*) cat "$TMP/visible" 2>/dev/null ;;
   *window_id*)   printf '@9 %s\n' "\$(cat "$TMP/wname" 2>/dev/null)" ;;
+  *list-clients*) cat "$TMP/clients" 2>/dev/null ;;
 esac
 EOF
 chmod +x "$TMP/bin/tmux"
 printf '0 0 0\n' > "$TMP/visible"
+printf '100 %s\n' "$BANNER" > "$TMP/clients"
 printf 'com.googlecode.iterm2\n' > "$TMP/frontmost"
 
 # --- 14. THE STUB IS ACTUALLY BEING USED ------------------------------------------
@@ -428,17 +441,17 @@ printf 'com.googlecode.iterm2\n' > "$TMP/frontmost"
 # as a pass.
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s1 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] && ok "the osascript stub is on the path and logged a call" \
-                            || bad "the osascript stub logged nothing; every check below is inert"
+[ -s "$BANNER" ] && ok "a banner reached the stub client tty" \
+                || bad "no banner reached the stub client tty; every check below is inert"
 
 # --- 15. the notification says which repo and which state -------------------------
-grep -q 'with title "repo finished"' "$TMP/osascript.log" \
-  && ok "a finished turn notifies with the repo name in the title" \
-  || bad "unexpected notification" "$(cat "$TMP/osascript.log")"
+[ "$(cat "$BANNER")" = "$(osc9 '✅ repo finished')" ] \
+  && ok "a finished turn is one OSC 9 naming the repo, and nothing else" \
+  || bad "unexpected notification" "$(cat -v "$BANNER")"
 
 # --- 16. the marker makes it once per work cycle ----------------------------------
 run_notify done s1 /w/repo '%1'
-[ ! -s "$TMP/osascript.log" ] && ok "a second call for the same session notifies nothing" \
+[ ! -s "$BANNER" ] && ok "a second call for the same session notifies nothing" \
                              || bad "the marker did not suppress the second notification"
 
 # --- 17. ...and says nothing on stderr while doing it -----------------------------
@@ -451,12 +464,14 @@ run_notify done s1 /w/repo '%1'
 # --- 18. permission carries a sound, done does not --------------------------------
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify permission s2 /w/repo '%1'
-grep -q 'sound name "Ping"' "$TMP/osascript.log" \
-  && ok "a permission prompt notifies with a sound" || bad "no sound on permission"
+[ "$(cat "$BANNER")" = "$(osc9 '✋ repo needs permission')" ] && grep -q 'Ping.aiff' "$TMP/afplay.log" \
+  && ok "a permission prompt notifies with a sound" \
+  || bad "no sound on permission" "banner=[$(cat -v "$BANNER")] afplay=[$(cat "$TMP/afplay.log")]"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s3 /w/repo '%1'
-grep -q 'sound name' "$TMP/osascript.log" \
-  && bad "a finished turn should not make a sound" || ok "a finished turn is silent"
+sleep 0.3   # the sound would be detached; give it the time a permission's gets
+[ -s "$BANNER" ] && [ ! -s "$TMP/afplay.log" ] \
+  && ok "a finished turn is silent" || bad "a finished turn should not make a sound"
 
 # --- 18b. a permission prompt does not swallow the finish that follows it ---------
 #
@@ -467,22 +482,22 @@ grep -q 'sound name' "$TMP/osascript.log" \
 # did collide, in the ordinary case rather than a corner one.
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify permission s11 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] || bad "the permission prompt did not notify at all"
+[ -s "$BANNER" ] || bad "the permission prompt did not notify at all"
 run_notify done s11 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] \
+[ -s "$BANNER" ] \
   && ok "a done after a permission still notifies -- the markers are per state" \
   || bad "the permission marker suppressed the finish"
 
 # --- 18c. ...but the same state twice is still one notification -------------------
 run_notify done s11 /w/repo '%1'
-[ ! -s "$TMP/osascript.log" ] \
+[ ! -s "$BANNER" ] \
   && ok "and a second done for the same session is still deduplicated" \
   || bad "per-state markers lost the dedup within a state"
 
 # --- 19. a state that is not ours is a no-op --------------------------------------
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify running s4 /w/repo '%1'
-[ ! -s "$TMP/osascript.log" ] && [ ! -e "$TMP/home/.claude/status/markers/notify-s4" ] \
+[ ! -s "$BANNER" ] && [ ! -e "$TMP/home/.claude/status/markers/notify-s4" ] \
   && ok "an unrecognised state notifies nothing and writes no marker" \
   || bad "a non-done/permission state was not a no-op"
 
@@ -492,7 +507,7 @@ run_notify running s4 /w/repo '%1'
 printf '0 0 0\n' > "$TMP/visible"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s5 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] && [ ! -s "$TMP/lsappinfo.log" ] \
+[ -s "$BANNER" ] && [ ! -s "$TMP/lsappinfo.log" ] \
   && ok "an off-screen pane notifies without ever asking which app is frontmost" \
   || bad "gate order wrong: lsappinfo=[$(cat "$TMP/lsappinfo.log")]"
 
@@ -501,7 +516,7 @@ printf '1 1 1\n' > "$TMP/visible"
 printf 'com.googlecode.iterm2\n' > "$TMP/frontmost"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s6 /w/repo '%1'
-[ ! -s "$TMP/osascript.log" ] && [ -s "$TMP/lsappinfo.log" ] \
+[ ! -s "$BANNER" ] && [ -s "$TMP/lsappinfo.log" ] \
   && ok "a visible pane in a frontmost terminal is not notified about" \
   || bad "a pane the user is looking at still notified"
 
@@ -509,8 +524,8 @@ run_notify done s6 /w/repo '%1'
 printf 'com.google.Chrome\n' > "$TMP/frontmost"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s7 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] && ok "a visible pane behind another app is still notified about" \
-                            || bad "a backgrounded terminal suppressed the notification"
+[ -s "$BANNER" ] && ok "a visible pane behind another app is still notified about" \
+                || bad "a backgrounded terminal suppressed the notification"
 
 # --- 23. an attached-client count of zero is not "visible" ------------------------
 # session_attached is a COUNT. A detached session's pane is pane_active and
@@ -519,24 +534,55 @@ printf '1 1 0\n' > "$TMP/visible"
 printf 'com.googlecode.iterm2\n' > "$TMP/frontmost"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
 run_notify done s8 /w/repo '%1'
-[ -s "$TMP/osascript.log" ] && ok "a detached session's pane counts as not on screen" \
-                            || bad "session_attached=0 was treated as visible"
+[ -s "$BANNER" ] && ok "a detached session's pane counts as not on screen" \
+                || bad "session_attached=0 was treated as visible"
 
-# --- 24. a quote in the repo name cannot end the AppleScript literal --------------
-# The review panel already documents a real path on this machine with a quote and
-# parentheses in it.
+# --- 24. nothing in a repo name can end the OSC 9 early --------------------------
+# The repo name is a directory name. A BEL or an ESC in it would close the sequence
+# and hand the rest to iTerm2 as an escape of its own -- `ESC ] 1337 ;` is iTerm2's
+# file-transfer family. Everything that is not printable becomes `?`, so the only
+# ESC is the opening one and the only BEL is the closing one.
 printf '0 0 0\n' > "$TMP/visible"
 rm -f "$TMP/home/.claude/status/markers"/notify-*
-run_notify done s9 '/w/we"ird'
-grep -q 'with title "we\\"ird finished"' "$TMP/osascript.log" \
-  && ok "a double quote in the repo name is escaped, not left to end the literal" \
-  || bad "quote not escaped" "$(cat "$TMP/osascript.log")"
+run_notify done s9 $'/w/ev\ail\e]1337;x'
+[ "$(cat "$BANNER")" = "$(osc9 '✅ ev?il?]1337;x finished')" ] \
+  && ok "a BEL or ESC in the repo name is replaced, so it cannot end the sequence" \
+  || bad "a control character in the repo name reached the tty" "$(cat -v "$BANNER")"
 
+# ...and a C1 string terminator, U+009C, which iTerm2 also reads as the end.
 rm -f "$TMP/home/.claude/status/markers"/notify-*
-run_notify done s10 '/w/back\slash'
-grep -q 'back\\\\slash' "$TMP/osascript.log" \
-  && ok "a backslash in the repo name is escaped before the quotes are" \
-  || bad "backslash not escaped" "$(cat "$TMP/osascript.log")"
+run_notify done s12 $'/w/c1\u009cst'
+[ "$(cat "$BANNER")" = "$(osc9 '✅ c1?st finished')" ] \
+  && ok "a C1 string terminator in the repo name is replaced too" \
+  || bad "a C1 control in the repo name reached the tty" "$(cat -v "$BANNER")"
+
+# A quote and a backslash are only text in OSC 9, and must arrive as themselves --
+# the AppleScript escaping this replaced would now show up as stray backslashes.
+rm -f "$TMP/home/.claude/status/markers"/notify-*
+run_notify done s10 '/w/we"ird\x'
+[ "$(cat "$BANNER")" = "$(osc9 '✅ we"ird\x finished')" ] \
+  && ok "a quote and a backslash in the repo name arrive unescaped" \
+  || bad "the repo name was altered" "$(cat -v "$BANNER")"
+
+# --- 24a. one banner, on the client used last -------------------------------------
+# Every attached client is the same iTerm2; writing to each would stack a banner
+# per window. The later activity wins.
+printf '100 %s\n200 %s\n' "$BANNER" "$BANNER2" > "$TMP/clients"
+rm -f "$TMP/home/.claude/status/markers"/notify-*
+run_notify done s13 /w/repo
+[ -s "$BANNER2" ] && [ ! -s "$BANNER" ] \
+  && ok "with two clients, only the most recently active one gets the banner" \
+  || bad "the banner went to the wrong client, or to both" "tty1=[$(cat -v "$BANNER")] tty2=[$(cat -v "$BANNER2")]"
+printf '100 %s\n' "$BANNER" > "$TMP/clients"
+
+# No client attached: no iTerm2 to post it. Nothing is written and nothing fails.
+: > "$TMP/clients"
+rm -f "$TMP/home/.claude/status/markers"/notify-*
+run_notify done s14 /w/repo
+[ ! -s "$BANNER" ] && [ ! -s "$TMP/err.log" ] \
+  && ok "with no client attached, nothing is written and nothing is said" \
+  || bad "no client, yet something happened" "tty1=[$(cat -v "$BANNER")] err=[$(cat "$TMP/err.log")]"
+printf '100 %s\n' "$BANNER" > "$TMP/clients"
 
 # --- 24b. the frontmost helper's THREE exit codes ---------------------------------
 #

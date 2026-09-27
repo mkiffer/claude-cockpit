@@ -94,6 +94,20 @@ mut yabai-layout preflight.sh yabai/yabairc \
     'config layout                 bsp' 'config layout                 float' \
     "yabai's live layout is"
 
+# The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
+mut notify-sanitize phase5-test.sh claude/hooks/claude-notify.sh \
+    $'text="${text//[![:print:]]/?}"\n' '' \
+    'a control character in the repo name reached the tty'
+mut notify-client phase5-test.sh claude/hooks/claude-notify.sh \
+    '[ "$act" -gt "$best" ] &&' '[ -z "$tty" ] &&' \
+    'the banner went to the wrong client'
+mut notify-sound phase5-test.sh claude/hooks/claude-notify.sh \
+    'sound=/System/Library/Sounds/Ping.aiff ;;' 'sound="" ;;' \
+    'no sound on permission'
+mut notify-silent phase5-test.sh claude/hooks/claude-notify.sh \
+    'finished";         sound="" ;;' 'finished";         sound=/System/Library/Sounds/Ping.aiff ;;' \
+    'a finished turn should not make a sound'
+
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then
     for i in "${!M_NAME[@]}"; do
