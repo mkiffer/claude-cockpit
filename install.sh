@@ -93,5 +93,9 @@ link claude/hooks                  ~/.claude/hooks
 link claude/statusline-command.sh  ~/.claude/statusline-command.sh
 link claude/themes                 ~/.claude/themes
 link claude/settings.json          ~/.claude/settings.json
+# The window manager. Directories, not files: yabai and skhd each look for their
+# config inside ~/.config/<name>/, and neither existed before this repo.
+link yabai                         ~/.config/yabai
+link skhd                          ~/.config/skhd
 
 printf '\n  Then: bash tests/preflight.sh\n\n'

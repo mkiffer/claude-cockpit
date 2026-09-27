@@ -78,6 +78,22 @@ mut preview-seal review-test.sh claude/hooks/claude-diff-preview.sh \
     $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
     'an unsealed file was served as a complete render'
 
+# The window manager (preflight 4c). The yabai-layout one needs yabai RUNNING: with
+# it stopped the check skips, and the rig rightly reports that as WRONG.
+mut skhd-meta preflight.sh skhd/skhdrc \
+    'ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
+    'alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
+    "binds the terminal's Meta layer"
+mut skhd-relpath preflight.sh skhd/skhdrc \
+    ': /opt/homebrew/bin/yabai --restart-service' ': yabai --restart-service' \
+    'calls yabai relative to PATH'
+mut yabai-mouse preflight.sh yabai/yabairc \
+    'config mouse_modifier         ctrl' 'config mouse_modifier         cmd' \
+    'takes a click the terminal or browser uses'
+mut yabai-layout preflight.sh yabai/yabairc \
+    'config layout                 bsp' 'config layout                 float' \
+    "yabai's live layout is"
+
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then
     for i in "${!M_NAME[@]}"; do

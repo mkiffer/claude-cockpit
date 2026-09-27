@@ -155,6 +155,30 @@ Windows**, under Status, is ordered to match.
     5d, go after the session tag, because the fixes before it change the hook paths
     Round 2 signs off.
 
+### Settled 2026-09-27: the window manager
+
+A second interview, after yabai was installed. `yabai/yabairc` and `skhd/skhdrc` are
+linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
+
+16. **Option is the key beside Space, and the keyboard's own switch puts it there.**
+    The Keychron K2 HE in Windows mode sends Ctrl, Win, Alt along the bottom row,
+    which macOS reads as Ctrl, Cmd, Opt. The Cmd/Opt swap once saved for it under
+    System Settings is to be **restored to default**: measured the same day, the saved
+    swap was not applied (`hidutil property --matching '{"ProductID":0xe20}' --get
+    UserKeyMapping` read `(null)` while the pane showed it set), and if macOS re-applies
+    it after a reconnect it undoes the switch. One mechanism, not two that cancel.
+17. **Every skhd chord is Ctrl-Opt.** Bare Option and Option-Shift are the terminal's
+    Meta layer (iTerm sends Esc+) and tmux binds them; skhd grabs globally, so any
+    overlap silently takes a key from tmux. Ctrl-Opt needs nothing extra and survives
+    Jump Desktop from the iPad, where iPadOS takes many Cmd chords.
+18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
+19. **SIP stays on.** No scripting addition: yabai cannot focus or create spaces, so
+    switching is macOS's Ctrl-1..9. `window --space N` was expected to need the
+    addition on macOS 15 and was measured working without it.
+20. **The mouse modifier is ctrl.** yabai takes modifier+click for itself: cmd would
+    cost Cmd-click in the browser and iTerm, alt would cost iTerm's cursor move and
+    block select, and the Keychron's Fn never reaches macOS at all.
+
 ## Conflicts with the handoff, found on this machine
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
@@ -549,6 +573,8 @@ Round 0 of `MANUAL-TEST.md`.
 `~/projects/terminalSetup`'s wiring is removed and its repo untouched. `~/.config/nvim`
 is deliberately **not** linked — it is the user's own NvChad, `install.sh` refuses to
 clobber a real directory, and the editor does not need it linked (decision 6 above).
+Since 2026-09-27 `~/.config/yabai` and `~/.config/skhd` are links too (decisions
+16-20).
 
 Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit`,
 `settings.json.pre-cockpit` and `statusline-command.sh.pre-cockpit` beside their live

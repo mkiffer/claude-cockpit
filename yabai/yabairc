@@ -1,0 +1,64 @@
+#!/opt/homebrew/bin/bash
+# yabai: the tiling. ~/.config/yabai is a link to this directory (install.sh), and
+# yabai runs this file once when it starts, so an edit takes effect on
+#     yabai --restart-service        (or Ctrl-Opt-Shift-R, skhd/skhdrc)
+# It must stay EXECUTABLE -- yabai runs it rather than sourcing it, and without the
+# bit every space is left floating with only a log line to say why. Preflight 4c.
+#
+# yabai has no keys of its own. skhd/skhdrc is the keyboard; this is the layout.
+#
+# SIP IS ON, deliberately (README, Settled 2026-09-27). Without the scripting addition
+# yabai cannot create, destroy or focus spaces. Tiling, focus, swap, resize, and
+# moving a window to another space all work -- that last one was measured, not
+# assumed, because on macOS 15 it was expected not to. Switching spaces is macOS's
+# own Ctrl-1..9 (System Settings, Keyboard Shortcuts, Mission Control).
+
+Y=/opt/homebrew/bin/yabai
+
+# --- layout ---------------------------------------------------------------------
+# bsp everywhere: every new window halves the focused one. second_child puts the new
+# window right of / below the old one, which is where the eye looks for it.
+$Y -m config layout                 bsp
+$Y -m config window_placement       second_child
+$Y -m config split_ratio            0.50
+$Y -m config auto_balance           off
+
+# Gaps are in points, and the 5K panel is drawn at half that, so 10 here is a
+# visible gutter without costing a terminal column worth mentioning.
+$Y -m config top_padding            10
+$Y -m config bottom_padding         10
+$Y -m config left_padding           10
+$Y -m config right_padding          10
+$Y -m config window_gap             10
+
+# --- mouse ----------------------------------------------------------------------
+# CTRL, NOT CMD, AND NOT ALT. yabai takes modifier+click for itself, so the modifier
+# chosen here loses its click everywhere:
+#   cmd   Cmd-click opens a link in a new tab in the browser and opens a URL in iTerm.
+#   alt   Option-click moves the cursor in iTerm; Option-drag is its block selection.
+#   fn    free, but a Keychron's Fn is a layer key inside the keyboard: macOS never
+#         sees it, so the feature would simply never fire.
+#   ctrl  Ctrl-click is only a secondary click, and the mouse has a right button.
+# Ctrl-drag moves a window, Ctrl-right-drag resizes it, and dropping one window on
+# another swaps them.
+$Y -m config mouse_modifier         ctrl
+$Y -m config mouse_action1          move
+$Y -m config mouse_action2          resize
+$Y -m config mouse_drop_action      swap
+$Y -m config focus_follows_mouse    off
+$Y -m config mouse_follows_focus    off
+
+# --- what does not tile -----------------------------------------------------------
+# Fixed-size and transient windows. A tiled Calculator is a stretched Calculator.
+$Y -m rule --add app='^System Settings$'      manage=off
+$Y -m rule --add app='^System Information$'   manage=off
+$Y -m rule --add app='^Calculator$'           manage=off
+$Y -m rule --add app='^Archive Utility$'      manage=off
+$Y -m rule --add app='^Installer$'            manage=off
+$Y -m rule --add app='^Jump Desktop Connect$' manage=off
+$Y -m rule --add app='^Finder$' title='^(Copy|Move|Delete|Connect|Info)' manage=off
+$Y -m rule --add app='^iTerm2$' title='^Settings'                   manage=off
+$Y -m rule --add app='^Google Chrome$' title='^Picture in Picture$' manage=off
+
+# Rules only bind windows opened after them; this applies them to what is already up.
+$Y -m rule --apply

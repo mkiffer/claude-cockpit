@@ -1,0 +1,66 @@
+# skhd: the keyboard for yabai. ~/.config/skhd is a link to this directory
+# (install.sh). skhd watches this file and reloads on save; if an edit does not
+# take, `skhd --reload`.
+#
+# EVERY CHORD IS CTRL-OPT, AND THAT IS THE WHOLE DESIGN. skhd grabs a chord for the
+# whole system, before iTerm sees it. iTerm sends Option as Esc+, so bare Option --
+# and Option-Shift, which is how tmux's M-? arrives -- is the terminal's Meta layer,
+# and tmux binds it: M-Space, M-hjkl, M-a/s/d/e, M-? M-. M-, (tmux/tmux.conf). The
+# yabai wiki's example config binds alt-hjkl; pasting it here would take pane
+# navigation away from tmux with no error anywhere. Preflight 4c refuses any binding
+# whose modifiers are only alt and shift.
+#
+# Ctrl-Opt clashes with nothing in this repo, needs no extra software, and passes
+# through Jump Desktop from the iPad, where many Cmd chords are taken by iPadOS.
+# (VoiceOver uses Ctrl-Opt as its prefix. It is off here; if it is ever turned on,
+# it and this file will fight.)
+#
+# yabai by ABSOLUTE PATH on every line. skhd runs under launchd, whose PATH does not
+# have /opt/homebrew/bin in it -- a bare `yabai` works from a shell and silently does
+# nothing from a key. Preflight 4c.
+#
+# Keys by position on the Keychron in Windows mode: Option is the key beside Space.
+
+# --- focus, swap, warp: the same hjkl as tmux, one modifier over ------------------
+ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west
+ctrl + alt - j : /opt/homebrew/bin/yabai -m window --focus south
+ctrl + alt - k : /opt/homebrew/bin/yabai -m window --focus north
+ctrl + alt - l : /opt/homebrew/bin/yabai -m window --focus east
+
+# swap trades places with the neighbour; warp re-splits the tree to put it there.
+ctrl + alt + shift - h : /opt/homebrew/bin/yabai -m window --swap west
+ctrl + alt + shift - j : /opt/homebrew/bin/yabai -m window --swap south
+ctrl + alt + shift - k : /opt/homebrew/bin/yabai -m window --swap north
+ctrl + alt + shift - l : /opt/homebrew/bin/yabai -m window --swap east
+
+ctrl + alt + cmd - h : /opt/homebrew/bin/yabai -m window --warp west
+ctrl + alt + cmd - j : /opt/homebrew/bin/yabai -m window --warp south
+ctrl + alt + cmd - k : /opt/homebrew/bin/yabai -m window --warp north
+ctrl + alt + cmd - l : /opt/homebrew/bin/yabai -m window --warp east
+
+# --- size and shape --------------------------------------------------------------
+# [ and ] move the split this window sits in; = evens the whole space out again.
+# Keycodes, because skhd has no literal for them: 0x21 [   0x1E ]   0x18 =
+ctrl + alt - 0x21 : /opt/homebrew/bin/yabai -m window --ratio rel:-0.05
+ctrl + alt - 0x1E : /opt/homebrew/bin/yabai -m window --ratio rel:0.05
+ctrl + alt - 0x18 : /opt/homebrew/bin/yabai -m space --balance
+
+# f fills the space and back; t floats it centred and back; e flips its split
+# between side-by-side and stacked; r turns the whole layout a quarter.
+ctrl + alt - f : /opt/homebrew/bin/yabai -m window --toggle zoom-fullscreen
+ctrl + alt - t : /opt/homebrew/bin/yabai -m window --toggle float --grid 6:6:1:1:4:4
+ctrl + alt - e : /opt/homebrew/bin/yabai -m window --toggle split
+ctrl + alt - r : /opt/homebrew/bin/yabai -m space --rotate 90
+
+# --- spaces ------------------------------------------------------------------------
+# Sends the window to space N and stays here. Following it needs the scripting
+# addition; press macOS's Ctrl-N to go after it.
+ctrl + alt + shift - 1 : /opt/homebrew/bin/yabai -m window --space 1
+ctrl + alt + shift - 2 : /opt/homebrew/bin/yabai -m window --space 2
+ctrl + alt + shift - 3 : /opt/homebrew/bin/yabai -m window --space 3
+ctrl + alt + shift - 4 : /opt/homebrew/bin/yabai -m window --space 4
+ctrl + alt + shift - 5 : /opt/homebrew/bin/yabai -m window --space 5
+
+# --- yabai itself --------------------------------------------------------------------
+# Re-runs yabai/yabairc.
+ctrl + alt + shift - r : /opt/homebrew/bin/yabai --restart-service

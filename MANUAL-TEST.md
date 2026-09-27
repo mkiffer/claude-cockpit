@@ -284,6 +284,22 @@ is exactly what it was.
 
 ---
 
+## Round 6 — the window manager
+
+skhd grabs keys system-wide, and neither `expect` nor `tmux send-keys` reaches that
+layer: `osascript` can, but only with an Accessibility grant of its own, which is not
+worth opening for a test. So this one is by hand.
+
+- [x] On a tiled space, `Ctrl-Opt-h` / `Ctrl-Opt-l` move focus between windows
+      (2026-09-27). This proves skhd has Accessibility and reaches yabai.
+- [ ] Inside tmux, `Alt-h` / `Alt-l` still move between panes. skhd must not have
+      taken them; preflight 4c checks the file, and this checks the keyboard.
+- [ ] `Ctrl-Opt-f` fills the screen and returns; Ctrl-drag moves a window.
+- [ ] The same from the iPad over Jump Desktop.
+
+To undo it: `rm ~/.config/yabai ~/.config/skhd`, then `skhd --stop-service` and
+`yabai --restart-service`, which leaves yabai floating everything, as before.
+
 ## Rolling back
 
 The cutover backup is `~/cockpit-cutover-backup-<timestamp>/`, and the displaced

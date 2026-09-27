@@ -325,6 +325,76 @@ else
     fi
 fi
 
+# --- 4c. the window manager keeps off the terminal's keys ---------------------------
+#
+# skhd grabs a chord for the whole system, before iTerm sees it. iTerm sends Option
+# as Esc+, so bare Alt -- and Alt-Shift, which is how 'M-?' arrives -- is the
+# terminal's Meta layer, and 4b is the list of what tmux does with it. The yabai
+# wiki's example binds alt-hjkl; pasted in, it takes pane navigation away from tmux
+# with no error anywhere. So no skhd binding may use only alt and shift.
+#
+# Comment lines are dropped BEFORE anything is matched: skhdrc explains alt at length,
+# and a check that matches prose is inert.
+sect "4c. window manager"
+SKHD="$REPO/skhd/skhdrc"
+YRC="$REPO/yabai/yabairc"
+if [ ! -r "$SKHD" ] || [ ! -r "$YRC" ]; then
+    skip "skhd/skhdrc or yabai/yabairc not built yet"
+else
+    binds=$(grep -vE '^[[:space:]]*#' "$SKHD" | grep -E ' : ')
+    nb=$(printf '%s\n' "$binds" | grep -c .)
+    # The left side is "mods - key", or a bare key with no " - ". An empty modifier
+    # list splits into nothing and so counts as terminal-owned too.
+    meta=$(printf '%s\n' "$binds" | awk '{
+        lhs = $0; sub(/ : .*/, "", lhs); mods = ""
+        if (index(lhs, " - ")) { mods = lhs; sub(/ - .*/, "", mods) }
+        gsub(/[[:space:]]/, "", mods); n = split(mods, m, "+"); term = 1
+        for (i = 1; i <= n; i++) if (m[i] !~ /^[lr]?(alt|shift)$/) term = 0
+        if (term) print lhs }')
+    if [ "$nb" -eq 0 ]; then
+        bad "skhdrc: parsed no bindings at all"
+    elif [ -n "$meta" ]; then
+        bad "skhdrc binds the terminal's Meta layer: $(printf '%s' "$meta" | tr '\n' ',' | sed 's/,$//')" \
+            "bare alt / alt+shift is tmux's (4b). Add ctrl or cmd."
+    else
+        ok "skhdrc: none of $nb bindings uses only alt/shift"
+    fi
+
+    # skhd runs under launchd, whose PATH has no /opt/homebrew/bin: a bare `yabai`
+    # works when tried from a shell and does nothing from a key.
+    rel=$(printf '%s\n' "$binds" | sed 's/^[^:]* : //' | grep -E '(^|[;&|[:space:]])yabai[[:space:]]')
+    [ -z "$rel" ] && ok "skhdrc: every yabai call names its absolute path" \
+                  || bad "skhdrc calls yabai relative to PATH: $(printf '%s' "$rel" | head -1)"
+
+    # yabai RUNS yabairc; without the bit it logs one line and leaves every space
+    # floating, which looks exactly like yabai being off.
+    if [ ! -x "$YRC" ]; then bad "yabai/yabairc is not executable" "chmod +x yabai/yabairc"
+    elif ! err=$("$PARSER" -n "$YRC" 2>&1); then bad "parse: yabai/yabairc" "$err"
+    else ok "yabai/yabairc is executable and parses"; fi
+
+    # alt-click and alt-drag are iTerm's (cursor move, block select); cmd-click is the
+    # browser's and iTerm's URL opener. yabai takes modifier+click for itself.
+    mm=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -E 'config[[:space:]]+mouse_modifier' | awk '{print $NF}')
+    case "$mm" in
+        alt|cmd) bad "yabairc: mouse_modifier $mm takes a click the terminal or browser uses" ;;
+        "")      bad "yabairc: no mouse_modifier found" ;;
+        *)       ok "yabairc: mouse_modifier is $mm" ;;
+    esac
+
+    # "The config loads" is not "the config took" (see 3). When yabai is running,
+    # what it reports must be what yabairc says.
+    want=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -E 'config[[:space:]]+layout' | awk '{print $NF}')
+    if ! pgrep -xq yabai; then
+        skip "yabai not running, cannot read its live layout"
+    elif got=$(gtimeout 3 yabai -m config layout 2>&1) && [ "$got" = "$want" ]; then
+        ok "yabai's live layout is $got, as yabairc sets it"
+    else
+        bad "yabai's live layout is '$got', yabairc sets '$want'" "yabai --restart-service"
+    fi
+    pgrep -xq skhd && ok "skhd is running" \
+                   || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
+fi
+
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"
 

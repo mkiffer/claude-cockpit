@@ -605,3 +605,22 @@ failed, but on the wrong evidence.
 
 All three mutations are rows in `tests/mutation-test.sh` (`hook-stdout`,
 `hook-stdout-ran`, `fleet-clip`) and all three are killed.
+
+## 2026-09-27 — preflight 4c, the window manager
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| yabairc is executable | `chmod -x yabai/yabairc` in a scratch copy, confirmed `! -x` before the run | `yabai/yabairc is not executable` |
+| no skhd chord on the Meta layer | `ctrl + alt - h` → `alt - h` | `skhdrc binds the terminal's Meta layer: alt - h` |
+| yabai by absolute path | `: /opt/homebrew/bin/yabai --restart-service` → `: yabai --restart-service` | `skhdrc calls yabai relative to PATH` |
+| mouse modifier leaves clicks alone | `mouse_modifier ctrl` → `cmd` | `mouse_modifier cmd takes a click the terminal or browser uses` |
+| the live layout is the file's | `layout bsp` → `float` | `yabai's live layout is 'bsp', yabairc sets 'float'` |
+
+**The first row is by hand because the rig mutates text, not modes.** The scratch
+copy is made with `rsync -a`, which keeps the bit, so the unmutated copy passes it.
+
+The other four are rows in `tests/mutation-test.sh` (`skhd-meta`, `skhd-relpath`,
+`yabai-mouse`, `yabai-layout`), all four killed on 2026-09-27. The baseline needs
+skhd running, and skhd needs Accessibility, a click in System Settings.
+`yabai-layout` also needs yabai running: with it stopped the check
+skips, and the rig reports that as WRONG, correctly.
