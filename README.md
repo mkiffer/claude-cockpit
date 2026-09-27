@@ -172,9 +172,16 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     overlap silently takes a key from tmux. Ctrl-Opt needs nothing extra and survives
     Jump Desktop from the iPad, where iPadOS takes many Cmd chords.
 18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
-19. **SIP stays on.** No scripting addition: yabai cannot focus or create spaces, so
-    switching is macOS's Ctrl-1..9. `window --space N` was expected to need the
-    addition on macOS 15 and was measured working without it.
+19. **SIP is partly off, for yabai's scripting addition.** Reversed on 2026-09-28; it
+    was "SIP stays on". `csrutil enable --without fs --without debug --without nvram`
+    plus the `-arm64e_preview_abi` boot argument, per yabai's wiki (MANUAL-TEST Round
+    6a, with the undo). The addition lets yabai focus spaces, so Ctrl-Opt-Shift-N
+    follows the window it moves and a click on the bar switches space; both measured
+    that day. It loads through a sudoers rule pinned to yabai's SHA-256, so **every
+    `brew upgrade yabai` breaks it until Round 6a step 5 is re-run**, and yabairc
+    loads it with `sudo -n` so a stale rule fails at once instead of hanging.
+    Moving a window with `window --space N` never needed the addition; that part
+    worked with SIP on too.
 20. **The mouse modifier is ctrl.** yabai takes modifier+click for itself: cmd would
     cost Cmd-click in the browser and iTerm, alt would cost iTerm's cursor move and
     block select, and the Keychron's Fn never reaches macOS at all.
@@ -190,16 +197,17 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     the space numbers are what macOS never shows for Ctrl-1..9. It is event-driven: one
     updater runs on space and app switches, on yabai's window signals, and on skhd's
     move-to-space chords. The clock is the only timer, at 30s, and preflight 4d allows
-    nothing faster. Clicking a space does not switch to it, because that needs the
-    scripting addition (19). The menu bar's autohide is a System Settings value, not a
+    nothing faster. Clicking a space switches to it through yabai's scripting
+    addition (19). The menu bar's autohide is a System Settings value, not a
     file here: Control Centre → Automatically hide and show the menu bar → Always.
     **With autohide off, the bar looks broken, not hidden.** The native menu bar covers
     it, and sketchybar skips updating an item that is not on screen
     (`updates=when_shown`), so every item stays empty: no spaces, no app, no clock.
     Measured on the first start, 2026-09-27.
 23. **The focused window gets a border; title bars stay as each app draws them.**
-    macOS has no setting for other apps' title bars, and the tools that recolour them
-    inject code into every app, which needs SIP off (19). JankyBorders
+    macOS has no setting for other apps' title bars. The tools that recolour them
+    inject code into every app, and even with SIP off (19) they break on most macOS
+    updates, so they were passed over. JankyBorders
     (`borders/bordersrc`) draws a 2pt `CT_BLUE` border round the focused window in any
     app. Other windows get a transparent one, because a border is drawn outside the
     window and yabai's window_gap is 1, so borders on every window would overlap.

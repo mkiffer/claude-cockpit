@@ -313,30 +313,35 @@ on macOS 13 and later, checked the same day against yabai v7.1.25 on macOS 15.7.
 Recovery cannot be driven from here, and neither can a sudo password, so this is
 yours. Everything after step 4 is the repo's, done in a session afterwards.
 
-1. [ ] Shut down. Press and hold the power button until "Loading startup options"
+1. [x] Shut down. Press and hold the power button until "Loading startup options"
        appears, then Options → Continue. Log in if asked.
-2. [ ] Utilities → Terminal, and run exactly this. It leaves SIP partly on; `csrutil
+2. [x] Utilities → Terminal, and run exactly this. It leaves SIP partly on; `csrutil
        disable` would turn off more than yabai needs. The warning it prints is
        expected.
        ```
        csrutil enable --without fs --without debug --without nvram
        ```
-3. [ ] Restart into macOS, then run this in a terminal and restart once more:
+3. [x] Restart into macOS, then run this in a terminal and restart once more:
        ```
        sudo nvram boot-args=-arm64e_preview_abi
        ```
-4. [ ] `csrutil status` reads `disabled` or `unknown` (the latter is normal on 15),
+4. [x] `csrutil status` reads `disabled` or `unknown` (the latter is normal on 15),
        and `nvram boot-args` shows `-arm64e_preview_abi`.
 
 Then, in a session here:
 
-5. [ ] The sudoers entry that lets yabai load its addition without a password. It
+5. [x] The sudoers entry that lets yabai load its addition without a password. It
        pins yabai's SHA-256, so **it goes stale on every `brew upgrade yabai`** and
-       must be re-run then:
+       must be re-run then. **Run it in a real terminal pane, not through Claude
+       Code's `!`**: that has no terminal, so sudo cannot ask for the password and
+       fails with `a terminal is required` (2026-09-28).
        ```
        echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 /opt/homebrew/bin/yabai | cut -d " " -f 1) /opt/homebrew/bin/yabai --load-sa" | sudo tee /private/etc/sudoers.d/yabai
        ```
-6. [ ] yabairc loads the addition, and the chords, bar and decision 19 are updated.
+6. [x] yabairc loads the addition, and the chords, bar and decision 19 are updated.
+       `yabai -m space --focus 2` switched space and the bar followed (2026-09-28).
+7. [ ] Ctrl-Opt-Shift-2 sends a window to space 2 and goes with it; a click on a
+       space number in the bar switches to it. Both need a real key or a real click.
 
 To undo it: steps 1–2 with plain `csrutil enable`, then `sudo nvram -d boot-args` and
 `sudo rm /private/etc/sudoers.d/yabai`. An Apple Store repair also re-enables SIP.

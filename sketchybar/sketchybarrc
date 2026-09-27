@@ -44,13 +44,17 @@ $SB --default updates=when_shown \
 # The number is the icon. The focused space gets a background; a space with windows on
 # it gets a dot as its label. update.sh only switches those on and off, so it needs no
 # colours and sources no palette.
+#
+# A click focuses the space. That is yabai's scripting addition (yabairc); without it
+# loaded the click does nothing.
 for i in 1 2 3 4 5 6 7 8 9; do
     $SB --add item space.$i left \
         --set space.$i icon=$i label="•" label.drawing=off \
                        label.color="$(argb "$CT_CYAN")" \
                        background.color="$(argb "$CT_SELECTION")" \
                        background.corner_radius=5 background.height=20 \
-                       background.drawing=off drawing=off
+                       background.drawing=off drawing=off \
+                       click_script="/opt/homebrew/bin/yabai -m space --focus $i"
 done
 
 # --- the focused app -----------------------------------------------------------------

@@ -7,13 +7,22 @@
 #
 # yabai has no keys of its own. skhd/skhdrc is the keyboard; this is the layout.
 #
-# SIP IS ON, deliberately (README, Settled 2026-09-27). Without the scripting addition
-# yabai cannot create, destroy or focus spaces. Tiling, focus, swap, resize, and
-# moving a window to another space all work -- that last one was measured, not
-# assumed, because on macOS 15 it was expected not to. Switching spaces is macOS's
-# own Ctrl-1..9 (System Settings, Keyboard Shortcuts, Mission Control).
+# SIP IS PARTLY OFF, so yabai's scripting addition can load (README decision 19,
+# reversed 2026-09-28; MANUAL-TEST Round 6a has the steps and the undo). The addition
+# is what lets yabai focus and create spaces, and so what lets Ctrl-Opt-Shift-N follow
+# the window it moves and a click on the bar switch space. macOS's own Ctrl-1..9 still
+# switch too.
 
 Y=/opt/homebrew/bin/yabai
+
+# --- the scripting addition --------------------------------------------------------
+# Loaded as root, through /private/etc/sudoers.d/yabai, which pins yabai's SHA-256. So
+# EVERY `brew upgrade yabai` STALES IT and this line fails until Round 6a step 5 is
+# re-run. -n: fail at once rather than wait for a password nobody can type, because
+# yabai runs this under launchd with no terminal. The Dock hosts the addition, so it
+# goes when the Dock restarts and the signal puts it back.
+$Y -m signal --add label=load_sa event=dock_did_restart action="/usr/bin/sudo -n $Y --load-sa"
+/usr/bin/sudo -n $Y --load-sa
 
 # --- layout ---------------------------------------------------------------------
 # bsp everywhere: every new window halves the focused one. second_child puts the new

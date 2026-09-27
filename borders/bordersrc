@@ -6,7 +6,7 @@
 # It must stay EXECUTABLE, for the same reason yabairc must. Preflight 4e.
 #
 # It stands in for recolouring title bars, which macOS cannot do for other apps
-# without code injection, and so without SIP off (README decisions 19 and 23).
+# without injecting code into them (README decision 23).
 #
 # ONLY THE FOCUSED WINDOW HAS ONE. A border is drawn outside the window and yabai's
 # window_gap is 1, so a border on every window would overlap its neighbour's. The
