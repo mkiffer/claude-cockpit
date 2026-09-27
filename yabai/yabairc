@@ -31,6 +31,10 @@ $Y -m config left_padding           2
 $Y -m config right_padding          2
 $Y -m config window_gap             1
 
+# The top 28 points are sketchybar's (sketchybar/sketchybarrc, HEIGHT). all: every
+# display; 28 at the top, 0 at the bottom. Preflight 4d holds the two numbers equal.
+$Y -m config external_bar           all:28:0
+
 # --- mouse ----------------------------------------------------------------------
 # CTRL, NOT CMD, AND NOT ALT. yabai takes modifier+click for itself, so the modifier
 # chosen here loses its click everywhere:
@@ -63,3 +67,13 @@ $Y -m rule --add app='^Google Chrome$' title='^Picture in Picture$' manage=off
 
 # Rules only bind windows opened after them; this applies them to what is already up.
 $Y -m rule --apply
+
+# --- signals: tell sketchybar a window came or went ----------------------------------
+# macOS announces space and app switches itself; it says nothing when a window opens,
+# closes or moves to another space, and the bar's dot for "this space has windows"
+# needs to know. Labelled, so a re-run replaces rather than adds. sketchybar's
+# updater takes a burst of these with one lock (sketchybar/plugins/update.sh).
+SB=/opt/homebrew/bin/sketchybar
+for ev in window_created window_destroyed application_terminated application_hidden application_visible; do
+    $Y -m signal --add label="sketchybar_$ev" event=$ev action="$SB --trigger windows_changed"
+done

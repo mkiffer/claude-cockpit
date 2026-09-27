@@ -97,5 +97,7 @@ link claude/settings.json          ~/.claude/settings.json
 # config inside ~/.config/<name>/, and neither existed before this repo.
 link yabai                         ~/.config/yabai
 link skhd                          ~/.config/skhd
+link sketchybar                    ~/.config/sketchybar
+link borders                       ~/.config/borders
 
 printf '\n  Then: bash tests/preflight.sh\n\n'

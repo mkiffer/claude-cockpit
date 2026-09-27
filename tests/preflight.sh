@@ -395,6 +395,79 @@ else
                    || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
 fi
 
+# --- 4d. the bar is event-driven ----------------------------------------------------
+#
+# sketchybar runs a script per item per update_freq seconds, forever: a timer in a
+# long-lived process is a spawn rate (CLAUDE.md). Only the clock has one, and nothing
+# may be faster than it. Comments are dropped first: sketchybarrc explains update_freq.
+sect "4d. sketchybar"
+SBD="$REPO/sketchybar"
+SBRC="$SBD/sketchybarrc"
+if [ ! -r "$SBRC" ] || [ ! -r "$YRC" ]; then
+    skip "sketchybar/sketchybarrc or yabai/yabairc not built yet"
+else
+    if [ ! -x "$SBRC" ]; then bad "sketchybar/sketchybarrc is not executable" "chmod +x sketchybar/sketchybarrc"
+    elif ! err=$("$PARSER" -n "$SBRC" 2>&1); then bad "parse: sketchybar/sketchybarrc" "$err"
+    else ok "sketchybar/sketchybarrc is executable and parses"; fi
+
+    code=$(cat "$SBRC" "$SBD"/plugins/*.sh | grep -vE '^[[:space:]]*#')
+    fast=$(printf '%s\n' "$code" | grep -oE 'update_freq=[0-9]+' | awk -F= '$2 < 30')
+    nf=$(printf '%s\n' "$code" | grep -oE 'update_freq=[0-9]+' | grep -c .)
+    if [ "$nf" -eq 0 ]; then bad "sketchybar: found no update_freq at all, not even the clock's"
+    elif [ -n "$fast" ]; then bad "sketchybar polls faster than every 30s: $(printf '%s' "$fast" | tr '\n' ' ')" \
+                                  "subscribe to an event instead (sketchybarrc header)"
+    else ok "sketchybar: $nf timer(s), none faster than 30s"; fi
+
+    # launchd's PATH again: a bare `sketchybar` or `yabai` in a plugin works from a
+    # shell and does nothing from the bar. Absolute paths are assigned to SB= and Y=,
+    # so what must not appear is either name as a command word of its own.
+    rel=$(printf '%s\n' "$code" | grep -E '(^|[;&|(]|[[:space:]])(sketchybar|yabai)[[:space:]]')
+    [ -z "$rel" ] && ok "sketchybar: every sketchybar and yabai call names its absolute path" \
+                  || bad "sketchybar calls a binary relative to PATH: $(printf '%s' "$rel" | head -1)"
+
+    # Stated twice, and if they part, tiled windows slide under the bar or leave a gap.
+    h_sb=$(grep -E '^HEIGHT=[0-9]+' "$SBRC" | head -1 | cut -d= -f2)
+    h_y=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -oE 'external_bar[[:space:]]+all:[0-9]+' | grep -oE '[0-9]+$')
+    if [ -z "$h_sb" ] || [ -z "$h_y" ]; then bad "bar height: sketchybarrc HEIGHT='$h_sb', yabairc external_bar top='$h_y'"
+    elif [ "$h_sb" != "$h_y" ]; then bad "bar height: sketchybar is $h_sb, yabai reserves $h_y"
+    else ok "bar height: sketchybar is $h_sb and yabai reserves the same"; fi
+
+    if [ ! -x /opt/homebrew/bin/sketchybar ]; then
+        skip "sketchybar not installed, cannot see it running"
+    else
+        pgrep -xq sketchybar && ok "sketchybar is running" \
+                             || bad "sketchybar is not running" "brew services start sketchybar"
+    fi
+fi
+
+# --- 4e. the focus border -------------------------------------------------------------
+# borders runs bordersrc under launchd too, so the same PATH trap; and its colours are
+# sourced from the palette, so a hex of its own is a second palette starting.
+sect "4e. borders"
+BRC="$REPO/borders/bordersrc"
+if [ ! -r "$BRC" ]; then
+    skip "borders/bordersrc not built yet"
+else
+    if [ ! -x "$BRC" ]; then bad "borders/bordersrc is not executable" "chmod +x borders/bordersrc"
+    elif ! err=$("$PARSER" -n "$BRC" 2>&1); then bad "parse: borders/bordersrc" "$err"
+    else ok "borders/bordersrc is executable and parses"; fi
+
+    bcode=$(grep -vE '^[[:space:]]*#' "$BRC")
+    rel=$(printf '%s\n' "$bcode" | grep -E '(^|[;&|(]|[[:space:]])borders[[:space:]]')
+    [ -z "$rel" ] && ok "borders/bordersrc calls borders by its absolute path" \
+                  || bad "borders/bordersrc calls borders relative to PATH: $(printf '%s' "$rel" | head -1)"
+    n=$(printf '%s\n' "$bcode" | grep -cE '(#|0x)[0-9a-fA-F]{6}')
+    [ "${n:-0}" -eq 0 ] && ok "borders/bordersrc sources its colours rather than restating them" \
+                        || bad "borders/bordersrc has $n literal colours; take them from claude-theme.sh"
+
+    if [ ! -x /opt/homebrew/bin/borders ]; then
+        skip "borders not installed, cannot see it running"
+    else
+        pgrep -xq borders && ok "borders is running" \
+                          || bad "borders is not running" "brew services start borders"
+    fi
+fi
+
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"
 

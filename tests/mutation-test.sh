@@ -94,6 +94,25 @@ mut yabai-layout preflight.sh yabai/yabairc \
     'config layout                 bsp' 'config layout                 float' \
     "yabai's live layout is"
 
+# The bar (preflight 4d). The baseline needs sketchybar running.
+mut sb-poll preflight.sh sketchybar/sketchybarrc \
+    'update_freq=30' 'update_freq=5' \
+    'sketchybar polls faster than every 30s'
+mut sb-relpath preflight.sh sketchybar/plugins/update.sh \
+    '"$CLAUDE_TIMEOUT" 2 "$SB" "${args[@]}"' '"$CLAUDE_TIMEOUT" 2 sketchybar "${args[@]}"' \
+    'sketchybar calls a binary relative to PATH'
+mut sb-height preflight.sh yabai/yabairc \
+    'external_bar           all:28:0' 'external_bar           all:24:0' \
+    'bar height: sketchybar is 28, yabai reserves 24'
+
+# The focus border (preflight 4e). The baseline needs borders running.
+mut borders-relpath preflight.sh borders/bordersrc \
+    '/opt/homebrew/bin/borders style=round' 'borders style=round' \
+    'calls borders relative to PATH'
+mut borders-hex preflight.sh borders/bordersrc \
+    'active_color="$(argb "$CT_BLUE")"' 'active_color=0xff7aa2f7' \
+    'literal colours; take them from claude-theme.sh'
+
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
 mut notify-sanitize phase5-test.sh claude/hooks/claude-notify.sh \
     $'text="${text//[![:print:]]/?}"\n' '' \

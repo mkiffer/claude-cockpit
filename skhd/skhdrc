@@ -58,11 +58,13 @@ ctrl + alt - r : /opt/homebrew/bin/yabai -m space --rotate 90
 # --- spaces ------------------------------------------------------------------------
 # Sends the window to space N and stays here. Following it needs the scripting
 # addition; press macOS's Ctrl-N to go after it.
-ctrl + alt + shift - 1 : /opt/homebrew/bin/yabai -m window --space 1
-ctrl + alt + shift - 2 : /opt/homebrew/bin/yabai -m window --space 2
-ctrl + alt + shift - 3 : /opt/homebrew/bin/yabai -m window --space 3
-ctrl + alt + shift - 4 : /opt/homebrew/bin/yabai -m window --space 4
-ctrl + alt + shift - 5 : /opt/homebrew/bin/yabai -m window --space 5
+# The trigger is for the bar: nothing in macOS or yabai announces that a window
+# changed space, so its "this space has windows" dot would lag until the next event.
+ctrl + alt + shift - 1 : /opt/homebrew/bin/yabai -m window --space 1; /opt/homebrew/bin/sketchybar --trigger windows_changed
+ctrl + alt + shift - 2 : /opt/homebrew/bin/yabai -m window --space 2; /opt/homebrew/bin/sketchybar --trigger windows_changed
+ctrl + alt + shift - 3 : /opt/homebrew/bin/yabai -m window --space 3; /opt/homebrew/bin/sketchybar --trigger windows_changed
+ctrl + alt + shift - 4 : /opt/homebrew/bin/yabai -m window --space 4; /opt/homebrew/bin/sketchybar --trigger windows_changed
+ctrl + alt + shift - 5 : /opt/homebrew/bin/yabai -m window --space 5; /opt/homebrew/bin/sketchybar --trigger windows_changed
 
 # --- yabai itself --------------------------------------------------------------------
 # Re-runs yabai/yabairc.

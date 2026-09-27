@@ -1,0 +1,22 @@
+#!/opt/homebrew/bin/bash
+# JankyBorders: a border round the focused window, in every app. ~/.config/borders is a
+# link to this directory (install.sh). borders runs this file when it starts with no
+# arguments, which is how brew services starts it; an edit takes effect on
+#     brew services restart borders
+# It must stay EXECUTABLE, for the same reason yabairc must. Preflight 4e.
+#
+# It stands in for recolouring title bars, which macOS cannot do for other apps
+# without code injection, and so without SIP off (README decisions 19 and 23).
+#
+# ONLY THE FOCUSED WINDOW HAS ONE. A border is drawn outside the window and yabai's
+# window_gap is 1, so a border on every window would overlap its neighbour's. The
+# others get a fully transparent colour rather than none, so they draw nothing.
+#
+# The palette is sourced, not restated (claude-theme.sh's header).
+
+. "$HOME/.claude/hooks/claude-lib.sh"
+argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
+
+/opt/homebrew/bin/borders style=round width=2.0 hidpi=on \
+    active_color="$(argb "$CT_BLUE")" \
+    inactive_color="$(argb "$CT_BORDER" 00)"

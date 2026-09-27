@@ -627,6 +627,21 @@ skips, and the rig reports that as WRONG, correctly.
 
 ---
 
+## 2026-09-27 — preflight 4d, the bar
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| sketchybarrc is executable | `chmod -x sketchybar/sketchybarrc` in a scratch copy, confirmed `! -x` before the run | `sketchybar/sketchybarrc is not executable` |
+| no timer faster than 30s | clock `update_freq=30` → `5` | `sketchybar polls faster than every 30s: update_freq=5` |
+| sketchybar by absolute path | update.sh's `"$SB"` → bare `sketchybar` | `sketchybar calls a binary relative to PATH` |
+| one bar height | yabairc `external_bar all:28:0` → `all:24:0` | `bar height: sketchybar is 28, yabai reserves 24` |
+
+The first row is by hand for the reason 4c's is. The other three are rows in
+`tests/mutation-test.sh` (`sb-poll`, `sb-relpath`, `sb-height`). The baseline needs
+sketchybar running.
+
+---
+
 ## 2026-09-27 — the banner is iTerm2's, and the rows it replaced
 
 MANUAL-TEST Round 5b's first run found that no banner had ever been shown. `osascript
@@ -660,3 +675,15 @@ junk on either side of an OSC is exactly what a bad repo name would produce.
 put the AppleScript escaping back, and that can't be written as a one-anchor
 replacement against code that no longer contains it. The row is there to catch that
 if it ever returns.
+
+---
+
+## 2026-09-27 — preflight 4e, the focus border
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| borders by absolute path | `/opt/homebrew/bin/borders style=round` → `borders style=round` | `borders/bordersrc calls borders relative to PATH` |
+| colours from the palette | `active_color="$(argb "$CT_BLUE")"` → `active_color=0xff7aa2f7` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
+
+Rows in `tests/mutation-test.sh` (`borders-relpath`, `borders-hex`). The baseline needs
+borders running.

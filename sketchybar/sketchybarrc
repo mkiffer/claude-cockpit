@@ -1,0 +1,77 @@
+#!/opt/homebrew/bin/bash
+# sketchybar: the bar across the top, in place of the native menu bar, which is set to
+# autohide (README decision 22). ~/.config/sketchybar is a link to this directory
+# (install.sh). sketchybar runs this file once when it starts, so an edit takes effect on
+#     sketchybar --reload
+# It must stay EXECUTABLE, for the same reason yabairc must. Preflight 4d.
+#
+# EVERYTHING IS EVENT-DRIVEN, AND THAT IS THE WHOLE DESIGN. An item with update_freq
+# spawns its script on a timer, all day, whether anything changed or not -- a spawn
+# rate, in CLAUDE.md's terms. So one script, plugins/update.sh, runs when something
+# happens: macOS switches space or app, or yabai says a window came or went. The
+# clock is the one timer, at 30 seconds; preflight 4d refuses anything faster.
+#
+# sketchybar and yabai by ABSOLUTE PATH, here and in every plugin: sketchybar runs
+# under launchd, whose PATH does not have /opt/homebrew/bin in it. Preflight 4d.
+
+SB=/opt/homebrew/bin/sketchybar
+PLUGINS="$CONFIG_DIR/plugins"
+
+# The palette, sourced rather than restated (claude-theme.sh's header). sketchybar
+# wants 0xAARRGGBB, so each hex gets an alpha in front of it.
+. "$HOME/.claude/hooks/claude-lib.sh"
+argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
+
+# THE HEIGHT IS STATED TWICE, here and as yabai's external_bar in yabai/yabairc, so
+# tiled windows start below the bar rather than under it. Preflight 4d holds them equal.
+HEIGHT=28
+
+$SB --bar position=top height=$HEIGHT color="$(argb "$CT_BG_DARK")" \
+          border_width=0 padding_left=8 padding_right=8 topmost=off
+
+$SB --default updates=when_shown \
+              icon.font="CaskaydiaCove Nerd Font:Bold:14.0" \
+              label.font="CaskaydiaCove Nerd Font:Regular:14.0" \
+              icon.color="$(argb "$CT_FG")" label.color="$(argb "$CT_FG_DARK")" \
+              padding_left=4 padding_right=4 \
+              icon.padding_left=6 icon.padding_right=6 \
+              label.padding_left=0 label.padding_right=6
+
+# --- spaces -------------------------------------------------------------------------
+# Nine, because macOS's Ctrl-1..9 reaches nine. update.sh hides the ones that do not
+# exist, so making a space in Mission Control shows it on the next event.
+#
+# The number is the icon. The focused space gets a background; a space with windows on
+# it gets a dot as its label. update.sh only switches those on and off, so it needs no
+# colours and sources no palette.
+for i in 1 2 3 4 5 6 7 8 9; do
+    $SB --add item space.$i left \
+        --set space.$i icon=$i label="•" label.drawing=off \
+                       label.color="$(argb "$CT_CYAN")" \
+                       background.color="$(argb "$CT_SELECTION")" \
+                       background.corner_radius=5 background.height=20 \
+                       background.drawing=off drawing=off
+done
+
+# --- the focused app -----------------------------------------------------------------
+$SB --add item front_app left \
+    --set front_app icon.drawing=off padding_left=12 \
+                    label.color="$(argb "$CT_BLUE")"
+
+# --- the clock: the one timer ---------------------------------------------------------
+# The native menu bar autohides, and with it the clock. %H:%M changes once a minute,
+# so 30 seconds is the slowest that is never more than half a minute wrong.
+$SB --add item clock right \
+    --set clock update_freq=30 icon.drawing=off script="$PLUGINS/clock.sh"
+
+# --- the updater ------------------------------------------------------------------------
+# An invisible item whose only job is to run update.sh. windows_changed is ours: yabai
+# fires it (yabairc, signals) and so do skhd's move-to-space chords, because nothing in
+# macOS announces that a window changed space.
+$SB --add event windows_changed \
+    --add item updater left \
+    --set updater drawing=off updates=on script="$PLUGINS/update.sh" \
+    --subscribe updater space_change front_app_switched windows_changed \
+                        display_change system_woke
+
+$SB --update
