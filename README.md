@@ -178,6 +178,13 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
 20. **The mouse modifier is ctrl.** yabai takes modifier+click for itself: cmd would
     cost Cmd-click in the browser and iTerm, alt would cost iTerm's cursor move and
     block select, and the Keychron's Fn never reaches macOS at all.
+21. **Raycast opens on Ctrl-Opt-Space, and skhd must not bind that chord.** Raycast's
+    suggested Option-Space arrives through iTerm as tmux's `M-Space`. Cmd-Space was
+    passed over because iPadOS keeps it for its own Spotlight, so it never reaches the
+    Mac through Jump Desktop. Raycast keeps its hotkeys in its own store, not in this
+    repo, so preflight cannot see them. Any hotkey added there follows decision 17:
+    never Option or Option-Shift alone. Raycast's windows float by rule, and its window
+    management commands stay unbound because yabai owns placement.
 
 ## Conflicts with the handoff, found on this machine
 

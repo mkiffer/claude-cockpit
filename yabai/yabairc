@@ -25,11 +25,11 @@ $Y -m config auto_balance           off
 
 # Gaps are in points, and the 5K panel is drawn at half that, so 10 here is a
 # visible gutter without costing a terminal column worth mentioning.
-$Y -m config top_padding            10
-$Y -m config bottom_padding         10
-$Y -m config left_padding           10
-$Y -m config right_padding          10
-$Y -m config window_gap             10
+$Y -m config top_padding            2
+$Y -m config bottom_padding         2
+$Y -m config left_padding           2
+$Y -m config right_padding          2
+$Y -m config window_gap             1
 
 # --- mouse ----------------------------------------------------------------------
 # CTRL, NOT CMD, AND NOT ALT. yabai takes modifier+click for itself, so the modifier
@@ -56,6 +56,7 @@ $Y -m rule --add app='^Calculator$'           manage=off
 $Y -m rule --add app='^Archive Utility$'      manage=off
 $Y -m rule --add app='^Installer$'            manage=off
 $Y -m rule --add app='^Jump Desktop Connect$' manage=off
+$Y -m rule --add app='^Raycast$'              manage=off
 $Y -m rule --add app='^Finder$' title='^(Copy|Move|Delete|Connect|Info)' manage=off
 $Y -m rule --add app='^iTerm2$' title='^Settings'                   manage=off
 $Y -m rule --add app='^Google Chrome$' title='^Picture in Picture$' manage=off

@@ -20,6 +20,9 @@
 # nothing from a key. Preflight 4c.
 #
 # Keys by position on the Keychron in Windows mode: Option is the key beside Space.
+#
+# CTRL-OPT-SPACE IS TAKEN: it opens Raycast, whose hotkeys live in Raycast, not here
+# (README decision 21). Binding it below would put two global grabs on one chord.
 
 # --- focus, swap, warp: the same hjkl as tmux, one modifier over ------------------
 ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west
