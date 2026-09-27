@@ -171,8 +171,11 @@ chmod +x "$TMP/bin/tmux"
 _now=$(date +%s)
 printf 'done|%s|%%8|/tmp/a' "$_now" > "$HOME/.claude/status/clipsid-a"
 printf 'done|%s|%%9|/tmp/b' "$_now" > "$HOME/.claude/status/clipsid-b"
+rm -f "$HOME/.claude/status/.rendered"   # section 2's bar must not stand in for this one
 clip_err=$("$STUBBED/claude-fleet-update.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
-clip_out=$(cat "$TMP/clip.out")
+# The bar is the FILE. The updater prints nothing (section 9 says why), so what
+# reached the bar is read where tmux reads it.
+clip_out=$(cat "$HOME/.claude/status/.rendered" 2>/dev/null)
 rm -f "$HOME/.claude/status/clipsid-a" "$HOME/.claude/status/clipsid-b"
 
 [ "$clip_rc" -eq 0 ] \
@@ -188,6 +191,48 @@ case "$clip_out" in
   *…*) ok "two long names: a clipped label reached the bar" ;;
   *)        bad "two long names: no ellipsis in the bar" "$clip_out" ;;
 esac
+
+# --- 9. a hook whose stdout Claude Code keeps prints nothing -----------------------
+# Claude Code adds a SessionStart or UserPromptSubmit hook's stdout to the
+# conversation. The fleet updater printed the bar there until 2026-09-27, so every
+# prompt carried tmux markup into the model's context. This runs the commands
+# exactly as settings.json spells them -- through sh, with `~` -- so a new hook added
+# to either event is covered without anyone remembering to add it here.
+#
+# They run against the STUBBED hooks. `~/.claude/hooks` resolves through a HOME of
+# their own, and the real tmux is never reached: `running` calls the tab labeller,
+# and against the live server that would rename a real window.
+CH="$TMP/ctxhome"; mkdir -p "$CH/.claude/status"
+ln -s "$STUBBED" "$CH/.claude/hooks"
+cat > "$TMP/bin/tmux" <<'STUB9'
+#!/opt/homebrew/bin/bash
+case "$*" in
+  *list-clients*) printf '/dev/ttys001\n' ;;
+  *list-panes*)   printf '%%9\tclaude\tzz-fixture\t/tmp/zz-fixture\t\n' ;;
+  *capture-pane*) printf 'nothing here\n' ;;
+  *display*)      printf '@1\n' ;;
+esac
+exit 0
+STUB9
+chmod +x "$TMP/bin/tmux"
+payload='{"session_id":"ctxsid","cwd":"/tmp/zz-fixture","transcript_path":"/nonexistent","prompt":"hi"}'
+ran=0; loud=""
+for ev in SessionStart UserPromptSubmit; do
+    while IFS= read -r cmd; do
+        [ -n "$cmd" ] || continue
+        ran=$((ran+1))
+        out=$(printf '%s' "$payload" | HOME="$CH" TMUX_PANE='%9' /bin/sh -c "$cmd" 2>/dev/null)
+        [ -z "$out" ] || loud+="$ev: $cmd"$'\n'"    printed: $out"$'\n'
+    done < <(jq -r --arg e "$ev" '.hooks[$e][]?.hooks[]?.command' "$REPO/claude/settings.json")
+done
+# A loop that ran nothing passes every time: assert it ran what the file holds.
+[ "$ran" -ge 4 ] && ok "ran all $ran SessionStart/UserPromptSubmit hook commands from settings.json" \
+                 || bad "ran only $ran hook commands out of settings.json -- the check below is inert"
+[ -z "$loud" ] && ok "none of them prints to stdout, so nothing reaches the conversation" \
+               || bad "a hook's stdout goes into the conversation" "$loud"
+# And the run was real: the updater under test wrote the bar it no longer prints.
+[ -s "$CH/.claude/status/.rendered" ] && ok "the fleet updater still wrote .rendered" \
+                                      || bad "the fleet updater wrote no .rendered -- it did not run"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

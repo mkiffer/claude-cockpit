@@ -2,6 +2,16 @@
 # Single writer for the fleet summary. Writes ~/.claude/status/.rendered, which the
 # tmux status bar `cat`s and nothing else.
 #
+# IT PRINTS NOTHING, ON EVERY PATH. The hooks are its callers, and Claude Code ADDS a
+# SessionStart or UserPromptSubmit hook's stdout TO THE CONVERSATION (found on the
+# Windows machine in the binary: history/2026-09-23-phase-2.md there). Until
+# 2026-09-27 this printed the bar as well as writing it, so every prompt carried
+# `#[fg=#7aa2f7,bold]●1#[default]` into the model's context as "UserPromptSubmit hook
+# success: ...". The bar is drawn from the file; nothing read the stdout. Silence here
+# rather than a `>/dev/null` in settings.json, so a hook wired up later cannot leak it
+# again. tests/hooks-test.sh runs the hook commands out of settings.json and fails on
+# any stdout.
+#
 # ---------------------------------------------------------------------------------
 # WHY THIS SHAPE -- read before changing anything.
 #
@@ -58,8 +68,7 @@ WORKING_RE='… [(][0-9][0-9hm ]*s[ )]|attempt [0-9]+ · esc to interrupt|· [0-
 
 # ---- invariant 5: the RATE GATE, ahead of every other statement -------------------
 # NO SUBPROCESSES AT ALL in here: printf %()T is a builtin clock, the gate is read
-# with the read builtin, the cache echoed the same way. Anything that forks here
-# defeats the purpose.
+# with the read builtin. Anything that forks here defeats the purpose.
 #
 # --refresh callers (the hooks -- the only writers now) skip it: they fire on real
 # events, are already bounded to about one per turn, and gating a refresh away would
@@ -76,7 +85,6 @@ _next=0
 [ -r "$gate" ] && { IFS= read -r _next < "$gate" || :; }
 case "$_next" in ''|*[!0-9]*) _next=0 ;; esac
 if [ "$force" -eq 0 ] && [ "$_now" -lt "$_next" ]; then
-    [ -r "$cache" ] && { IFS= read -r _line < "$cache" || :; printf '%s' "$_line"; }
     exit 0
 fi
 printf '%s\n' "$(( _now + MIN_PERIOD ))" > "$gate" 2>/dev/null
@@ -85,10 +93,9 @@ set -u
 . "${BASH_SOURCE[0]%/*}/claude-lib.sh"
 claude_dirs
 
-serve_cache() { [ -f "$cache" ] && cat "$cache"; exit 0; }
-
 # invariant 1: the lock EXITS rather than queues. Queueing is how the pile-up began.
-claude_lock "$CLAUDE_LOCKS_DIR/fleet" "$LOCK_STALE" || serve_cache
+# The holder is writing .rendered; the bar will pick that up.
+claude_lock "$CLAUDE_LOCKS_DIR/fleet" "$LOCK_STALE" || exit 0
 
 # ---- who is looking ---------------------------------------------------------------
 # THE ACTIVE PANE IS THE ONE WITH BOTH FLAGS. #{pane_active} is per WINDOW and
@@ -264,4 +271,3 @@ while IFS=$'\t' read -r colour text; do
 done <<< "$tokens"
 
 printf '%s' "$markup" > "$cache.tmp-$$" && mv -f "$cache.tmp-$$" "$cache"
-printf '%s' "$markup"

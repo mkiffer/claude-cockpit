@@ -49,6 +49,13 @@ mut() { M_NAME+=("$1"); M_SUITE+=("$2"); M_FILE+=("$3"); M_OLD+=("$4"); M_NEW+=(
 mut fleet-clip hooks-test.sh claude/hooks/claude-fleet-update.sh \
     'CLIP="${CLIP}…"' 'CLIP="$CLIP'$'\xe2\x80\xa6''"' \
     'two long names: renderer exited'
+mut hook-stdout hooks-test.sh claude/hooks/claude-fleet-update.sh \
+    $'mv -f "$cache.tmp-$$" "$cache"\n' $'mv -f "$cache.tmp-$$" "$cache"\nprintf \'%s\' "$markup"\n' \
+    "a hook's stdout goes into the conversation"
+# The check's own guard: a jq path that finds nothing must not read as "silent".
+mut hook-stdout-ran hooks-test.sh tests/hooks-test.sh \
+    "'.hooks[\$e][]?.hooks[]?.command'" "'.hook[\$e][]?.hooks[]?.command'" \
+    'the check below is inert'
 mut fleet-retract phase5-test.sh claude/hooks/claude-fleet-update.sh \
     '"$CLAUDE_MARKERS/notify-$sid"-* 2>/dev/null' '2>/dev/null' \
     'retraction failed'

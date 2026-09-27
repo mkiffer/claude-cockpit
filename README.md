@@ -625,9 +625,10 @@ from is kept in brackets, because the Windows records are cited by it.
    in both here — so every prompt carries `#[fg=#7aa2f7,bold]●1#[default]` into the
    model's context, visible in any session as `UserPromptSubmit hook success: …`. The
    bar itself is drawn from `~/.claude/status/.rendered` by the status line's `#()`,
-   so that stdout feeds nothing. Discard it on the two hook paths. Pin it with a check
-   that runs the hook commands out of `settings.json` and asserts empty stdout.
-   **Run `MANUAL-TEST` Round 5b with it** (decision 15).
+   so that stdout feeds nothing. **Built 2026-09-27**, at the source rather than in
+   `settings.json`: the updater prints nothing on any path. `hooks-test.sh` section 9
+   runs the two events' commands out of `settings.json` and fails on any stdout.
+   **Still to do: run `MANUAL-TEST` Round 5b** (decision 15).
 3. **The launcher's groups run LIVE, NEW, RESUME on Windows** (was 2; `97bf4e9`,
    2026-09-13; Windows `README.md`, the `Alt s` row). Here they run LIVE, RESUME, NEW.
    NEW is one row per repo and a fixed length, RESUME grows with every repo ever

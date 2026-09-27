@@ -569,3 +569,39 @@ literally in `mutation-test.sh`, that string is the defect, so section 2 flagged
 file and failed. The lint was right: the lint does not know the line is a string
 rather than code. The rig now writes the ellipsis as `$'\xe2\x80\xa6'`, and the
 mutation it produces is byte-for-byte the same. It was re-run and was still killed.
+
+---
+
+## 2026-09-27 — the hooks Claude Code keeps the stdout of print nothing
+
+Backlog item 2. Until now `claude-fleet-update.sh` printed the bar as well as writing
+`.rendered`. Claude Code adds a `SessionStart` or `UserPromptSubmit` hook's stdout to
+the conversation, so every prompt carried tmux markup into the model's context. The
+fix is at the source rather than a `>/dev/null` in `settings.json`: the updater prints
+nothing on any path, including the rate gate and the lock-busy exit, which used to
+print the cache. `hooks-test.sh` section 9 runs every command those two events hold,
+exactly as `settings.json` spells them, against the stubbed hooks.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| none of them prints to stdout | put `printf '%s' "$markup"` back after the cache write | `a hook's stdout goes into the conversation` |
+| it ran what the file holds | the section's `jq` path `.hooks[$e]` → `.hook[$e]` | `ran only 0 hook commands out of settings.json -- the check below is inert` |
+| a clipped label reached the bar | *(existing row, `fleet-clip`)* | still `renderer exited 1`, now read from `.rendered` |
+
+**The second row is there because an empty loop passes.** If the `jq` path finds no
+commands, nothing runs, nothing prints, and "none of them prints" would be true. The
+section counts what it ran, and the mutation shows that count failing.
+
+**The stubbed hooks are not optional here.** `running` calls the tab labeller, and
+the hook commands name `~/.claude/hooks`. Under the rig's HOME that path would lead
+to the repo's own hooks and the real tmux, and the labeller would have renamed a
+window on the live server. The section gives the commands a HOME whose
+`.claude/hooks` is the stubbed copy.
+
+**The clip check moved from stdout to `.rendered`, and now deletes it first.** Section
+2's refresh writes a `.rendered` of its own. If the clip run died before writing, a
+check reading the file would have been reading section 2's bar. It would still have
+failed, but on the wrong evidence.
+
+All three mutations are rows in `tests/mutation-test.sh` (`hook-stdout`,
+`hook-stdout-ran`, `fleet-clip`) and all three are killed.
