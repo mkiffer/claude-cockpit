@@ -1,0 +1,88 @@
+{
+  "name": "outback-dusk",
+  "base": "dark",
+  "overrides": {
+    "text": "#ECDFC8",
+    "inverseText": "#211F30",
+    "inactive": "#645E82",
+    "inactiveShimmer": "#948CAE",
+    "subtle": "#3A3653",
+    "promptBorder": "#4a4566",
+    "promptBorderShimmer": "#6F9EF2",
+
+    "claude": "#F5993F",
+    "claudeShimmer": "#F9C088",
+    "claudeBlue_FOR_SYSTEM_SPINNER": "#76C3DB",
+    "claudeBlueShimmer_FOR_SYSTEM_SPINNER": "#AADAE9",
+
+    "autoAccept": "#BC9AE8",
+    "autoAcceptShimmer": "#D5C0F1",
+    "skill": "#BC9AE8",
+    "merged": "#BC9AE8",
+    "effortUltra": "#BC9AE8",
+    "bashBorder": "#EC7F9C",
+    "planMode": "#5FA89A",
+    "ide": "#6F9EF2",
+
+    "permission": "#76C3DB",
+    "permissionShimmer": "#AADAE9",
+    "suggestion": "#76C3DB",
+    "remember": "#BC9AE8",
+    "background": "#76C3DB",
+
+    "success": "#A6C06A",
+    "error": "#E5634D",
+    "warning": "#F2C94C",
+    "warningShimmer": "#F7DE90",
+
+    "diffAdded": "#3E423D",
+    "diffRemoved": "#583238",
+    "diffAddedDimmed": "#353739",
+    "diffRemovedDimmed": "#482D36",
+    "diffAddedWord": "#64704D",
+    "diffRemovedWord": "#9B4942",
+
+    "red_FOR_SUBAGENTS_ONLY": "#E5634D",
+    "blue_FOR_SUBAGENTS_ONLY": "#6F9EF2",
+    "green_FOR_SUBAGENTS_ONLY": "#A6C06A",
+    "yellow_FOR_SUBAGENTS_ONLY": "#F2C94C",
+    "purple_FOR_SUBAGENTS_ONLY": "#BC9AE8",
+    "orange_FOR_SUBAGENTS_ONLY": "#F5993F",
+    "pink_FOR_SUBAGENTS_ONLY": "#EC7F9C",
+    "cyan_FOR_SUBAGENTS_ONLY": "#76C3DB",
+
+    "clawd_body": "#F5993F",
+    "clawd_background": "#211F30",
+
+    "userMessageBackground": "#2C2940",
+    "userMessageBackgroundHover": "#383448",
+    "composerSidebarBackground": "#1A1926",
+    "selectionBg": "#4A3F6E",
+    "bashMessageBackgroundColor": "#302831",
+    "memoryBackgroundColor": "#2F2A41",
+
+    "rate_limit_fill": "#BC9AE8",
+    "rate_limit_empty": "#3A3653",
+
+    "fastMode": "#F07A38",
+    "fastModeShimmer": "#F6AD84",
+
+    "briefLabelYou": "#76C3DB",
+    "briefLabelClaude": "#F5993F",
+
+    "rainbow_red": "#E5634D",
+    "rainbow_orange": "#F5993F",
+    "rainbow_yellow": "#F2C94C",
+    "rainbow_green": "#A6C06A",
+    "rainbow_blue": "#76C3DB",
+    "rainbow_indigo": "#BC9AE8",
+    "rainbow_violet": "#EC7F9C",
+    "rainbow_red_shimmer": "#EF9E91",
+    "rainbow_orange_shimmer": "#F9C088",
+    "rainbow_yellow_shimmer": "#F7DE90",
+    "rainbow_green_shimmer": "#C8D8A3",
+    "rainbow_blue_shimmer": "#AADAE9",
+    "rainbow_indigo_shimmer": "#D5C0F1",
+    "rainbow_violet_shimmer": "#F3B0C2"
+  }
+}

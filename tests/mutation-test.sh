@@ -110,7 +110,7 @@ mut borders-relpath preflight.sh borders/bordersrc \
     '/opt/homebrew/bin/borders style=round' 'borders style=round' \
     'calls borders relative to PATH'
 mut borders-hex preflight.sh borders/bordersrc \
-    'active_color="$(argb "$CT_BLUE")"' 'active_color=0xff7aa2f7' \
+    'active_color="$(argb "$CT_BLUE")"' 'active_color=0xff6f9ef2' \
     'literal colours; take them from claude-theme.sh'
 
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).

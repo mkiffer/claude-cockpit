@@ -6,7 +6,7 @@
 # SessionStart or UserPromptSubmit hook's stdout TO THE CONVERSATION (found on the
 # Windows machine in the binary: history/2026-09-23-phase-2.md there). Until
 # 2026-09-27 this printed the bar as well as writing it, so every prompt carried
-# `#[fg=#7aa2f7,bold]●1#[default]` into the model's context as "UserPromptSubmit hook
+# `#[fg=#6f9ef2,bold]●1#[default]` into the model's context as "UserPromptSubmit hook
 # success: ...". The bar is drawn from the file; nothing read the stdout. Silence here
 # rather than a `>/dev/null` in settings.json, so a hook wired up later cannot leak it
 # again. tests/hooks-test.sh runs the hook commands out of settings.json and fails on
@@ -55,10 +55,10 @@ FLEET_COLS=54      # invariant: bound the SEGMENT, not the label
 NAME_MIN=6
 HB_GRACE=10        # seconds -- see "the demote rule" below
 
-# Tokyo Night Storm, COPIED from claude-theme.sh rather than sourced, because the
+# The palette, COPIED from claude-theme.sh rather than sourced, because the
 # rate gate below has to stay ahead of every other statement and this script sources
 # nothing at all. Preflight asserts these agree with claude-theme.sh.
-C_RUN='#7aa2f7'; C_IDLE='#7dcfff'; C_PERM='#ff9e64'; C_DONE='#9ece6a'; C_NONE='#565f89'
+C_RUN='#6f9ef2'; C_IDLE='#76c3db'; C_PERM='#f5993f'; C_DONE='#a6c06a'; C_NONE='#645e82'
 
 # Identical to CLAUDE_WORKING_RE in claude-lib.sh, which carries the 115-frame
 # measurement that produced it. Copied for the same reason the palette is; preflight

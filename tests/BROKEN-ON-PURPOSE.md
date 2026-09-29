@@ -18,7 +18,7 @@ re-run, and its own breakages are at the end of this file.
 | no Ctrl in the root table | append `bind -n C-x display-message hi` | `1 Ctrl bindings in the root table` |
 | the bar is a `cat` | `status-right` → `#(bash ~/x.sh)` | `status-right runs bash` |
 | Alt-arrows left free | append `bind -n M-Up select-pane -U` | `1 Alt-arrow bindings would be dead inside Claude Code` |
-| one palette | `#7aa2f7` → `#7aa2f8` in tmux.conf | `has #7aa2f8, which is not in claude-theme.sh` |
+| one palette | `#6f9ef2` → `#6f9ef3` in tmux.conf | `has #6f9ef3, which is not in claude-theme.sh` |
 | the prefix is ours | `prefix M-Space` → `C-b` | `prefix is C-b, expected M-Space` |
 | every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/claude-theme.sh` |
 | no Pre/PostToolUse | write a settings.json containing `PreToolUse` | `PreToolUse hook is registered` |
@@ -683,7 +683,7 @@ if it ever returns.
 | Check | Mutation | Failure seen |
 |---|---|---|
 | borders by absolute path | `/opt/homebrew/bin/borders style=round` → `borders style=round` | `borders/bordersrc calls borders relative to PATH` |
-| colours from the palette | `active_color="$(argb "$CT_BLUE")"` → `active_color=0xff7aa2f7` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
+| colours from the palette | `active_color="$(argb "$CT_BLUE")"` → `active_color=0xff6f9ef2` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
 
 Rows in `tests/mutation-test.sh` (`borders-relpath`, `borders-hex`). The baseline needs
 borders running.

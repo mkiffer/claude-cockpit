@@ -22,7 +22,7 @@
 # config's hash is identical to an explicit `--syntax-theme Dracula`).
 #
 # `ansi` restricts delta to the terminal's sixteen colours, which iTerm2 defines as
-# Tokyo Night Storm here -- so the diff body follows the palette instead of carrying
+# Outback Dusk here -- so the diff body follows the palette instead of carrying
 # its own. `--dark` stops delta guessing.
 #
 # --max-line-length IS ALWAYS PASSED, AND THAT IS A MEASUREMENT RATHER THAN AN
@@ -62,8 +62,8 @@ _dp_render() {
         *)     git diff HEAD --color=always -- "$_dp_path" 2>/dev/null ;;
     esac | delta --paging=never --line-numbers --hunk-header-decoration-style=none \
                  --dark --syntax-theme ansi \
-                 --line-numbers-zero-style '#565f89' \
-                 --line-numbers-left-style '#414868' --line-numbers-right-style '#414868' \
+                 --line-numbers-zero-style '#645e82' \
+                 --line-numbers-left-style '#4a4566' --line-numbers-right-style '#4a4566' \
                  --max-line-length=$((_dp_w - 9)) --width="$_dp_w"
 }
 

@@ -14,13 +14,18 @@
 # rather than your interactive shell's. Anything exported in .zshrc would never
 # arrive.
 #
-# Tokyo Night Storm. The same hexes are RESTATED in the places that cannot source a
-# bash file -- keep them in step, and tests/preflight.sh asserts that they are:
+# Outback Dusk, sampled from the desktop wallpaper (2026-09-28), which replaced Tokyo
+# Night Storm role for role: every CT_ name below kept its job and changed its hex.
+# README's Theme section has the full table and the iTerm2 ANSI-16.
+#
+# The same hexes are RESTATED in the places that cannot source a bash file -- keep
+# them in step, and tests/preflight.sh asserts that they are:
 #   * iTerm2 profile     the ANSI-16 table everything else resolves against
 #   * tmux               tmux/tmux.conf
 #   * fleet bar          claude/hooks/claude-fleet-update.sh   (sources nothing)
 #   * review preview     claude/hooks/claude-diff-preview.sh   (delta flags)
-#   * Claude Code TUI    claude/themes/tokyonight-storm.json
+#   * Claude Code TUI    claude/themes/outback-dusk.json
+# sketchybar/sketchybarrc and borders/bordersrc SOURCE this file (preflight 4d, 4e).
 #
 # TWO ENTRIES CAME OFF THAT LIST IN PHASE 5, for opposite reasons.
 #
@@ -31,33 +36,38 @@
 #     that it still sources, and that it carries no hex of its own; scanning a file
 #     with no hexes for stray hexes is a check that cannot fail.
 #   * nvim/lua/plugins/colorscheme.lua WILL NEVER EXIST. ~/.config/nvim is the
-#     user's own NvChad and Phase 5 leaves it alone (README decision 6), so its
-#     colours are NvChad's business. It is out of the carrier list rather than
-#     skipped forever.
+#     user's own config and Phase 5 leaves it alone (README decision 6). It is out
+#     of the carrier list rather than skipped forever.
+#     SINCE 2026-09-28 THE USER'S OWN ~/.config/nvim/lua/plugins/colorscheme.lua
+#     READS THIS FILE: it parses the CT_NAME='#hex' lines and hands them to
+#     tokyonight as a style. So the assignments below must stay one per line in
+#     exactly that shape, or nvim falls back to tokyonight storm.
 
 # Sourced more than once per process on the picker paths (claude-lib.sh pulls it
 # in, and claude-lib.sh is itself sourced twice on the diff path). Do it once.
 [ -n "${CLAUDE_THEME_LOADED:-}" ] && return 0
 CLAUDE_THEME_LOADED=1
 
-CT_BG='#24283b'        # terminal background
-CT_BG_DARK='#1f2335'   # sidebars, popups
-CT_BG_HL='#292e42'     # current line
-CT_SELECTION='#364a82' # visual selection, active tab
-CT_FG='#c0caf5'        # body text
-CT_FG_DARK='#a9b1d6'   # secondary text
-CT_DIM='#737aa2'       # READABLE dim -- see the note below
-CT_COMMENT='#565f89'   # genuinely inert text
-CT_GUTTER='#3b4261'
-CT_BORDER='#414868'    # unfocused pane frame
+CT_BG='#211f30'        # terminal background
+CT_BG_DARK='#1a1926'   # sidebars, popups
+CT_BG_HL='#2c2940'     # current line
+CT_SELECTION='#4a3f6e' # visual selection, active tab
+CT_FG='#ecdfc8'        # body text
+CT_FG_DARK='#c8bba4'   # secondary text
+CT_DIM='#948cae'       # READABLE dim -- see the note below
+CT_COMMENT='#645e82'   # genuinely inert text
+CT_GUTTER='#3a3653'
+CT_BORDER='#4a4566'    # unfocused pane frame
 
-CT_BLUE='#7aa2f7'      # focus / primary
-CT_CYAN='#7dcfff'      # info / prompt
-CT_MAGENTA='#bb9af7'   # pointer / accent
-CT_GREEN='#9ece6a'     # success
-CT_YELLOW='#e0af68'
-CT_ORANGE='#ff9e64'    # attention
-CT_RED='#f7768e'       # error
+CT_BLUE='#6f9ef2'      # focus / primary
+CT_CYAN='#76c3db'      # info / prompt
+CT_MAGENTA='#bc9ae8'   # pointer / accent
+CT_GREEN='#a6c06a'     # success
+CT_YELLOW='#f2c94c'
+CT_ORANGE='#f5993f'    # attention
+CT_RED='#e5634d'       # error
+CT_PINK='#ec7f9c'      # cloud edges: nvim keywords, Claude's bash border
+CT_TEAL='#5fa89a'      # river shadow: nvim hints, Claude's plan mode
 
 # On dim: the fleet indicator used #808080, which MANUAL-TEST-RUN-2026-09-04.md and
 # NEXT-SESSION.md both logged as unreadable against the bar. CT_DIM is the

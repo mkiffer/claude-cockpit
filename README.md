@@ -598,6 +598,66 @@ own config, so the hook would fire on every scratch server and spawn editors ins
 the test rigs. The session layout belongs with the iTerm2 profile command, which is
 Round 0 of `MANUAL-TEST.md`.
 
+## Theme
+
+**Outback Dusk**, sampled from the desktop wallpaper on 2026-09-28: a eucalyptus
+ridge over a river at sunset. It replaced Tokyo Night Storm **role for role**. Every
+`CT_` name in `claude/hooks/claude-theme.sh` kept its job and changed its hex, so no
+consumer had to change. The background is the dusk over the far ranges, body text is
+ghost-gum bark, focus is the high sky, attention is the sun on the horizon, error is
+the red cliffs, success is eucalyptus leaf and yellow is wattle.
+
+Contrast against the terminal background: body 12.2:1, `CT_DIM` 5.1:1 (it has to
+stay readable, see the note in `claude-theme.sh`), the weakest accent (red) 4.8:1,
+and `CT_COMMENT` 2.7:1, which is where Tokyo Night had it too (text nobody needs to
+read).
+
+`claude-theme.sh` is the source. The files that restate the colours are listed in its
+header and checked by preflight section 4. **iTerm2 is the one copy preflight cannot
+see**, because it lives in iTerm's own preferences as a colour preset called
+*Outback Dusk*, applied to the *Claude Copilot* profile. This is its table, and the
+durable form of it:
+
+| # | name | hex |
+|---|---|---|
+| 0 | Black | `#16151f` |
+| 1 | Red | `#e5634d` |
+| 2 | Green | `#a6c06a` |
+| 3 | Yellow | `#f2c94c` |
+| 4 | Blue | `#6f9ef2` |
+| 5 | Magenta | `#bc9ae8` |
+| 6 | Cyan | `#76c3db` |
+| 7 | White | `#c8bba4` |
+| 8 | Bright Black | `#645e82` |
+| 9 | Bright Red | `#f07e6a` |
+| 10 | Bright Green | `#bad283` |
+| 11 | Bright Yellow | `#f7d873` |
+| 12 | Bright Blue | `#8fb5f6` |
+| 13 | Bright Magenta | `#ceb4f0` |
+| 14 | Bright Cyan | `#97d4e6` |
+| 15 | Bright White | `#ecdfc8` |
+| | Background Color | `#211f30` |
+| | Foreground Color | `#ecdfc8` |
+| | Bold Color | `#ecdfc8` |
+| | Cursor Color | `#f5993f` |
+| | Cursor Text Color | `#211f30` |
+| | Selection Color | `#4a3f6e` |
+| | Selected Text Color | `#ecdfc8` |
+| | Link Color | `#76c3db` |
+| | Cursor Guide Color | `#2c2940` |
+| | Badge Color | `#f5993f` |
+
+**Neovim follows it too, from the user's side of the fence.** At the user's request
+(2026-09-28), their own `~/.config/nvim/lua/plugins/colorscheme.lua` reads
+`claude-theme.sh` at startup, parses the `CT_NAME='#hex'` lines, and registers them
+as a tokyonight style called `outback`, so every plugin's highlights are derived from
+this palette. The file is theirs and nothing in the repo installs it. Keep those
+assignments one per line, or nvim quietly falls back to tokyonight storm.
+`CT_PINK` (keywords) and `CT_TEAL` (hints) were added to the palette for it.
+
+The bright variants are the base colours lifted toward white. Black is darker than the
+background so that an ANSI-black cell still reads as a cell.
+
 ## Status
 
 **Cut over on 2026-09-10.** `~/.config/tmux/tmux.conf`, `~/.claude/settings.json`,
@@ -813,8 +873,8 @@ Here because knowing *why* something is closed is what stops it being redone.
   in Phase 5; see the decisions section above.
 - **`tokyonightstorm.itermcolors`** was untracked in the repo root and was deleted on
   the user's instruction (2026-09-11). iTerm2 keeps its own copy of an imported
-  scheme, so the file was a spare; the ANSI-16 table it encoded is in the **Theme**
-  section below, which is the durable form. **Do not re-add it.**
+  scheme, so the file was a spare; the ANSI-16 table is in the **Theme** section
+  above, which is the durable form. **Do not re-add it.**
 
 #### Two standing rules
 

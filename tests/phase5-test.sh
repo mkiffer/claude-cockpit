@@ -394,7 +394,7 @@ esac
 # all, which every check above would still pass.
 o=$(payload "$W/repo" "$RL" | run_sl)
 case "$o" in
-    *$'\033'"[38;2;122;162;247m"*) ok "the cwd is drawn in CT_BLUE's exact truecolor SGR" ;;
+    *$'\033'"[38;2;111;158;242m"*) ok "the cwd is drawn in CT_BLUE's exact truecolor SGR" ;;
     *) bad "CT_BLUE not found in the output; is the theme still sourced?" ;;
 esac
 

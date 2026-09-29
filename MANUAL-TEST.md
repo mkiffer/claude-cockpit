@@ -43,7 +43,8 @@ to tell "this is broken" from "this state is stale".
 - [x] **Profiles → Text → Font: CaskaydiaCove Nerd Font**, ~12–13pt on Retina.
 - [x] **Profiles → General → Command:** `/opt/homebrew/bin/tmux new -A -s claude`
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
-- [x] Colours: Tokyo Night Storm. The ANSI-16 table is in `README.md` — it matters
+- [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
+      Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
       more than it looks, because delta runs `--syntax-theme ansi` and git's colours
       are ANSI.
 - [x] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
@@ -182,9 +183,9 @@ still has no creator"), so the first press is also the test of the creation path
 
 ## Round 5 — theme
 
-- [ ] tmux status bar, pane borders, popup borders and all three pickers are Tokyo
-      Night Storm and match each other.
-- [ ] Claude Code's own TUI is on `custom:tokyonight-storm` (`/theme` shows it).
+- [ ] tmux status bar, pane borders, popup borders and all three pickers are Outback
+      Dusk and match each other.
+- [ ] Claude Code's own TUI is on `custom:outback-dusk` (`/theme` shows it).
 - [ ] Nothing renders as a `?` box — that means the Nerd Font is not applied.
 
 ---

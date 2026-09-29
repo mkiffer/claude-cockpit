@@ -260,14 +260,14 @@ else
     # THE CLAUDE CODE TUI THEME IS CHECKED DIFFERENTLY, and deliberately so. It is
     # the one carrier that DERIVES colours rather than only naming them: every
     # *Shimmer key is a lightened twin of the colour beside it, the diff keys are
-    # blended backgrounds, and three keys use Tokyo Night colours that the
+    # blended backgrounds, and three keys use wallpaper colours that the
     # eighteen-colour subset in claude-theme.sh does not carry at all. Checking
     # "every hex is in the palette" here would fail on 20 of 36 correct values, so
     # the check names the derived CATEGORIES and asserts everything else is core.
     # A new stray colour outside those categories still fails.
-    T="$REPO/claude/themes/tokyonight-storm.json"
+    T="$REPO/claude/themes/outback-dusk.json"
     if [ ! -r "$T" ]; then
-        skip "theme: claude/themes/tokyonight-storm.json not built yet"
+        skip "theme: claude/themes/outback-dusk.json not built yet"
     else
         stray=0
         while IFS=$'\t' read -r k v; do
