@@ -8,8 +8,10 @@
 # EVERYTHING IS EVENT-DRIVEN, AND THAT IS THE WHOLE DESIGN. An item with update_freq
 # spawns its script on a timer, all day, whether anything changed or not -- a spawn
 # rate, in CLAUDE.md's terms. So one script, plugins/update.sh, runs when something
-# happens: macOS switches space or app, or yabai says a window came or went. The
-# clock is the one timer, at 30 seconds; preflight 4d refuses anything faster.
+# happens: macOS switches space or app, or yabai says a window came or went. Wi-Fi
+# rides sketchybar's own wifi_change event. The clock and the CPU figure are the only
+# timers, at 30 seconds, because nothing announces either; preflight 4d refuses
+# anything faster.
 #
 # sketchybar and yabai by ABSOLUTE PATH, here and in every plugin: sketchybar runs
 # under launchd, whose PATH does not have /opt/homebrew/bin in it. Preflight 4d.
@@ -67,6 +69,20 @@ $SB --add item front_app left \
 # so 30 seconds is the slowest that is never more than half a minute wrong.
 $SB --add item clock right \
     --set clock update_freq=30 icon.drawing=off script="$PLUGINS/clock.sh"
+
+# --- CPU and Wi-Fi -------------------------------------------------------------------------
+# Right-hand items are laid out from the edge inward, so these sit left of the clock.
+# CPU is the second timer: nothing announces load, so it has to be asked, and at the
+# clock's 30 seconds. The core count and the Wi-Fi device are looked up once, here.
+CORES=$(/usr/sbin/sysctl -n hw.logicalcpu)
+WIFI_DEV=$(/usr/sbin/networksetup -listallhardwareports |
+           awk '/^Hardware Port: Wi-Fi/ {getline; print $2; exit}')
+$SB --add item cpu right \
+    --set cpu update_freq=30 icon=󰍛 script="$PLUGINS/cpu.sh $CORES"
+
+$SB --add item wifi right \
+    --set wifi script="$PLUGINS/wifi.sh ${WIFI_DEV:-en0}" \
+    --subscribe wifi wifi_change system_woke
 
 # --- the updater ------------------------------------------------------------------------
 # An invisible item whose only job is to run update.sh. windows_changed is ours: yabai

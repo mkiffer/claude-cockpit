@@ -206,11 +206,14 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     never Option or Option-Shift alone. Raycast's windows float by rule, and its window
     management commands stay unbound because yabai owns placement.
 22. **sketchybar is the top bar, and the native menu bar autohides.** It shows the
-    spaces (lit when focused, dotted when they hold windows), the front app and a clock;
-    the space numbers are what macOS never shows for Ctrl-1..9. It is event-driven: one
-    updater runs on space and app switches, on yabai's window signals, and on skhd's
-    move-to-space chords. The clock is the only timer, at 30s, and preflight 4d allows
-    nothing faster. Clicking a space switches to it (`yabai -m space --focus`, which
+    spaces (lit when focused, dotted when they hold windows), the front app, Wi-Fi, CPU
+    and a clock; the space numbers are what macOS never shows for Ctrl-1..9. It is
+    event-driven: one updater runs on space and app switches, on yabai's window signals,
+    and on skhd's move-to-space chords, and Wi-Fi runs on sketchybar's `wifi_change`.
+    The clock and CPU are the only timers, at 30s, and preflight 4d allows nothing
+    faster. Wi-Fi shows the address, not the network name: from macOS 15 the SSID
+    reads `<redacted>` to anything without Location Services (measured on 15.7.4,
+    2026-09-30). Clicking a space switches to it (`yabai -m space --focus`, which
     works here without the scripting addition, 19). The palette is read once, at
     start: after a theme change, `sketchybar --reload`. The menu bar's autohide is a System Settings value, not a
     file here: Control Centre → Automatically hide and show the menu bar → Always.
