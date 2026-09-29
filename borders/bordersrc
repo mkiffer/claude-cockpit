@@ -8,9 +8,13 @@
 # It stands in for recolouring title bars, which macOS cannot do for other apps
 # without injecting code into them (README decision 23).
 #
-# ONLY THE FOCUSED WINDOW HAS ONE. A border is drawn outside the window and yabai's
-# window_gap is 1, so a border on every window would overlap its neighbour's. The
-# others get a fully transparent colour rather than none, so they draw nothing.
+# ONLY THE FOCUSED WINDOW HAS ONE. A border is drawn outside the window, and when this
+# was written yabai's window_gap was 1, so a border on every window would have
+# overlapped its neighbour's. The others get a fully transparent colour rather than
+# none, so they draw nothing. The gap is 5 since 2026-09-28, which leaves room for an
+# outline on the others too; that is an open choice (README, Status).
+#
+# The palette is read once, at start. After a theme change: brew services restart borders
 #
 # The palette is sourced, not restated (claude-theme.sh's header).
 

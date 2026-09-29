@@ -339,8 +339,11 @@ Then, in a session here:
        ```
        echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 /opt/homebrew/bin/yabai | cut -d " " -f 1) /opt/homebrew/bin/yabai --load-sa" | sudo tee /private/etc/sudoers.d/yabai
        ```
-6. [x] yabairc loads the addition, and the chords, bar and decision 19 are updated.
-       `yabai -m space --focus 2` switched space and the bar followed (2026-09-28).
+6. [ ] yabairc tries to load the addition, and **every attempt fails** with
+       `(os/kern) protection failure` in `/tmp/yabai_mk.err.log` (README decision 19,
+       2026-09-28). Tick this when `yabai -m window --opacity 0.9` stops answering
+       "an error with the scripting-addition". `yabai -m space --focus 2` switched
+       space and the bar followed, but that works without the addition.
 7. [ ] Ctrl-Opt-Shift-2 sends a window to space 2 and goes with it; a click on a
        space number in the bar switches to it. Both need a real key or a real click.
 

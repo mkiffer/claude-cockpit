@@ -172,16 +172,29 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     overlap silently takes a key from tmux. Ctrl-Opt needs nothing extra and survives
     Jump Desktop from the iPad, where iPadOS takes many Cmd chords.
 18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
-19. **SIP is partly off, for yabai's scripting addition.** Reversed on 2026-09-28; it
-    was "SIP stays on". `csrutil enable --without fs --without debug --without nvram`
-    plus the `-arm64e_preview_abi` boot argument, per yabai's wiki (MANUAL-TEST Round
-    6a, with the undo). The addition lets yabai focus spaces, so Ctrl-Opt-Shift-N
-    follows the window it moves and a click on the bar switches space; both measured
-    that day. It loads through a sudoers rule pinned to yabai's SHA-256, so **every
-    `brew upgrade yabai` breaks it until Round 6a step 5 is re-run**, and yabairc
-    loads it with `sudo -n` so a stale rule fails at once instead of hanging.
-    Moving a window with `window --space N` never needed the addition; that part
-    worked with SIP on too.
+19. **SIP is partly off, for yabai's scripting addition, AND THE ADDITION DOES NOT
+    LOAD.** Reversed on 2026-09-28; it was "SIP stays on". `csrutil enable --without
+    fs --without debug --without nvram` plus the `-arm64e_preview_abi` boot argument,
+    per yabai's wiki (MANUAL-TEST Round 6a, with the undo). Both are in effect:
+    `csrutil status` reads "unknown (Custom Configuration)" with filesystem, debugging
+    and NVRAM protections disabled, and `sysctl kern.bootargs` shows the flag. The
+    sudoers rule works (`sudo -n yabai --load-sa` asks for no password).
+    **But every injection fails**, in `/tmp/yabai_mk.err.log`:
+    `could not spawn remote thread: (os/kern) protection failure` /
+    `scripting-addition failed to inject payload into Dock.app!`. Measured
+    2026-09-28 on macOS 15.7.4 with yabai 7.1.25, the latest; `killall Dock` (which
+    fires yabairc's reload signal) fails the same way. `yabai -m window --opacity`
+    answers "an error with the scripting-addition", so window dimming is inert.
+    **`--load-sa` exited 0 the first time and had not worked**, so its exit code is
+    not evidence. And **space focus works WITHOUT the addition** here: `yabai -m
+    space --focus 2` switched space with the injection failing, so Ctrl-Opt-Shift-N
+    following its window and a click on the bar switching space do not depend on it.
+    An earlier version of this entry credited both to the addition; that was wrong.
+    Next step: yabai's GitHub issues for that error on macOS 15.7. The sudoers rule
+    is pinned to yabai's SHA-256, so every `brew upgrade yabai` needs Round 6a step 5
+    re-run. No preflight check can see a stale rule: the file is root-only, and
+    `sudo -n -l` approves any path for an admin account, so a check built on it
+    passes regardless (tried 2026-09-28).
 20. **The mouse modifier is ctrl.** yabai takes modifier+click for itself: cmd would
     cost Cmd-click in the browser and iTerm, alt would cost iTerm's cursor move and
     block select, and the Keychron's Fn never reaches macOS at all.
@@ -197,8 +210,9 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     the space numbers are what macOS never shows for Ctrl-1..9. It is event-driven: one
     updater runs on space and app switches, on yabai's window signals, and on skhd's
     move-to-space chords. The clock is the only timer, at 30s, and preflight 4d allows
-    nothing faster. Clicking a space switches to it through yabai's scripting
-    addition (19). The menu bar's autohide is a System Settings value, not a
+    nothing faster. Clicking a space switches to it (`yabai -m space --focus`, which
+    works here without the scripting addition, 19). The palette is read once, at
+    start: after a theme change, `sketchybar --reload`. The menu bar's autohide is a System Settings value, not a
     file here: Control Centre → Automatically hide and show the menu bar → Always.
     **With autohide off, the bar looks broken, not hidden.** The native menu bar covers
     it, and sketchybar skips updating an item that is not on screen
@@ -210,7 +224,9 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     updates, so they were passed over. JankyBorders
     (`borders/bordersrc`) draws a 2pt `CT_BLUE` border round the focused window in any
     app. Other windows get a transparent one, because a border is drawn outside the
-    window and yabai's window_gap is 1, so borders on every window would overlap.
+    window and yabai's window_gap was 1, so borders on every window would overlap.
+    The gap has been 5 since 2026-09-28, so that reason is gone; see Status. The
+    palette is read at start: after a theme change, `brew services restart borders`.
 
 ## Conflicts with the handoff, found on this machine
 
@@ -667,7 +683,8 @@ background so that an ANSI-black cell still reads as a cell.
 is deliberately **not** linked — it is the user's own NvChad, `install.sh` refuses to
 clobber a real directory, and the editor does not need it linked (decision 6 above).
 Since 2026-09-27 `~/.config/yabai` and `~/.config/skhd` are links too (decisions
-16-20).
+16-20), and `~/.config/sketchybar` and `~/.config/borders` (22, 23). Raycast (21) is
+installed but configured in its own store, not here.
 
 Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit`,
 `settings.json.pre-cockpit` and `statusline-command.sh.pre-cockpit` beside their live
@@ -724,6 +741,38 @@ Windows** rather than all coming first (decision 15); that list says where each 
    dropped. The banner is now iTerm2's own (OSC 9, written to the client's tty), and
    the rest of 5b is still to be ticked. Round 5c asks a judgement only eyes can answer — whether 24
    characters of tab topic is the right width.
+
+#### The desktop layer, open as of 2026-09-29
+
+yabai, skhd, Raycast, sketchybar and borders (decisions 16–23) are built, committed
+and running. The threads left open, in the order they matter:
+
+1. **`yabai/yabairc`'s 5-point gaps are the user's own change** (from 2 and 1), made
+   live on 2026-09-28 and committed with this list. Keep them.
+2. **yabai's scripting addition does not load** (decision 19 has the evidence). The
+   opacity block in yabairc (inactive windows at 0.90) is inert until it does. The
+   next step is yabai's GitHub issues for `(os/kern) protection failure` on macOS
+   15.7. Nothing else here depends on the addition, because space focus works
+   without it.
+3. **Borders, for the user to choose.** With the gap at 5 there is room to outline
+   inactive windows. Proposed: the focused window's border at 3pt `CT_BLUE`, and the
+   others at 2pt `CT_BORDER` in place of today's transparent colour. `bordersrc` and
+   decision 23 say why it was transparent. Show a screenshot before committing.
+4. **Theme changes need the bar and borders restarted.** Both read the palette only at
+   start. Done for Outback Dusk on 2026-09-29 (`sketchybar --reload`,
+   `brew services restart borders`).
+5. **For the user, in apps' own settings, not files here:** iTerm2's title and tab bar.
+   The recommendation given was Profiles → Window → Style **No Title Bar**, plus
+   Appearance → Tabs, untick "show tab bar even when there is only one tab", then close
+   the spare `⌘2` tab. Chrome's frame colour (Customize Chrome → a custom colour,
+   `CT_BG_DARK`). VS Code: five settings that slim its chrome were offered, but
+   `~/Library/Application Support/Code/User/settings.json` is the user's own, like
+   `~/.config/nvim`, and nothing was written. **Ask before editing it.** Colour
+   overrides there would be one more copy of the palette, which preflight cannot see.
+6. **MANUAL-TEST Round 6a step 7 is unticked.** Ctrl-Opt-Shift-N following its window,
+   and a click on a space in the bar, both need a real key and a real click.
+   Screenshots work: `screencapture -x` after the user granted Screen Recording on
+   2026-09-28.
 
 #### Catching up with Windows
 
