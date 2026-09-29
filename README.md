@@ -228,6 +228,69 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     The gap has been 5 since 2026-09-28, so that reason is gone; see Status. The
     palette is read at start: after a theme change, `brew services restart borders`.
 
+### Settled 2026-09-29: the editor leaves tmux
+
+A third interview, prompted by yabai: the editor gets more room as a window of its
+own. **Built 2026-09-29, in six steps.** `claude-edit.sh` runs the server headless
+and sets the window title. `claude-edit-window.sh` finds, opens and focuses the
+window, for `Alt e` and every `claude-open.sh` caller. Inside the editor, `Alt e`,
+and `Alt h` from the leftmost window, go back to the terminal
+(`claude-edit-back.sh`). `Alt ,` and `Alt .`, in either window, set yabai's split
+between them from the one stored percentage, with the same column clamp. A window
+switch in tmux puts the editor on that window's repo (`claude-edit-follow.sh`, on
+`session-window-changed`). The side views, `claude-split.sh` and the tmux half of
+the divider are gone. The first real `Alt e` took 3.9s from nothing to the
+dashboard, tiled east of tmux. **Not yet pressed by a human:** `Alt e`, `Alt h`,
+`Alt ,` and `Alt .` inside the editor, and a real window switch following.
+
+24. **The editor is an iTerm2 window, and the views beside each conversation go.** One
+    Neovim still, one tabpage per repo, but its server runs `--headless --listen` in
+    tmux's `edit` window, and the only UI is `nvim --remote-ui` in an iTerm2 window with
+    no tmux in it. Closing or losing that window costs no buffers; `Alt e` opens it
+    again. Claude's panes go full width. With one UI attached, the min() grid (below)
+    no longer arises. **A straight cutover**, with no mode switch: `git checkout` is
+    the undo.
+25. **It tiles beside the Claude window, on that window's space, and follows the
+    conversation.** yabai bsp puts it east of the tmux window, and that is the
+    layout on the iPad too. Switching tmux windows switches the editor to that
+    repo's tabpage, driven by a tmux hook with one RPC per switch and a lock that
+    exits: a window flip is a spawn rate.
+26. **The keys keep their meaning and change their mechanism.** `Alt e` in tmux
+    focuses the editor window (`yabai -m window --focus`), and `Alt e` in the editor
+    focuses the terminal. Picker Enter and `Alt d` land in the editor window. `Alt h`
+    at the editor's left edge crosses to the terminal, like tmux's focus-or-cross.
+    The divider keys set yabai's split ratio from the one stored percentage. The
+    editor-side maps go in the `claude` module that `claude-edit.sh` preloads, so
+    `~/.config/nvim` stays untouched (decision 6).
+
+**Measured 2026-09-29,** with a scratch headless server and one scratch window. The
+window was closed afterwards.
+
+- **A script can open the window.** `osascript -e 'tell application "iTerm2" to create
+  window with default profile command "nvim --server <sock> --remote-ui"'` returned 0.
+  It took **3.5s**, though an `osascript` round trip to iTerm is 0.14s. So the cost is
+  the window, not AppleScript, which means `Alt e` must focus a live window and only
+  create one when there is none. No Automation prompt appeared on this run.
+- **The title reaches yabai.** The server's `set title titlestring=cockpit-editor`
+  came through the remote-ui to iTerm, and `yabai -m query --windows` reported
+  `"title":"cockpit-editor"`. That is how the scripts find the window.
+- **The grid is the window's size:** `&columns x &lines` read 140x38, the size of the
+  tile it opened into. There is no other UI to take a min() with.
+- **macOS, not yabai, picks the space, and it picked the wrong one.** The tmux window
+  window opened on **space 2**, splitting Chrome's tile. **So placement is explicit:**
+  `yabai -m window <tmux> --insert east` and then `yabai -m window <editor> --space
+  <tmux's space>`. Both returned 0 **without the scripting addition** (decision 19),
+  and the window was on space 1 afterwards.
+- **A space that is not on screen is not retiled,** so a window moved there reads back
+  its old frame until someone looks. yabai's tree fields could not tell "beside tmux"
+  because yabai's ratio is between siblings only, and a third tile would change what
+  the divider keys resize. A second run, with tmux alone on space 1 and focused: the
+  window opened in **278ms** and landed **east of tmux unaided**, 1272 + 1272 points.
+  So the 3.5s above was the jump across spaces. `yabai -m window <tmux> --ratio
+  abs:0.6` gave tmux 60% (1527 pt, 168 columns) and the editor 1017 pt at **111x77**,
+  and nvim resized with it. `yabai -m window --focus <tmux>` took the keyboard back.
+  All of it worked without the scripting addition. Confirmed by `screencapture -x`.
+
 ## Conflicts with the handoff, found on this machine
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
@@ -436,6 +499,11 @@ Four things fell out of it immediately, all measured 2026-09-10 against tmux 3.5
 
 ## The editor is one Neovim, and the centre line is global
 
+*History since 2026-09-29 (decision 24).* There are no views now: the host is headless
+and the editor's own iTerm2 window is its one UI, so the `min()` below no longer
+arises. The measurement stays because it is the reason for that shape, and
+`tests/editor-test.sh` section 14 still runs it.
+
 One `nvim --listen` in a window called `edit`, one tabpage per repo, and a
 `--remote-ui` **view** of it beside every conversation. Measured here 2026-09-10 on a
 scratch tmux server, two real panes:
@@ -506,6 +574,11 @@ second open of the same repo does **not** add a tabpage.
 
 ## What Phase 3 does not need, and the numbers that are why
 
+*History since 2026-09-29 (decision 24).* The divider rows describe the tmux views,
+which are gone; the divider is now yabai's ratio (`ew_ratio` in
+`claude-edit-window.sh`). So is the zoom that put a view away. The pane-list and
+`@claude-role` rows still hold.
+
 **362 lines of code against 674** for the same six scripts, and none of the
 difference is cleverness:
 
@@ -525,6 +598,11 @@ there is no window lookup. And `select-pane` **lifts a zoom** on the way in
 zoom instead of a close.
 
 ## The review panel is the pane, which is how it follows the centre line
+
+*Since 2026-09-29 (decision 24)* the conversation pane is the whole terminal window,
+and yabai sets that window's width. The popup still asks the pane, so it still
+follows without storing anything; "the editor stays readable beside it" is now true
+of a separate window.
 
 `Alt d` puts a popup over Claude's pane and stops there, so the editor stays readable
 beside it. The handoff's recipe for that is
@@ -773,6 +851,20 @@ and running. The threads left open, in the order they matter:
    and a click on a space in the bar, both need a real key and a real click.
    Screenshots work: `screencapture -x` after the user granted Screen Recording on
    2026-09-28.
+7. **The editor's window (decisions 24–26), open threads.**
+   - **Keys a human has not pressed yet:** `Alt e`, `Alt h`, `Alt ,` and `Alt .` inside
+     the editor, and a real tmux window switch moving the editor's tabpage. Each is
+     checked by `tests/editor-test.sh` against a real nvim and a stubbed yabai; none
+     has been felt.
+   - **MANUAL-TEST Round 3b and 3c describe the side views**, which are gone: the view
+     beside the conversation, the zoom, "every window at once", and "every view is
+     listed" in doctor. Line 141's `pkill -9 -f 'nvim --listen'` **no longer matches**,
+     because the server's command line is now `nvim --headless --listen`. That file is
+     the user's; it has not been edited here.
+   - **The window uses iTerm2's default profile** with its command replaced. A
+     dedicated profile, with its own title bar and colours, was mentioned and not made.
+   - **The column total is read before the window opens**, because tmux is half as
+     wide a moment later. The rig cannot see that race; `BROKEN-ON-PURPOSE.md` says so.
 
 #### Catching up with Windows
 

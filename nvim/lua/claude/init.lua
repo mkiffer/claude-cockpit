@@ -194,4 +194,69 @@ function M.ping()
   return "pong"
 end
 
+-- ---------------------------------------------------------------------------------
+-- THE WAY BACK TO THE TERMINAL (README decision 26). The editor is an iTerm2 window
+-- of its own, with no tmux in it, so Alt e and Alt h reach nvim here. claude-edit.sh
+-- calls desktop() with -c, after the user's config, so these maps win over any of
+-- theirs on the same keys. They are made here and not in ~/.config/nvim, which is
+-- the user's (decision 6).
+--
+-- The script is named by claude-edit.sh in $CLAUDE_EDIT_BACK, like the module's own
+-- path, so no repo path is written into Lua.
+
+--- Start the back script, detached. Returns true if a job was started.
+function M.back()
+  local cmd = vim.env.CLAUDE_EDIT_BACK
+  if cmd == nil or cmd == "" then
+    return false
+  end
+  return vim.fn.jobstart({ cmd }, { detach = true }) > 0
+end
+
+--- Alt h: the window to the left, or, from the leftmost window, the terminal.
+--- Returns "cross" when it went to the terminal, "move" when it stayed in nvim.
+function M.left()
+  if vim.fn.winnr("h") == vim.fn.winnr() then
+    M.back()
+    return "cross"
+  end
+  vim.cmd.wincmd("h")
+  return "move"
+end
+
+--- Alt l: the window to the right. The terminal is west of the editor (decision
+--- 25), so there is nothing to cross to on this side.
+function M.right()
+  vim.cmd.wincmd("l")
+end
+
+--- Alt , and Alt .: the centre line, from inside the editor. tmux binds them in the
+--- terminal; here they reach nvim, so they start the same script tmux does. It sits
+--- beside the back script, so no second path has to be passed in.
+--- @param dir string "left" or "right", as claude-divider.sh takes it
+function M.divider(dir)
+  local back = vim.env.CLAUDE_EDIT_BACK
+  if back == nil or back == "" then
+    return false
+  end
+  local script = vim.fn.fnamemodify(back, ":h") .. "/claude-divider.sh"
+  return vim.fn.jobstart({ script, dir }, { detach = true }) > 0
+end
+
+function M.desktop()
+  -- Terminal mode too: a :terminal would otherwise swallow the way out.
+  local modes = { "n", "i", "v", "t" }
+  local function map(lhs, fn, desc)
+    vim.keymap.set(modes, lhs, function()
+      fn()
+    end, { desc = desc, silent = true })
+  end
+  map("<M-e>", M.back, "claude: back to the terminal")
+  map("<M-h>", M.left, "claude: window left, or back to the terminal")
+  map("<M-l>", M.right, "claude: window right")
+  -- The keys point the way the line moves, as in tmux: `,` and `.` are `<` and `>`.
+  map("<M-,>", function() M.divider("left") end, "claude: centre line left")
+  map("<M-.>", function() M.divider("right") end, "claude: centre line right")
+end
+
 return M

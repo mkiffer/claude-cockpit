@@ -81,6 +81,8 @@ $Y -m rule --add app='^Archive Utility$'      manage=off
 $Y -m rule --add app='^Installer$'            manage=off
 $Y -m rule --add app='^Jump Desktop Connect$' manage=off
 $Y -m rule --add app='^Raycast$'              manage=off
+# The VPN client: a fixed-size status window, and it shared space 1 with the terminal,
+# where the editor is to tile (README decision 25).
 $Y -m rule --add app='^Finder$' title='^(Copy|Move|Delete|Connect|Info)' manage=off
 $Y -m rule --add app='^iTerm2$' title='^Settings'                   manage=off
 $Y -m rule --add app='^Google Chrome$' title='^Picture in Picture$' manage=off

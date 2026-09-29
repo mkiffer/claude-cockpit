@@ -687,3 +687,139 @@ if it ever returns.
 
 Rows in `tests/mutation-test.sh` (`borders-relpath`, `borders-hex`). The baseline needs
 borders running.
+
+---
+
+## 2026-09-29 — the editor's server goes headless
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the editor server runs headless | drop `--headless` from the `--listen` call | `the editor server draws a UI of its own` |
+| and it titles the window yabai finds it by | drop the `-c "set title titlestring=..."` argument | `the server sets no window title` |
+
+Rows in `tests/mutation-test.sh` (`edit-headless`, `edit-title`); both killed. Both
+checks read the argv the nvim stub logged, not `claude-edit.sh`'s text. The script's
+comments say "headless" and "titlestring" several times, so a check that grepped the
+file would pass with the flags deleted.
+
+---
+
+## 2026-09-29 — the editor's window (`claude-edit-window.sh`)
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| sections A and B never reached yabai or osascript | the socket gate made `return 0` | `the desktop was reached from a server that is not the user's own` |
+| the terminal takes the next window east, before it opens | delete the pre-open `--insert east` | `insert/open order is wrong` |
+| a window that opened elsewhere is moved | delete the `--space` move | `the window was left on the space macOS picked` |
+| the headless server's tmux window takes no screen | `desk=-d` → `desk=` | `the edit window was not built with -d` |
+| Alt e builds no side view on the desktop | `if ew_desktop` → `if false` | `Alt e built a side view on the desktop` |
+
+Rows `ewin-*` in `tests/mutation-test.sh`; all five killed.
+
+**The gate mutation reached the real desktop the first time it ran.** The check still
+killed it. But section D of `editor-test.sh` runs the copy's own hooks against a
+scratch tmux server, and with the gate open they called the real yabai and osascript.
+They opened a real iTerm2 window, and iTerm gave it the real `$HOME`, so it attached
+to the user's live editor as a second UI. The window was closed by id.
+`mutation-test.sh`'s `fresh_copy` now points both at `/usr/bin/false` in every copy,
+and it refuses to run if that rewrite did not land. A suite that stubs them rewrites
+the same lines, so it still gets its stubs. Re-run afterwards: killed, no window.
+The lesson is general. A mutation removes a guard, so the rig must not rely on that
+guard for its own safety.
+
+---
+
+## 2026-09-29 — the way back from the editor (`claude-edit-back.sh`, `desktop()`)
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the server maps the way back after the user's config | drop the `-c "lua require('claude').desktop()"` argument | `the server never calls desktop()` |
+| Alt e and Alt h are the cockpit's in n, i and t mode | delete the `<M-h>` map | `the way back is not mapped in every mode` |
+| Alt h in the leftmost window crosses | the edge test made `if false` | `Alt h at the edge did not cross` |
+| the terminal the press came from is recorded | delete the `edit-term` write | `edit-term is '', expected 40` |
+| a stale record falls back to a scan | delete the scan | `the way back gave up when its record was stale` |
+
+Rows `back-*` in `tests/mutation-test.sh`; all five killed. The map check runs against
+a live server with the user's real LazyVim config loaded, and it reads each map's
+`desc` rather than whether a map exists. A map of the user's on the same key would
+therefore fail it. `edit-title` was re-anchored when its line gained a continuation,
+and it is still killed.
+
+---
+
+## 2026-09-29 — the centre line as yabai's ratio (`ew_ratio`)
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| Alt . moves yabai's split | the `--ratio` call made `:` | `the split was not set to 0.65` |
+| a terminal on the right still gets its share | delete the `100 - r` flip | `the ratio ignored which side the terminal is on` |
+| columns are counted across both windows | total = the terminal's columns alone | `the clamp measured the terminal alone` |
+| an editor on another space leaves splits alone | delete the same-space test | `a ratio was set between windows on different spaces` |
+| a new window lands on the stored line | delete the create-time `ew_ratio` | `the new window was left at yabai's split` |
+| Alt . is mapped in the editor | delete the `<M-.>` map | `the way back is not mapped in every mode` |
+
+Rows `ratio-*` in `tests/mutation-test.sh`; all six killed.
+
+**`ratio-cols` was not killed by the first set of checks**, which is the "applied and
+changed nothing" failure. Moving 60 to 65 is allowed whether the total is the pair's
+400 columns or the terminal's 200, so no check could tell the two apart. The check
+that kills it moves 65 to 70, which only the pair's total allows.
+
+**One behaviour is unmutated on purpose:** the columns are read *before* the window
+opens, because tmux is half as wide a moment later. The stub's tmux answers the same
+width at every call, so the rig cannot see the race. A mutation that read the width
+after the open would pass. That is recorded here rather than claimed as covered.
+
+**The same test bug twice:** `desk_has -- ' --space '` and `desk_has -- ' --ratio '`
+passed `--` as the pattern, which every log line contains, so both checks failed on
+correct behaviour. Both were caught by failing on the first run, not by passing
+wrongly, and are fixed.
+
+---
+
+## 2026-09-29 — the editor follows the conversation (`claude-edit-follow.sh`)
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a scratch server's window switch does not reach the editor | delete the `ew_desktop` gate | `the follower acted for a server that is not the user's` |
+| a window deep in a repo puts the editor on that repo | the `.git` walk stops after one level | `the editor is on '...', expected .../alpha` |
+| the launcher window leaves the editor alone | drop `main` from the skip list | `switching to main moved the editor` |
+| a window that moved during the switch is followed | three rounds cut to one | `the editor stopped at '.../beta'` |
+| a second follower exits while the first holds the lock | the lock's `|| exit 0` removed | `a follower queued behind the lock` |
+| a window switch runs the follower (preflight 3) | delete the `set-hook` line | `no follower on session-window-changed` |
+| ...with the session id quoted (preflight 3) | drop the quotes round `'#{session_id}'` | `its session id is unquoted` |
+
+Rows `follow-*` in `tests/mutation-test.sh`; all seven killed. The follower's checks
+run a **real** Neovim with the module preloaded, and read the tabpage it is on. The
+stubbed tmux answers the follower from a queue, one line per question, so the
+trailing-edge check can move the window between rounds. The preflight check reads
+the hook back from a server that loaded `tmux.conf` (`show-hooks`), not the file,
+whose comments name the script and the quotes. `follow-walk`'s expected text was
+first `expected `, which would match other failures, and was pinned to its own message.
+
+---
+
+## 2026-09-29 — the side views removed
+
+`claude-split.sh`, the `editor-view` role, the view preference in `claude_open`, the
+zoom that put a view away, and the tmux half of `claude-divider.sh` are gone
+(README decision 24). The checks that covered them went with them. The checks that
+would have been left **inert** by the cut were rewritten or removed, not kept green:
+
+- **"Alt e builds no side view on the desktop"** could no longer fail, because no
+  code can build a view. It became "and leaves tmux on the conversation", which
+  fails if the desktop path also selects the headless editor's pane. Its mutation
+  row, `ewin-toggle`, anchored on the removed `if ew_desktop` branch, is deleted:
+  it would have been reported INERT.
+- **"the return trip built a pane"** (section 17) is removed for the same reason.
+- **Section D's view checks** became one check that a scratch server's rebuilt
+  editor is headless with **zero** UIs. That fails if the host draws, and also if
+  the gate lets a scratch server open a real window.
+- **The off-desktop divider** has a new check: a press must neither move the stored
+  line nor resize a pane.
+
+Section C 14 (two UIs, one grid, at `min()`) stays. It measures nvim, not this repo,
+and it is the reason for decision 24's shape.
+
+Every mutation aimed at the changed files (`edit-*`, `ewin-*`, `back-*`, `ratio-*`,
+`follow-*`) was re-run after the cut, so any anchor the cut moved would show INERT.

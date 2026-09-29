@@ -127,6 +127,84 @@ mut notify-silent phase5-test.sh claude/hooks/claude-notify.sh \
     'finished";         sound="" ;;' 'finished";         sound=/System/Library/Sounds/Ping.aiff ;;' \
     'a finished turn should not make a sound'
 
+# The editor's server, since it went headless for its own window (README decision 24).
+mut edit-headless editor-test.sh claude/hooks/claude-edit.sh \
+    '"$NVIM" --headless --listen "$sock"' '"$NVIM" --listen "$sock"' \
+    'the editor server draws a UI of its own'
+mut edit-title editor-test.sh claude/hooks/claude-edit.sh \
+    $'    -c "set title titlestring=$CLAUDE_EDIT_TITLE" \\\n' '' \
+    'the server sets no window title'
+# The editor's window (claude-edit-window.sh, README decisions 24 and 25).
+mut ewin-gate editor-test.sh claude/hooks/claude-edit-window.sh \
+    'case "$p" in */tmux-"$UID"/default) return 0 ;; esac' 'return 0' \
+    'the desktop was reached from a server that is not the user'
+mut ewin-insert editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    [ -n "$EW_TERM" ] && ew_yabai -m window "$EW_TERM" --insert east\n' '' \
+    'insert/open order is wrong'
+mut ewin-move editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'        ew_yabai -m window "$id" --space "$EW_TERM_SPACE"\n' '' \
+    'the window was left on the space macOS picked'
+mut ewin-hidden editor-test.sh claude/hooks/claude-open.sh \
+    'ew_desktop && desk=-d' 'ew_desktop && desk=' \
+    'the edit window was not built with -d'
+# The way back from the editor (claude-edit-back.sh, desktop() in init.lua; decision 26).
+mut back-desktop editor-test.sh claude/hooks/claude-edit.sh \
+    $'    -c "lua require(\'claude\').desktop()" "${files[@]}"' $'    "${files[@]}"' \
+    'the server never calls desktop()'
+mut back-map editor-test.sh nvim/lua/claude/init.lua \
+    $'  map("<M-h>", M.left, "claude: window left, or back to the terminal")\n' '' \
+    'the way back is not mapped in every mode'
+mut back-edge editor-test.sh nvim/lua/claude/init.lua \
+    'if vim.fn.winnr("h") == vim.fn.winnr() then' 'if false then' \
+    'Alt h at the edge did not cross'
+mut back-record editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    [ -n "$EW_TERM" ] && printf \'%s\' "$EW_TERM" > "$CLAUDE_DIR/edit-term" 2>/dev/null\n' '' \
+    'edit-term is'
+mut back-fallback editor-test.sh claude/hooks/claude-edit-back.sh \
+    $'ew_scan\n[ -n "$EW_TERM" ] && ew_yabai -m window --focus "$EW_TERM"\n' '' \
+    'the way back gave up when its record was stale'
+# The centre line as yabai's ratio (ew_ratio in claude-edit-window.sh; decision 26).
+mut ratio-call editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    ew_yabai -m window "$EW_TERM" --ratio "abs:$r"\n' $'    :\n' \
+    'the split was not set to 0.65'
+mut ratio-side editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    [ "$EW_TERM_SIDE" = second ] && r=$(( 100 - r ))\n' '' \
+    'the ratio ignored which side the terminal is on'
+mut ratio-cols editor-test.sh claude/hooks/claude-edit-window.sh \
+    'EW_TOTAL=$(( cols * (EW_TERM_W + EW_ED_W) / EW_TERM_W ))' 'EW_TOTAL="$cols"' \
+    'the clamp measured the terminal alone'
+mut ratio-space editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    [ -n "$EW_ED_SPACE" ] && [ "$EW_ED_SPACE" = "$EW_TERM_SPACE" ] || return 1\n' '' \
+    'a ratio was set between windows on different spaces'
+mut ratio-create editor-test.sh claude/hooks/claude-edit-window.sh \
+    $'    ew_ratio "$DIV_PCT" "$total"\n' '' \
+    "the new window was left at yabai's split"
+mut ratio-map editor-test.sh nvim/lua/claude/init.lua \
+    $'  map("<M-.>", function() M.divider("right") end, "claude: centre line right")\n' '' \
+    'the way back is not mapped in every mode'
+# The editor follows the conversation (claude-edit-follow.sh; decision 25).
+mut follow-gate editor-test.sh claude/hooks/claude-edit-follow.sh \
+    $'ew_desktop || exit 0\n' '' \
+    'the follower acted for a server that is not the user'
+mut follow-walk editor-test.sh claude/hooks/claude-edit-follow.sh \
+    'd="${d%/*}"' 'd=""' \
+    'the editor is on'
+mut follow-main editor-test.sh claude/hooks/claude-edit-follow.sh \
+    'case "$wname" in main|edit|'"''"') break ;; esac' 'case "$wname" in edit|'"''"') break ;; esac' \
+    'switching to main moved the editor'
+mut follow-rounds editor-test.sh claude/hooks/claude-edit-follow.sh \
+    'for round in 1 2 3; do' 'for round in 1; do' \
+    'the editor stopped at'
+mut follow-lock editor-test.sh claude/hooks/claude-edit-follow.sh \
+    'claude_lock "$CLAUDE_LOCKS_DIR/edit-follow" || exit 0' 'claude_lock "$CLAUDE_LOCKS_DIR/edit-follow"' \
+    'a follower queued behind the lock'
+mut follow-hook preflight.sh tmux/tmux.conf \
+    $'set-hook -g session-window-changed "run-shell -b \\"~/.claude/hooks/claude-edit-follow.sh \'#{session_id}\'\\""\n' '' \
+    'no follower on session-window-changed'
+mut follow-quote preflight.sh tmux/tmux.conf \
+    "claude-edit-follow.sh '#{session_id}'" 'claude-edit-follow.sh #{session_id}' \
+    'its session id is unquoted'
+
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then
     for i in "${!M_NAME[@]}"; do
@@ -154,6 +232,18 @@ trap 'rm -rf "$TMP"' EXIT
 fresh_copy() {   # <dir>
     rm -rf "$1"; mkdir -p "$1"
     rsync -a --exclude .git "$REPO/" "$1/"
+    # A COPY CANNOT TOUCH THE DESKTOP. A mutation that opens claude-edit-window.sh's
+    # gate lets section D of editor-test.sh, which runs the copy's own hooks, reach
+    # the real yabai and osascript. On 2026-09-29 that opened a real iTerm2 window,
+    # and iTerm gave it the real $HOME, so it attached to the user's live editor. In
+    # a copy both are /usr/bin/false. The suites that stub them rewrite these same
+    # lines, so they still see their stubs.
+    perl -pi -e 's{^CLAUDE_YABAI=.*}{CLAUDE_YABAI=/usr/bin/false}; s{^CLAUDE_OSASCRIPT=.*}{CLAUDE_OSASCRIPT=/usr/bin/false}' \
+        "$1/claude/hooks/claude-lib.sh"
+    grep -q '^CLAUDE_OSASCRIPT=/usr/bin/false$' "$1/claude/hooks/claude-lib.sh" || {
+        printf 'mutation-test: could not disarm the desktop in the copy; refusing to run\n' >&2
+        exit 1
+    }
 }
 
 # Colour is stripped before matching, so the check is on the words a person reads.

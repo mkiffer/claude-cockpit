@@ -26,8 +26,8 @@
 # install running under node. Command name alone is therefore a weak signal, which
 # is why it is only ever a signal and the state file is the authoritative one.
 #
-# EXCLUDED: any pane carrying @claude-role. Editors, editor views and any future
-# tool pane set that option, and a pane option dies with its pane -- which is the
+# EXCLUDED: any pane carrying @claude-role. The editor's host and any future tool
+# pane set that option, and a pane option dies with its pane -- which is the
 # whole reason the Windows marker FILES are gone. A marker keyed by pane id had a
 # stale-marker failure mode: pane ids restart per zellij session, so a leaked marker
 # named somebody else's pane. tmux pane ids are unique for the life of the server,

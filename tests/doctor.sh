@@ -75,7 +75,16 @@ run_once() {
     o=""; [ -r "$CLAUDE_DIR/edit-origin" ] && IFS= read -r o < "$CLAUDE_DIR/edit-origin"
     [ -n "$o" ] && printf '  Alt e returns to  %s\n' "$o"
     ctmux list-panes -a -F '  #{@claude-role}  #{pane_id}  #{window_name}  #{pane_width}x#{pane_height}' 2>/dev/null \
-        | grep -E '^  editor' || dim "  no editor pane and no views"
+        | grep -E '^  editor' || dim "  no editor pane"
+    # THE EDITOR'S WINDOW (README decision 24), found the way claude-edit-window.sh
+    # finds it: an iTerm2 window whose title starts with $CLAUDE_EDIT_TITLE.
+    "$CLAUDE_TIMEOUT" 3 "$CLAUDE_YABAI" -m query --windows 2>/dev/null \
+        | "$CLAUDE_TIMEOUT" 3 "$CLAUDE_JQ" -r --arg t "$CLAUDE_EDIT_TITLE" \
+            '.[] | select(.app == "iTerm2" and (.title | startswith($t)))
+             | "  window  \(.id)  space \(.space)  \(.frame.w | floor)x\(.frame.h | floor)pt"' 2>/dev/null \
+        | grep . || dim "  no editor window"
+    t=""; [ -r "$CLAUDE_DIR/edit-term" ] && IFS= read -r t < "$CLAUDE_DIR/edit-term"
+    [ -n "$t" ] && printf '  Alt e in the editor returns to window  %s\n' "$t"
 
     # The review panel's render cache. Files are prefixed with the picker's pid and
     # swept when it exits, so anything here belongs to a picker that is still open --

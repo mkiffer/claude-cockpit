@@ -55,11 +55,17 @@ CLAUDE_DIR="$HOME/.claude/status"
 CLAUDE_MARKERS="$CLAUDE_DIR/markers"
 CLAUDE_HB="$CLAUDE_DIR/hb"
 CLAUDE_LOCKS_DIR="$CLAUDE_DIR/locks"
+# The editor window's title: claude-edit.sh sets it, and yabai finds the window by it.
+CLAUDE_EDIT_TITLE=cockpit-editor
 
 # macOS has NO timeout(1) and no flock(1). gtimeout comes from coreutils; the
 # absolute path is deliberate, because a hook does not reliably inherit a PATH.
 CLAUDE_TIMEOUT=/opt/homebrew/bin/gtimeout
 CLAUDE_TMUX=/opt/homebrew/bin/tmux
+# The editor's window (claude-edit-window.sh). Named here so a rig can stub them.
+CLAUDE_YABAI=/opt/homebrew/bin/yabai
+CLAUDE_OSASCRIPT=/usr/bin/osascript
+CLAUDE_JQ=/usr/bin/jq
 # Named once, because fzf --with-shell needs it by absolute path in every picker
 # (the login shell here is zsh, and the previews source bash scripts with arrays).
 CLAUDE_HOOKS_BASH=/opt/homebrew/bin/bash

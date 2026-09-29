@@ -13,24 +13,24 @@
 # `height invalid` and exits 1. Numbers only. So the geometry is read with one
 # `display -p` and passed as integers.
 #
-# THE GEOMETRY IS THE PANE'S, WHICH MEANS IT FOLLOWS THE CENTRE LINE FOR FREE. On the
-# Windows machine the float had no idea a pane existed, so the panel's width was
-# computed from the stored divider percentage and the keybind's own literal
-# percentages had to be kept in step with it -- a pair preflight had to pin. Here the
-# conversation pane IS Claude's side of the window, because claude-divider.sh set it,
-# so asking the pane is asking the centre line.
+# THE GEOMETRY IS THE PANE'S. On the Windows machine the float had no idea a pane
+# existed, so the panel's width was computed from the stored divider percentage and
+# the keybind's own literal percentages had to be kept in step with it -- a pair
+# preflight had to pin. Here the popup asks the conversation pane, so whatever sets
+# that pane's size -- a tmux split once, the iTerm2 window yabai tiles since README
+# decision 24 -- the panel follows it with nothing stored.
 #
 # THE BORDER COSTS TWO ROWS AND TWO COLUMNS: `-w 120 -h 49` over a 120x49 pane gives
 # the command inside a 118x47 terminal (measured). Asking for pane+2 to compensate is
 # not available -- a height larger than the client is refused outright (`height too
 # large`), and a full-height pane is already client-height-minus-the-status-bar. So
-# the popup covers the pane exactly and the picker gets two fewer of each. At the
-# default centre line that is 118 columns, comfortably past fzf's 80-column preview
-# breakpoint.
+# the popup covers the pane exactly and the picker gets two fewer of each. A
+# 120-column pane gives 118, comfortably past fzf's 80-column preview breakpoint.
 #
-# ANCHORED ON THE CONVERSATION, NOT ON WHERE THE KEY WAS PRESSED. Alt d in the editor
-# view should still put the diff over Claude's side and leave the editor readable
-# beside it -- otherwise the panel covers the thing you were about to edit.
+# ANCHORED ON THE CONVERSATION, NOT ON WHERE THE KEY WAS PRESSED. Alt d in a pane
+# that carries a role -- the `edit` window's host, or any tool pane -- acts on the
+# first plain pane of that window instead. (It was written for the editor views that
+# sat beside each conversation until README decision 24.)
 
 set -u
 . "${BASH_SOURCE[0]%/*}/claude-lib.sh"
@@ -50,8 +50,8 @@ fi
 win=$(ctmux display -p -t "$pane" '#{window_id}')
 [ -n "$win" ] || exit 0
 
-# If the key was pressed in an editor view, act on the conversation beside it: the
-# first pane of this window carrying no role.
+# If the key was pressed in a pane with a role, act on the first pane of this
+# window carrying none.
 role=$(ctmux display -p -t "$pane" '#{@claude-role}')
 if [ -n "$role" ]; then
     while IFS=$'\t' read -r p r; do

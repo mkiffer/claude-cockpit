@@ -176,12 +176,12 @@ tgt=""; prev=""
 for a in "$@"; do [ "$prev" = "-t" ] && { tgt="$a"; break; }; prev="$a"; done
 case "$*" in
   *list-clients*) printf '/dev/ttys001\n' ;;
-  *list-panes*)   printf '%%0%s\n%%1%seditor-view\n' "$T" "$T" ;;
+  *list-panes*)   printf '%%0%s\n%%1%seditor\n' "$T" "$T" ;;
   *display*)
     case "$*" in
       *pane_left*) printf '%s\n' "$STUB_GEOM" ;;
       *window_id*) printf '@3\n' ;;
-      *claude-role*) case "$tgt" in %1) printf 'editor-view\n' ;; *) printf '\n' ;; esac ;;
+      *claude-role*) case "$tgt" in %1) printf 'editor\n' ;; *) printf '\n' ;; esac ;;
       *pane_current_path*) printf '%s\n' "$STUB_CWD" ;;
       *pane_id*) printf '%%0\n' ;;
     esac ;;
@@ -207,12 +207,14 @@ grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 49' "$TMUX_CALL_LOG" \
   && ok "the popup covers the conversation pane exactly, in integers" \
   || bad "wrong geometry" "$(grep display-popup "$TMUX_CALL_LOG")"
 
-# --- 10. pressed in the editor view, it anchors on the conversation ---------------
-# Otherwise Alt d from the editor covers the very file you were about to edit.
+# --- 10. pressed in a pane with a role, it anchors on the conversation -----------
+# A pane that carries @claude-role -- the editor's host, or any tool pane -- is not
+# the conversation. (Written for the editor views beside each conversation, which
+# went with README decision 24; the rule still holds for any role.)
 : > "$TMUX_CALL_LOG"
 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/claude-diff-popup.sh" %1 >/dev/null 2>&1
 grep -q 'display-popup.*claude-diff.sh %0' "$TMUX_CALL_LOG" \
-  && ok "Alt d in the editor view still reviews from the conversation beside it" \
+  && ok "Alt d in a pane with a role still reviews from the conversation beside it" \
   || bad "the panel anchored on the editor" "$(grep display-popup "$TMUX_CALL_LOG")"
 
 # --- 11. a popup bigger than the client is REFUSED by tmux, so it is clamped -------
@@ -308,7 +310,7 @@ shown=$("$NVIM" --headless --server "$HOME/.claude/status/edit.sock" --remote-ex
   || bad "a key after Enter went nowhere, so the picker is still up"
 
 act=$("$TM" -L "$SOCK" display -p '#{@claude-role}')
-[ "$act" = editor ] || [ "$act" = editor-view ] \
+[ "$act" = editor ] \
   && ok "and the keyboard ends up in the editor, with the popup gone" \
   || bad "focus ended on a pane with role [$act]"
 

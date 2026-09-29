@@ -93,6 +93,8 @@ if [ -z "${CLAUDE_NVIM_LUA:-}" ]; then
 fi
 export CLAUDE_NVIM_LUA
 PRELOAD="lua package.preload['claude'] = loadfile(vim.env.CLAUDE_NVIM_LUA)"
+# Alt e and Alt h inside the editor start this (nvim/lua/claude/init.lua, desktop()).
+export CLAUDE_EDIT_BACK="$HOOKS/claude-edit-back.sh"
 
 # ---------------------------------------------------------------------------------
 # WHICH PANE THE EDITOR IS IN. One option set, no file to go stale.
@@ -120,9 +122,26 @@ fi
 # its reader must check the VALUE and never `read`'s exit status.
 printf '%s' "$sock" > "$SOCK_RECORD" 2>/dev/null
 
+# ---------------------------------------------------------------------------------
+# HEADLESS: THIS PANE HOSTS THE EDITOR AND DRAWS NOTHING (README decision 24). The one
+# UI is `--remote-ui` in an iTerm2 window of its own, which yabai tiles. A host that
+# drew would be a second UI, and the server draws one grid at min() across its UIs.
+# So the pane says what it is and then goes blank. Closing the iTerm window costs no
+# buffers, because the server lives here.
+#
+# THE TITLE IS HOW THE WINDOW IS FOUND. The server's 'titlestring' reaches iTerm2
+# through the remote UI, and `yabai -m query --windows` reports it (measured
+# 2026-09-29). It is set with -c, which runs after the user's config, so a config that
+# sets its own title cannot rename the window out from under yabai.
+printf '\n  This pane hosts the editor and draws nothing.\n'
+printf '  The editor is the iTerm2 window titled %s.\n' "$CLAUDE_EDIT_TITLE"
+printf '  Quitting it (:qa) quits the server here too.\n\n'
+
 # NOT exec: the socket has to be cleaned up after nvim returns, which is the whole
 # reason trap 1 above is a guard rather than a recurring outage.
-"$NVIM" --listen "$sock" --cmd "$PRELOAD" "${files[@]}"
+"$NVIM" --headless --listen "$sock" --cmd "$PRELOAD" \
+    -c "set title titlestring=$CLAUDE_EDIT_TITLE" \
+    -c "lua require('claude').desktop()" "${files[@]}"
 
 # THE SOCKET FILE IS OURS TO REMOVE, and removing it is what keeps the stale-socket
 # path rare instead of routine. Only if the record still names it: a second editor

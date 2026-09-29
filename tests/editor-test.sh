@@ -84,71 +84,50 @@ printf '\n\033[1mB. against a recording stub\033[0m\n'
 # The canned world:
 #
 #   @1 %1  main      -            the launcher window
-#   @2 %2  edit      editor       the one Neovim
-#   @3 %3  devdash   -            a conversation, WITH a view beside it
-#   @3 %4  devdash   editor-view  ON the 60% target for a 200-column window (79)
-#   @5 %6  other     editor-view  in a window whose conversation is elsewhere, 100
-#                                 columns wide -- off target, so it must move
-#   @4 %5  lonely    -            a conversation with NO view
+#   @2 %2  edit      editor       the one Neovim's host
+#   @3 %3  devdash   -            a conversation
+#   @4 %5  lonely    -            another conversation
+#
+# Until README decision 24 this world also held `editor-view` panes beside the
+# conversations, and the list shapes that found them.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/tmux" <<'STUB'
 #!/opt/homebrew/bin/bash
 printf '%s\n' "$*" >> "$TMUX_CALL_LOG"
 T=$'\t'
-w_name() { case "$1" in @1) printf 'main\n';; @2) printf 'edit\n';; @3) printf 'devdash\n';;
-                        @4) printf 'lonely\n';; @5) printf 'other\n';; *) printf 'devdash\n';; esac; }
-p_win()  { case "$1" in %1) printf '@1\n';; %2) printf '@2\n';; %3|%4) printf '@3\n';;
-                        %5) printf '@4\n';; %6) printf '@5\n';; *) printf '@3\n';; esac; }
-p_role() { case "$1" in %2) printf 'edit%seditor\n' "$T";; %4) printf 'devdash%seditor-view\n' "$T";;
-                        %5) printf 'lonely%s\n' "$T";; *) printf 'devdash%s\n' "$T";; esac; }
+p_win()  { case "$1" in %1) printf '@1\n';; %2) printf '@2\n';; %3) printf '@3\n';;
+                        %5) printf '@4\n';; *) printf '@3\n';; esac; }
+# A pane's window name; a window id answers for itself.
+w_name() { local w="$1"; case "$w" in %*) w=$(p_win "$w") ;; esac
+           case "$w" in @1) printf 'main\n';; @2) printf 'edit\n';; @4) printf 'lonely\n';;
+                        *) printf 'devdash\n';; esac; }
 # The target, if there is one: everything after -t.
 tgt=""; prev=""
 for a in "$@"; do [ "$prev" = "-t" ] && { tgt="$a"; break; }; prev="$a"; done
 case "$1 $2" in *list-clients*) printf '/dev/ttys001\n'; exit 0 ;; esac
 case "$*" in
   *list-panes*)
-    # WHICH SHAPE IS BEING ASKED FOR is read off the format string itself, because
-    # three callers want different fields of the same list.
-    case "$*" in
-      *pane_width*)
-        rows="@1${T}%1${T}200${T}200${T}
-@2${T}%2${T}200${T}200${T}${EDITOR_ROLE-editor}
-@3${T}%3${T}120${T}200${T}
-@3${T}%4${T}79${T}200${T}editor-view
-@5${T}%6${T}100${T}200${T}editor-view
-@4${T}%5${T}200${T}200${T}" ;;
-      *window_name*)
-        rows="@1${T}%1${T}main${T}
+    # claude-open.sh's one pass: window, pane, window name, role (LAST).
+    printf '%s\n' "@1${T}%1${T}main${T}
 @2${T}%2${T}edit${T}${EDITOR_ROLE-editor}
 @3${T}%3${T}devdash${T}
-@3${T}%4${T}devdash${T}editor-view
-@5${T}%6${T}other${T}editor-view
 @4${T}%5${T}lonely${T}" ;;
-      *)
-        # pane_id + role, always narrowed to one window by the caller.
-        case "$tgt" in
-          @3) rows="%3${T}
-%4${T}editor-view" ;;
-          @4) rows="%5${T}" ;;
-          *)  rows="%3${T}" ;;
-        esac
-        printf '%s\n' "$rows"; exit 0 ;;
-    esac
-    case "$tgt" in
-      -a|"") printf '%s\n' "$rows" ;;
-      @*)    printf '%s\n' "$rows" | grep "^$tgt$T" ;;
-      *)     printf '%s\n' "$rows" ;;
-    esac ;;
   *display*)
     case "$*" in
+      *socket_path*)            printf "%s\n" "${STUB_SOCKET:-}" ;;
+      # The follower's question. STUB_FOLLOW_SEQ is a queue, one "name<TAB>cwd" line
+      # per call, so a test can move the window between the follower's rounds.
+      *window_name*pane_current_path*)
+        if [ -s "${STUB_FOLLOW_SEQ:-}" ]; then
+          head -1 "$STUB_FOLLOW_SEQ"
+          tail -n +2 "$STUB_FOLLOW_SEQ" > "$STUB_FOLLOW_SEQ.next"; mv "$STUB_FOLLOW_SEQ.next" "$STUB_FOLLOW_SEQ"
+        fi ;;
       *window_id*)              p_win "$tgt" ;;
-      *window_name*claude-role*) p_role "$tgt" ;;
       *window_name*)            w_name "$tgt" ;;
       *window_width*)           printf '200\n' ;;
       *pane_current_path*)      printf '%s\n' "${STUB_CWD:-/tmp/fixture}" ;;
       *pane_id*)                printf '%%3\n' ;;
     esac ;;
-  *split-window*) printf '%%77\n' ;;
   *new-window*)   printf '@9\n' ;;
   *"select-pane -t %99"*) exit 1 ;;
 esac
@@ -164,91 +143,61 @@ perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$H/claude-lib.sh"
   && ok "the stub is in place and the lib points at it (verify before trusting a zero-call result)" \
   || bad "the stub is not wired in -- every result below would be meaningless"
 
+# THE DESKTOP'S TWO TOOLS, stubbed the same way (README decision 24). yabai answers
+# the window list from STUB_WINDOWS and a one-window query with STUB_NEW_SPACE;
+# osascript "opens" window 51. Both log their argv. The tmux stub answers the
+# socket-path question with STUB_SOCKET, empty by default, so every check before
+# section B2 stays on the tmux path, as it must.
+cat > "$TMP/bin/yabai" <<'YSTUB'
+#!/opt/homebrew/bin/bash
+printf 'yabai %s\n' "$*" >> "$DESK_CALL_LOG"
+case "$*" in
+  "-m query --windows --window "*) printf '{"id":%s,"space":%s}\n' "${@: -1}" "${STUB_NEW_SPACE:-1}" ;;
+  "-m query --windows")            printf '%s\n' "${STUB_WINDOWS:-[]}" ;;
+  "-m window --focus ${STUB_GONE:-none}") exit 1 ;;
+esac
+exit 0
+YSTUB
+cat > "$TMP/bin/osascript" <<'OSTUB'
+#!/opt/homebrew/bin/bash
+printf 'osascript %s\n' "$*" >> "$DESK_CALL_LOG"
+printf '51\n'
+OSTUB
+chmod +x "$TMP/bin/yabai" "$TMP/bin/osascript"
+perl -pi -e "s{^CLAUDE_YABAI=.*}{CLAUDE_YABAI=$TMP/bin/yabai}; s{^CLAUDE_OSASCRIPT=.*}{CLAUDE_OSASCRIPT=$TMP/bin/osascript}" "$H/claude-lib.sh"
+export DESK_CALL_LOG="$TMP/desk.log"; : > "$DESK_CALL_LOG"
+grep -q "$TMP/bin/yabai" "$H/claude-lib.sh" && grep -q "$TMP/bin/osascript" "$H/claude-lib.sh" \
+  && ok "yabai and osascript are stubbed too, so no rig can open a real window" \
+  || bad "the desktop stubs are not wired in -- a check below could open a real iTerm window"
+
 log_has()  { grep -qF "$1" "$TMUX_CALL_LOG"; }
 log_line() { grep -nF "$1" "$TMUX_CALL_LOG" | head -1 | cut -d: -f1; }
 
-# --- 5. the divider sets absolutely, and leaves a pane already on target alone -----
-# The resize is one call per view per press, not a walk toward the number -- and a
-# pane already right is not touched, because a resize is a redraw event in every
-# editor on the machine.
-: > "$TMUX_CALL_LOG"
-"$H/claude-divider.sh" apply
-log_has 'resize-pane -t %6 -x 79' && ok "the off-target view is set to the target width in one call" \
-                                 || bad "the off-target view was not resized" "$(cat "$TMUX_CALL_LOG")"
-log_has 'resize-pane -t %4' && bad "a view already on target was resized anyway" \
-                           || ok "a view already on target is not touched"
-
-# --- 6. the stored target moves, and the clamp holds at both ends -----------------
-: > "$TMUX_CALL_LOG"
+# --- 5. off the desktop the divider does nothing -------------------------------
+# README decision 26: the line is yabai's split between two windows, and a scratch
+# server has neither. A press there must not move the stored number (no screen has
+# honoured it) nor touch a pane. The tmux-pane divider this replaced resized a view
+# per window; those checks went with the views.
+: > "$TMUX_CALL_LOG"; : > "$DESK_CALL_LOG"
 printf '60' > "$HOME/.claude/status/divider"
 "$H/claude-divider.sh" right
-[ "$(cat "$HOME/.claude/status/divider")" = "65" ] && ok "Alt . moves the line right, 60 -> 65" \
-                                                   || bad "target is $(cat "$HOME/.claude/status/divider"), expected 65"
-"$H/claude-divider.sh" left; "$H/claude-divider.sh" left
-[ "$(cat "$HOME/.claude/status/divider")" = "55" ] && ok "Alt , moves it back, 65 -> 55" \
-                                                   || bad "target is $(cat "$HOME/.claude/status/divider"), expected 55"
-# Claude keeps >= 110 content columns of 200, so the line cannot go below 55%; the
-# editor keeps >= 60 of the 199 the border leaves, so it cannot go above 65%.
-for i in 1 2 3 4 5 6; do "$H/claude-divider.sh" left >/dev/null; done
-lo=$(cat "$HOME/.claude/status/divider")
-[ "$lo" = "55" ] && ok "the clamp holds Claude at its 110-column floor (55% of 200)" \
-                 || bad "the low clamp let the target reach $lo"
-for i in 1 2 3 4 5 6 7 8; do "$H/claude-divider.sh" right >/dev/null; done
-hi=$(cat "$HOME/.claude/status/divider")
-[ "$hi" = "65" ] && ok "the clamp holds the editor at its 60-column floor (65% of 200)" \
-                 || bad "the high clamp let the target reach $hi"
-printf '60' > "$HOME/.claude/status/divider"
+[ "$(cat "$HOME/.claude/status/divider")" = "60" ] && ok "off the desktop Alt . leaves the stored line alone" \
+                                                   || bad "the stored line moved to $(cat "$HOME/.claude/status/divider") with no window to show it"
+log_has 'resize-pane' && bad "the divider resized a tmux pane" "$(cat "$TMUX_CALL_LOG")" \
+                      || ok "and resizes no tmux pane"
 
 # --- 7. an unknown action is an error, not a quiet apply --------------------------
 "$H/claude-divider.sh" wider >/dev/null 2>&1
 [ "$?" -eq 2 ] && ok "an out-of-date caller saying 'wider' is refused, not quietly applied" \
                || bad "an unknown action did not fail"
 
-# --- 8. the split refuses where a split makes no sense ----------------------------
-: > "$TMUX_CALL_LOG"
-out=$("$H/claude-split.sh" @1 2>/dev/null); rc=$?
-[ "$rc" -ne 0 ] && ok "no split on the launcher window" || bad "claude-split built one on main" "$out"
-out=$("$H/claude-split.sh" @2 2>/dev/null); rc=$?
-[ "$rc" -ne 0 ] && ok "no split on the edit window" || bad "claude-split built one on edit" "$out"
-log_has 'split-window' && bad "a refusal still created a pane" || ok "neither refusal touched the layout"
-
-# --- 9. an existing view is reused, not doubled -----------------------------------
-: > "$TMUX_CALL_LOG"
-out=$("$H/claude-split.sh" @3 2>/dev/null)
-[ "$out" = "%4" ] && ok "a window that already has a view reports it" || bad "expected %4, got '$out'"
-log_has 'split-window' && bad "a second view was built beside the first" || ok "no second view is built"
-
-# --- 10. and a window without one gets it, tagged, at the stored width -------------
-: > "$TMUX_CALL_LOG"
-out=$("$H/claude-split.sh" @4 2>/dev/null)
-[ "$out" = "%77" ] && ok "a window with no view gets one" || bad "expected the new pane %77, got '$out'"
-log_has 'split-window -h -d -t %5 -l 79' && ok "the new view is created straight onto the divider target" \
-                                         || bad "the split did not use the stored target" "$(cat "$TMUX_CALL_LOG")"
-log_has 'set -p -t %77 @claude-role editor-view' && ok "the new pane is tagged as a view" \
-                                                 || bad "the new pane carries no role -- discovery would count it"
-
-# --- 11. NO EDITOR is a DIFFERENT refusal, and it is the one the caller can fix ----
-# A view onto a dead socket is worse than no view: the caller then tells claude_open
-# "the editor is THIS pane", which skips the gate that would have rebuilt the real
-# one. On the Windows machine that made the editor unrebuildable after a :qa.
-# The same world with the `edit` window's pane carrying NO role -- which is exactly
-# what a `:qa` leaves behind, since the window dies with the editor.
-export EDITOR_ROLE=""
-: > "$TMUX_CALL_LOG"
-( . "$H/claude-split.sh"; claude_split @3; printf 'rc=%s no_editor=%s\n' "$?" "$SPLIT_NO_EDITOR" ) > "$TMP/nosplit.out"
-grep -q 'rc=1 no_editor=1' "$TMP/nosplit.out" && ok "with no editor anywhere the split refuses and says which refusal it is" \
-                                              || bad "SPLIT_NO_EDITOR was not set" "$(cat "$TMP/nosplit.out")"
-log_has 'split-window' && bad "a view was built onto a socket with nothing behind it" \
-                       || ok "no view is built onto a dead socket"
-ls "$HOME/.claude/status/locks" 2>/dev/null | grep -q . \
-  && bad "the no-editor refusal left a lock behind -- the caller's second call would be refused" \
-  || ok "the no-editor refusal happens before the lock, so the rebuild can call straight back in"
-
 # --- 12. no editor: claude_open builds the `edit` window, right after main ---------
 # The window is created with the repo already on nvim's argument list, so the first
 # open needs no RPC against a server that is still booting. And it is PLACED: a
 # rebuilt editor appended to the end of the row would be moved by every repo window
-# opened afterwards.
+# opened afterwards. The world here has the `edit` window's pane carrying NO role --
+# which is exactly what a `:qa` leaves behind, since the window dies with the editor.
+export EDITOR_ROLE=""
 : > "$TMUX_CALL_LOG"
 STUB_CWD=/tmp/fixture "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
 log_has 'new-window -n edit' && ok "with no editor anywhere, one is created" \
@@ -258,22 +207,12 @@ log_has 'move-window -a -s @9 -t @1' && ok "and it is placed immediately after m
 unset EDITOR_ROLE
 cp "$TMP/stub-full" "$TMP/bin/tmux"
 
-# --- 13. Enter's lookup prefers the view in YOUR OWN window ------------------------
-# The file you picked is already on screen in the split beside you, because every
-# view mirrors the same grid. Walking you to another window for it was the sharpest
-# regression the permanent split introduced on the Windows machine.
-: > "$TMUX_CALL_LOG"
-"$H/claude-open.sh" --origin %3 /tmp/fixture >/dev/null 2>&1
-log_has 'select-pane -t %4' && ok "with a view in the origin's window, that is what is focused" \
-                           || bad "the view beside the origin was not focused" "$(cat "$TMUX_CALL_LOG")"
-log_has 'select-pane -t %2' && bad "Enter walked to the edit window with the file already beside it" \
-                           || ok "and the edit window is not visited at all"
-
-# --- 14. without one, the editor itself is the answer ------------------------------
+# --- 14. with an editor, its pane is focused, and no second one is built -----------
 : > "$TMUX_CALL_LOG"
 "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
-log_has 'select-pane -t %2' && ok "a window with no view falls back to the one Neovim" \
-                           || bad "nothing was focused" "$(cat "$TMUX_CALL_LOG")"
+log_has 'select-window -t %2' && log_has 'select-pane -t %2' \
+  && ok "off the desktop the editor's pane is focused, window first" \
+  || bad "the editor's pane was not focused" "$(cat "$TMUX_CALL_LOG")"
 log_has 'new-window' && bad "a second editor was created while one was live" \
                      || ok "and no second editor is created"
 
@@ -282,20 +221,6 @@ log_has 'new-window' && bad "a second editor was created while one was live" \
   && ok "the origin pane and its window are recorded" \
   || bad "edit-origin is '$(cat "$HOME/.claude/status/edit-origin" 2>/dev/null)', expected %5|@4"
 
-# --- 16. Alt e in the view PUTS IT AWAY, and focuses before it zooms ---------------
-# Order matters: a zoom shows the ACTIVE pane, so zooming first would leave the
-# keyboard in a pane the window is hiding.
-: > "$TMUX_CALL_LOG"
-"$H/claude-edit-toggle.sh" %4 >/dev/null 2>&1
-log_has 'resize-pane -Z -t %3' && ok "Alt e in the view zooms the conversation" \
-                              || bad "the conversation was not zoomed" "$(cat "$TMUX_CALL_LOG")"
-sp=$(log_line 'select-pane -t %3'); rz=$(log_line 'resize-pane -Z -t %3')
-[ -n "$sp" ] && [ -n "$rz" ] && [ "$sp" -lt "$rz" ] \
-  && ok "and it focuses the conversation BEFORE zooming it" \
-  || bad "focus/zoom order is wrong (select-pane line $sp, resize line $rz)"
-log_has 'kill-pane' && bad "the view was closed rather than zoomed -- every other window's grid follows it down" \
-                    || ok "the view is zoomed away, never closed"
-
 # --- 17. Alt e in the edit window goes back where you came from --------------------
 : > "$TMUX_CALL_LOG"
 printf '%%5|@4' > "$HOME/.claude/status/edit-origin"
@@ -303,15 +228,226 @@ printf '%%5|@4' > "$HOME/.claude/status/edit-origin"
 log_has 'select-window -t %5' && log_has 'select-pane -t %5' \
   && ok "Alt e in the edit window returns to the recorded pane" \
   || bad "it did not go back" "$(cat "$TMUX_CALL_LOG")"
-log_has 'split-window' && bad "the return trip built a pane" || ok "and builds nothing on the way"
 
-# --- 18. Alt e on a conversation that already has a view just focuses it -----------
-: > "$TMUX_CALL_LOG"
+# --- 18. Alt e on a conversation brings the editor, and records the way back -------
+: > "$TMUX_CALL_LOG"; rm -f "$HOME/.claude/status/edit-origin"
 "$H/claude-edit-toggle.sh" %3 >/dev/null 2>&1
-log_has 'select-pane -t %4' && ok "Alt e on the conversation focuses the view beside it" \
-                            || bad "the view was not focused" "$(cat "$TMUX_CALL_LOG")"
-log_has 'split-window' && bad "a second view was built on top of the existing one" \
-                       || ok "and no second view is built"
+log_has 'select-pane -t %2' && ok "Alt e on a conversation focuses the editor" \
+                            || bad "the editor was not focused" "$(cat "$TMUX_CALL_LOG")"
+[ "$(cat "$HOME/.claude/status/edit-origin" 2>/dev/null)" = "%3|@3" ] \
+  && ok "and records the conversation it came from" \
+  || bad "edit-origin is '$(cat "$HOME/.claude/status/edit-origin" 2>/dev/null)', expected %3|@3"
+
+printf '\n\033[1mB2. the desktop: the editor is a window (README decision 24)\033[0m\n'
+
+desk_has()  { grep -qF -- "$1" "$DESK_CALL_LOG"; }
+desk_line() { grep -nF -- "$1" "$DESK_CALL_LOG" | head -1 | cut -d: -f1; }
+# tmux in window 40, focused, on space 1; the editor window 50; a browser. yabai's
+# JSON has more fields than these; the script reads only these.
+W_TERM='{"id":40,"app":"iTerm2","title":"tmux","space":1,"has-focus":true,"frame":{"w":1272.0},"split-child":"first_child"}'
+W_ED='{"id":50,"app":"iTerm2","title":"cockpit-editor","space":1,"has-focus":false,"frame":{"w":1272.0},"split-child":"second_child"}'
+W_WEB='{"id":7,"app":"Google Chrome","title":"cockpit-editor docs","space":1,"has-focus":false}'
+
+# --- 25. every check above ran with the gate shut --------------------------------
+[ -s "$DESK_CALL_LOG" ] \
+  && bad "the desktop was reached from a server that is not the user's own" "$(cat "$DESK_CALL_LOG")" \
+  || ok "sections A and B never reached yabai or osascript"
+
+export STUB_SOCKET="/private/tmp/tmux-$UID/default"
+
+# --- 26. a live editor window is focused, and nothing is opened -------------------
+: > "$TMUX_CALL_LOG"; : > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM,$W_ED,$W_WEB]" "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+[ "$(cat "$HOME/.claude/status/edit-term" 2>/dev/null)" = "40" ] \
+  && ok "the terminal the press came from is recorded for the way back" \
+  || bad "edit-term is '$(cat "$HOME/.claude/status/edit-term" 2>/dev/null)', expected 40"
+desk_has 'yabai -m window --focus 50' && ok "an open editor window is focused" \
+                                      || bad "the editor window was not focused" "$(cat "$DESK_CALL_LOG")"
+desk_has 'osascript' && bad "a second editor window was opened beside a live one" \
+                     || ok "and no window is opened"
+log_has 'select-pane' && bad "the tmux path ran as well" "$(cat "$TMUX_CALL_LOG")" \
+                      || ok "and no tmux pane is selected"
+
+# --- 27. the title is a prefix: iTerm2 appends the size during a resize -----------
+: > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM,${W_ED/cockpit-editor/cockpit-editor — 111✕77}]" \
+    "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+desk_has 'yabai -m window --focus 50' && ! desk_has 'osascript' \
+  && ok "a window mid-resize is still the editor" \
+  || bad "a resized title lost the window" "$(cat "$DESK_CALL_LOG")"
+
+# --- 28. no window: open one, east of the terminal, and move it if it strays -------
+# The insert has to come BEFORE the window exists: yabai spends it on the next
+# window to arrive in that space.
+: > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM,$W_WEB]" STUB_NEW_SPACE=2 "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+ins=$(desk_line 'yabai -m window 40 --insert east'); osa=$(desk_line 'osascript')
+[ -n "$ins" ] && [ -n "$osa" ] && [ "$ins" -lt "$osa" ] \
+  && ok "the terminal is told to take the next window east, before the window is opened" \
+  || bad "insert/open order is wrong (insert line $ins, osascript line $osa)" "$(cat "$DESK_CALL_LOG")"
+desk_has 'claude-edit-attach.sh' && ok "and the window runs the remote UI" \
+                                 || bad "the window was opened on some other command" "$(cat "$DESK_CALL_LOG")"
+desk_has 'yabai -m window 51 --space 1' && ok "a window that opened on another space is moved to the terminal's" \
+                                        || bad "the window was left on the space macOS picked" "$(cat "$DESK_CALL_LOG")"
+desk_has 'yabai -m window --focus 51' && ok "and the new window is focused" \
+                                      || bad "the new window was not focused" "$(cat "$DESK_CALL_LOG")"
+
+# --- 29. on the terminal's space already, it is not moved --------------------------
+: > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM]" STUB_NEW_SPACE=1 "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+desk_has ' --space ' && bad "a window already beside the terminal was moved" "$(cat "$DESK_CALL_LOG")" \
+                      || ok "a window that opened beside the terminal stays put"
+
+# --- 30. Alt e on the desktop goes to the window, not to a pane --------------------
+: > "$TMUX_CALL_LOG"; : > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM,$W_ED]" "$H/claude-edit-toggle.sh" %5 >/dev/null 2>&1
+desk_has 'yabai -m window --focus 50' && ok "Alt e on a conversation focuses the editor window" \
+                                      || bad "Alt e did not reach the editor window" "$(cat "$DESK_CALL_LOG")"
+log_has 'select-pane' && bad "Alt e also moved tmux into the headless editor's pane" "$(cat "$TMUX_CALL_LOG")" \
+                      || ok "and leaves tmux on the conversation"
+
+# --- 31. no editor at all: the server is built out of sight, the window opened ----
+export EDITOR_ROLE=""
+: > "$TMUX_CALL_LOG"; : > "$DESK_CALL_LOG"
+STUB_WINDOWS="[$W_TERM]" "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+log_has 'new-window -d -n edit' && ok "the headless server's tmux window is built without taking the screen" \
+                                || bad "the edit window was not built with -d" "$(cat "$TMUX_CALL_LOG")"
+desk_has 'osascript' && ok "and the editor window is opened for it" \
+                     || bad "the server was built and no window opened" "$(cat "$DESK_CALL_LOG")"
+unset EDITOR_ROLE STUB_SOCKET
+
+# --- 33. Alt e in the editor: back to the recorded terminal, or the first one -------
+: > "$DESK_CALL_LOG"; printf '40' > "$HOME/.claude/status/edit-term"
+STUB_WINDOWS="[$W_TERM,$W_ED]" "$H/claude-edit-back.sh"
+desk_has 'yabai -m window --focus 40' && ! desk_has 'query' \
+  && ok "the way back focuses the recorded terminal, with no scan" \
+  || bad "the recorded terminal was not focused directly" "$(cat "$DESK_CALL_LOG")"
+: > "$DESK_CALL_LOG"; printf '41' > "$HOME/.claude/status/edit-term"
+STUB_GONE=41 STUB_WINDOWS="[$W_ED,$W_TERM]" "$H/claude-edit-back.sh"
+desk_has 'yabai -m window --focus 40' \
+  && ok "a recorded terminal that has gone falls back to the iTerm2 window that is not the editor" \
+  || bad "the way back gave up when its record was stale" "$(cat "$DESK_CALL_LOG")"
+desk_has 'yabai -m window --focus 50' && bad "the way back focused the editor itself" \
+                                      || ok "and never the editor itself"
+
+# --- 34. the centre line on the desktop is yabai's ratio ---------------------------
+# README decision 26. The stub's terminal is 200 columns in 1272 points and the
+# editor is as wide again, so the pair is 400 columns: the clamp allows 30..80.
+export STUB_SOCKET="/private/tmp/tmux-$UID/default"
+DIVF="$HOME/.claude/status/divider"
+: > "$TMUX_CALL_LOG"; : > "$DESK_CALL_LOG"; printf '60' > "$DIVF"
+STUB_WINDOWS="[$W_TERM,$W_ED]" "$H/claude-divider.sh" right
+desk_has 'yabai -m window 40 --ratio abs:0.65' && ok "Alt . moves yabai's split, 60 -> 65" \
+  || bad "the split was not set to 0.65" "$(cat "$DESK_CALL_LOG")"
+[ "$(cat "$DIVF")" = "65" ] && ok "and the one stored percentage moves with it" \
+                            || bad "the stored target is $(cat "$DIVF"), expected 65"
+log_has 'resize-pane' && bad "the tmux views were resized as well" "$(cat "$TMUX_CALL_LOG")" \
+                      || ok "and no tmux pane is resized"
+
+# The windows swapped: the terminal is the second child, so its share is 1 - R.
+: > "$DESK_CALL_LOG"; printf '60' > "$DIVF"
+STUB_WINDOWS="[${W_TERM/first_child/second_child},${W_ED/second_child/first_child}]" "$H/claude-divider.sh" apply
+desk_has 'yabai -m window 40 --ratio abs:0.40' && ok "a terminal on the right of the split still gets its 60%" \
+  || bad "the ratio ignored which side the terminal is on" "$(cat "$DESK_CALL_LOG")"
+
+# ACROSS BOTH WINDOWS: the pair is 400 columns, so 65 -> 70 is allowed. Counting the
+# terminal's 200 alone would cap it at 65.
+: > "$DESK_CALL_LOG"; printf '65' > "$DIVF"
+STUB_WINDOWS="[$W_TERM,$W_ED]" "$H/claude-divider.sh" right
+desk_has 'yabai -m window 40 --ratio abs:0.70' \
+  && ok "the columns are counted across both windows, not the terminal's alone" \
+  || bad "the clamp measured the terminal alone (stored $(cat "$DIVF"))" "$(cat "$DESK_CALL_LOG")"
+
+# THE CLAMP COUNTS COLUMNS. An editor 0 points wide leaves 200 columns in all, where
+# the editor's 60-column floor caps Claude at 65%, not the 80% of the pair above.
+: > "$DESK_CALL_LOG"; printf '65' > "$DIVF"
+STUB_WINDOWS="[$W_TERM,${W_ED/1272.0/0}]" "$H/claude-divider.sh" right
+desk_has 'yabai -m window 40 --ratio abs:0.65' && [ "$(cat "$DIVF")" = "65" ] \
+  && ok "the clamp holds the editor's 60 columns, measured across both windows" \
+  || bad "the clamp let the line past the editor's floor (stored $(cat "$DIVF"))" "$(cat "$DESK_CALL_LOG")"
+
+# The editor on another space: there is no split between them, so no ratio.
+: > "$DESK_CALL_LOG"; printf '60' > "$DIVF"
+STUB_WINDOWS="[$W_TERM,${W_ED/\"space\":1/\"space\":2}]" "$H/claude-divider.sh" right
+desk_has ' --ratio ' && bad "a ratio was set between windows on different spaces" "$(cat "$DESK_CALL_LOG")" \
+                        || ok "an editor on another space leaves yabai's splits alone"
+
+# A window just opened lands on the stored line, not on yabai's 50/50.
+: > "$DESK_CALL_LOG"; printf '60' > "$DIVF"
+STUB_WINDOWS="[$W_TERM]" STUB_NEW_SPACE=1 "$H/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+osa=$(desk_line 'osascript'); rat=$(desk_line 'yabai -m window 40 --ratio abs:0.60')
+[ -n "$osa" ] && [ -n "$rat" ] && [ "$rat" -gt "$osa" ] \
+  && ok "a newly opened editor window is put on the stored centre line" \
+  || bad "the new window was left at yabai's split (osascript line $osa, ratio line $rat)" "$(cat "$DESK_CALL_LOG")"
+unset STUB_SOCKET
+printf '60' > "$DIVF"
+
+# --- 35. the editor follows the conversation (README decision 25) -----------------
+# A REAL Neovim, with the module preloaded as claude-edit.sh does it, so each check
+# reads the tabpage the editor is actually on rather than an argv.
+FS="$HOME/.claude/status/edit.sock"; rm -f "$FS"
+printf '%s' "$FS" > "$HOME/.claude/status/edit-sock"
+CLAUDE_NVIM_LUA="$REPO/nvim/lua/claude/init.lua" "$NVIM" -u NONE --headless --listen "$FS" \
+  --cmd "lua package.preload['claude'] = loadfile(vim.env.CLAUDE_NVIM_LUA)" >/dev/null 2>&1 &
+FPID=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -S "$FS" ] && break; sleep 0.5; done
+FR2="$TMP/follow"; mkdir -p "$FR2/alpha/.git" "$FR2/alpha/src/deep" "$FR2/beta/.git" "$FR2/plain"
+FR2R=$(cd "$FR2" && pwd -P)
+tabcwd() { "$NVIM" --headless --server "$FS" --remote-expr "getcwd(-1, tabpagenr())" 2>/dev/null; }
+SEQ="$TMP/follow.seq"; export STUB_FOLLOW_SEQ="$SEQ"
+seq_of() { : > "$SEQ"; for l in "$@"; do printf '%s\n' "$l" >> "$SEQ"; done; }
+start=$(tabcwd)
+
+# Not the user's server: nothing moves.
+seq_of "alpha${T}$FR2/alpha"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$start" ] && ok "a scratch server's window switch does not reach the editor" \
+                           || bad "the follower acted for a server that is not the user's" "$(tabcwd)"
+
+export STUB_SOCKET="/private/tmp/tmux-$UID/default"
+seq_of "alpha${T}$FR2/alpha/src/deep"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "switching to a window deep in a repo puts the editor on that repo" \
+                                || bad "the editor is on '$(tabcwd)', expected $FR2R/alpha"
+
+seq_of "main${T}$FR2/beta"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "the launcher window leaves the editor where it was" \
+                                || bad "switching to main moved the editor to '$(tabcwd)'"
+
+seq_of "notes${T}$FR2/plain"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "a window outside any repo leaves the editor where it was" \
+                                || bad "a non-repo window moved the editor to '$(tabcwd)'"
+
+# THE TRAILING EDGE: the window moved on while the first switch was in flight. The
+# follower's second look sees alpha, follows it, and its third sees alpha again and
+# stops. One round would have left the editor on beta.
+seq_of "beta${T}$FR2/beta" "alpha${T}$FR2/alpha" "alpha${T}$FR2/alpha"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "a window that moved during the switch is followed to where it settled" \
+                                || bad "the editor stopped at '$(tabcwd)', expected $FR2R/alpha"
+
+# THE LOCK EXITS: with another follower holding it, this one does nothing at all.
+mkdir -p "$HOME/.claude/status/locks/edit-follow"
+printf '%(%s)T\n' -1 > "$HOME/.claude/status/locks/edit-follow/born"
+seq_of "beta${T}$FR2/beta"
+"$H/claude-edit-follow.sh" '$0'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "a second follower exits while the first holds the lock" \
+                                || bad "a follower queued behind the lock and moved the editor to '$(tabcwd)'"
+rm -rf "$HOME/.claude/status/locks/edit-follow"
+
+# An argument tmux did not expand is refused, not guessed at.
+seq_of "beta${T}$FR2/beta"
+"$H/claude-edit-follow.sh" '#{session_id}'
+[ "$(tabcwd)" = "$FR2R/alpha" ] && ok "an unexpanded session id is refused" \
+                                || bad "a literal #{session_id} was acted on"
+unset STUB_SOCKET STUB_FOLLOW_SEQ
+kill "$FPID" 2>/dev/null; rm -f "$FS" "$HOME/.claude/status/edit-sock"
+cp "$TMP/stub-full" "$TMP/bin/tmux"
+ls "$HOME/.claude/status/locks" 2>/dev/null | grep -q . \
+  && bad "the desktop path left a lock behind" "$(ls "$HOME/.claude/status/locks")" \
+  || ok "the desktop path leaves no lock behind"
 
 # --- 19/20. the socket decision in claude-edit.sh ---------------------------------
 # The two halves of it are only observable by killing a real editor, so nvim is
@@ -319,6 +455,7 @@ log_has 'split-window' && bad "a second view was built on top of the existing on
 cat > "$TMP/bin/nvim" <<'NVSTUB'
 #!/opt/homebrew/bin/bash
 printf '%s\n' "$*" >> "$NVIM_CALL_LOG"
+printf 'env CLAUDE_EDIT_BACK=%s\n' "${CLAUDE_EDIT_BACK:-}" >> "$NVIM_CALL_LOG"
 # WHETHER THE FILE WAS STILL THERE WHEN WE WERE ASKED TO BIND is the only observable
 # form of "the stale one was cleared": the script removes its own socket on the way
 # out either way, so looking afterwards proves nothing.
@@ -348,6 +485,20 @@ grep -qF "listen $ESOCK absent" "$NVIM_CALL_LOG" \
   || bad "the editor bound the conventional socket with the corpse still in place" "$(cat "$NVIM_CALL_LOG")"
 grep -qF "set -p -t %3 @claude-role editor" "$TMUX_CALL_LOG" \
   && ok "the editor pane says what it is" || bad "the editor pane carries no role"
+# THE HOST DRAWS NOTHING, AND NAMES THE WINDOW (README decision 24). Matched on the
+# argv the stub logged, never on the script's text, which says both words in prose.
+grep -qE -- "^--headless --listen $ESOCK " "$NVIM_CALL_LOG" \
+  && ok "the editor server runs headless" \
+  || bad "the editor server draws a UI of its own" "$(cat "$NVIM_CALL_LOG")"
+grep -qF -- "-c set title titlestring=cockpit-editor" "$NVIM_CALL_LOG" \
+  && ok "and it titles the window yabai finds it by" \
+  || bad "the server sets no window title" "$(cat "$NVIM_CALL_LOG")"
+grep -qF -- "-c lua require('claude').desktop()" "$NVIM_CALL_LOG" \
+  && ok "and it maps the way back to the terminal after the user's config" \
+  || bad "the server never calls desktop(), so Alt e in the editor goes nowhere" "$(cat "$NVIM_CALL_LOG")"
+grep -qE "^env CLAUDE_EDIT_BACK=.*/claude-edit-back\.sh$" "$NVIM_CALL_LOG" \
+  && ok "and it tells the editor where the back script is" \
+  || bad "CLAUDE_EDIT_BACK is not set for the editor" "$(cat "$NVIM_CALL_LOG")"
 
 # LIVE: the probe answers, so something is behind it. NOT EVICTED -- sending :qa to a
 # socket we have not verified is a stranger's editor away.
@@ -411,11 +562,69 @@ back=$("$NVIM" --headless --server "$LSOCK" --remote-expr "getcwd(-1, tabpagenr(
 [ "$t3" -eq "$t2" ] && [ "$back" = "$FIXR/one" ] \
   && ok "coming back to a repo reuses its tabpage rather than making another" \
   || bad "tabpages $t2 -> $t3, now in '$back'"
+
+# --- 32. the way back: Alt e and Alt h, mapped after the user's config ------------
+# README decision 26. desktop() is called the way claude-edit.sh's -c calls it, with
+# the user's real config already loaded, so a map of theirs on the same key would
+# show here as the wrong description.
+"$NVIM" --headless --server "$LSOCK" --remote-expr "v:lua.require('claude').desktop()" >/dev/null 2>&1
+maps=""; foreign=0
+for m in n i t; do
+    for k in M-e M-h M-, M-.; do
+        d=$("$NVIM" --headless --server "$LSOCK" --remote-expr "get(maparg('<$k>', '$m', 0, 1), 'desc', '')" 2>/dev/null)
+        maps="$maps $m:$k=${d:-none}"
+        case "$d" in "claude: "*) ;; *) foreign=1 ;; esac
+    done
+done
+[ "$foreign" -eq 0 ] && ok "Alt e and Alt h are the cockpit's in normal, insert and terminal mode" \
+                     || bad "the way back is not mapped in every mode" "$maps"
+
+# The back script is a stub that logs; the server is told where it is the way
+# claude-edit.sh tells the real one, through the environment.
+printf '#!/opt/homebrew/bin/bash\nprintf "back\\n" >> "%s"\n' "$TMP/back.log" > "$TMP/back.sh"
+# The divider is found BESIDE the back script, so its stub goes in the same directory.
+printf '#!/opt/homebrew/bin/bash\nprintf "divider %%s\\n" "$1" >> "%s"\n' "$TMP/divider.log" > "$TMP/claude-divider.sh"
+chmod +x "$TMP/back.sh" "$TMP/claude-divider.sh"; : > "$TMP/back.log"; : > "$TMP/divider.log"
+"$NVIM" --headless --server "$LSOCK" --remote-expr \
+  "luaeval('(function() vim.env.CLAUDE_EDIT_BACK = _A; return 1 end)()', '$TMP/back.sh')" >/dev/null 2>&1
+backs() { local n; n=$(wc -l < "$TMP/back.log"); printf '%s' "${n// /}"; }
+wait_backs() {   # <count>: jobstart is detached, so wait for the stub, bounded
+    local i=0
+    while [ "$i" -lt 20 ] && [ "$(backs)" -lt "$1" ]; do sleep 0.1; i=$((i+1)); done
+}
+
+# One window: the leftmost, so Alt h crosses.
+"$NVIM" --headless --server "$LSOCK" --remote-expr "execute('only')" >/dev/null 2>&1
+r=$("$NVIM" --headless --server "$LSOCK" --remote-expr "v:lua.require('claude').left()" 2>/dev/null)
+wait_backs 1
+[ "$r" = "cross" ] && [ "$(backs)" -eq 1 ] \
+  && ok "Alt h in the leftmost window crosses to the terminal" \
+  || bad "Alt h at the edge did not cross (returned '$r', back script ran $(backs) times)"
+
+# Two windows, cursor in the right one: Alt h moves within nvim and crosses nothing.
+"$NVIM" --headless --server "$LSOCK" --remote-expr "execute('vsplit | wincmd l')" >/dev/null 2>&1
+r=$("$NVIM" --headless --server "$LSOCK" --remote-expr "v:lua.require('claude').left()" 2>/dev/null)
+sleep 0.5
+[ "$r" = "move" ] && [ "$(backs)" -eq 1 ] \
+  && ok "Alt h with a window to the left moves to it and stays in nvim" \
+  || bad "Alt h crossed with a window to its left (returned '$r', back script ran $(backs) times)"
+
+r=$("$NVIM" --headless --server "$LSOCK" --remote-expr "v:lua.require('claude').back()" 2>/dev/null)
+wait_backs 2
+[ "$(backs)" -eq 2 ] && ok "Alt e starts the back script" \
+                     || bad "Alt e did not start the back script (returned '$r')"
+"$NVIM" --headless --server "$LSOCK" --remote-expr "v:lua.require('claude').divider('right')" >/dev/null 2>&1
+i=0; while [ "$i" -lt 20 ] && ! grep -q . "$TMP/divider.log"; do sleep 0.1; i=$((i+1)); done
+[ "$(cat "$TMP/divider.log")" = "divider right" ] && ok "Alt . in the editor runs the divider beside the back script" \
+  || bad "the editor's Alt . did not reach the divider" "$(cat "$TMP/divider.log")"
 kill "$NVPID" 2>/dev/null; rm -f "$LSOCK"
 
-# --- 14. the view is a VIEW: two UIs, one grid, at min() --------------------------
-# This is what the whole global centre line rests on. Driven on a real tmux server,
-# in real panes, because a UI learns its size from the terminal it is attached to.
+# --- 14. two UIs, one grid, at min() --------------------------------------------
+# A measurement of nvim, not of this repo: README decision 24 rests on it. With a
+# second UI attached, the one grid shrinks to the smaller, which is why the editor
+# now has ONE UI (its own window) and a headless host. It used to justify the global
+# centre line across the side views. Driven on a real tmux server, in real panes,
+# because a UI learns its size from the terminal it is attached to.
 "$TM" -L "$SOCK" -f /dev/null new-session -d -s e -x 200 -y 50
 "$TM" -L "$SOCK" new-window -n host
 VSOCK="/tmp/cockpit-view-$$.sock"; rm -f "$VSOCK"
@@ -430,18 +639,18 @@ VPANE=$("$TM" -L "$SOCK" split-window -h -t repo -l 60 -P -F '#{pane_id}')
 sleep 3
 uis=$("$NVIM" --headless --server "$VSOCK" --remote-expr 'len(nvim_list_uis())' 2>/dev/null)
 cols_both=$("$NVIM" --headless --server "$VSOCK" --remote-expr '&columns' 2>/dev/null)
-[ "${uis:-0}" -eq 2 ] && ok "the split is a second UI of the one server, not a second editor" \
+[ "${uis:-0}" -eq 2 ] && ok "a second UI of one server is a UI, not a second editor" \
                       || bad "expected 2 UIs, got '$uis'"
 [ "${cols_alone:-0}" -eq 200 ] && [ "${cols_both:-0}" -eq 60 ] \
-  && ok "one grid at min() across UIs: 200 alone, 60 once a 60-column view attaches" \
+  && ok "one grid at min() across UIs: 200 alone, 60 once a 60-column UI attaches" \
   || bad "grid went $cols_alone -> $cols_both, expected 200 -> 60"
 # AND THE SHRINK IS NOT STICKY HERE, which is the whole reason there is no reaper and
 # no re-raise nudge in this tree. On the Windows machine closing the narrow UI
 # re-raised nothing.
 "$TM" -L "$SOCK" kill-pane -t "$VPANE" 2>/dev/null; sleep 2
 cols_after=$("$NVIM" --headless --server "$VSOCK" --remote-expr '&columns' 2>/dev/null)
-[ "${cols_after:-0}" -eq 200 ] && ok "closing the view re-raises the grid on its own -- no nudge needed" \
-                               || bad "the grid stayed at $cols_after after the view closed"
+[ "${cols_after:-0}" -eq 200 ] && ok "closing the second UI re-raises the grid on its own -- no nudge needed" \
+                               || bad "the grid stayed at $cols_after after the second UI closed"
 rm -f "$VSOCK"
 
 # --- 15. a stale socket file is removed; a live one is never evicted ---------------
@@ -495,7 +704,6 @@ done
   || bad "no client attached -- the rest of this section proves nothing"
 "$TM" -L "$SOCK2" new-window -n repo1 -c "$FR"
 CONV=$("$TM" -L "$SOCK2" display -p -t repo1 '#{pane_id}')
-RWIN=$("$TM" -L "$SOCK2" display -p -t repo1 '#{window_id}')
 run_in_pane() { "$TM" -L "$SOCK2" send-keys -t "$CONV" "$*" Enter; }
 wait_for() {   # <seconds> <format> <pattern>
     local n="$1" fmt="$2" pat="$3" i=0
@@ -530,38 +738,13 @@ done
 [ "$opened" = "a.txt" ] && ok "the file is open in the editor the first time, with no RPC round trip" \
                         || bad "the editor shows '$opened', expected a.txt"
 
-# --- 23. and now the split: a second UI of that same server ------------------------
-run_in_pane "'$REPO/claude/hooks/claude-split.sh' $RWIN"
-if wait_for 25 '#{@claude-role}' 'editor-view'; then
-    ok "the conversation window gets its view"
-else
-    bad "no view appeared" "$("$TM" -L "$SOCK2" list-panes -a -F '#{window_name} [#{@claude-role}]' 2>/dev/null)"
-fi
-VW=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
-    VW=$("$TM" -L "$SOCK2" list-panes -t "$RWIN" -F '#{pane_width} #{@claude-role}' | awk '$2=="editor-view"{print $1}')
-    [ -n "$VW" ] && break; sleep 1
-done
-# 200 columns, one to the border, 60% of 200 to Claude: the editor gets 79.
-[ "${VW:-0}" -eq 79 ] && ok "and it arrives on the stored centre line (79 of 200), not at tmux's 50/50" \
-                      || bad "the view is $VW columns wide, expected 79"
-uis=""
-for i in 1 2 3 4 5 6 7 8 9 10; do
-    uis=$("$NVIM" --headless --server "$ESOCK2" --remote-expr 'len(nvim_list_uis())' 2>/dev/null)
-    [ "${uis:-0}" -ge 2 ] && break; sleep 1
-done
-[ "${uis:-0}" -eq 2 ] && ok "the view attached to the one Neovim -- two UIs, not two editors" \
-                      || bad "the server reports ${uis:-0} UIs, expected 2"
-
-# --- 24. Alt e in the view puts it away, and the view survives it ------------------
-VPANE2=$("$TM" -L "$SOCK2" list-panes -t "$RWIN" -F '#{pane_id} #{@claude-role}' | awk '$2=="editor-view"{print $1}')
-run_in_pane "'$REPO/claude/hooks/claude-edit-toggle.sh' $VPANE2"
-sleep 2
-z=$("$TM" -L "$SOCK2" display -p -t "$RWIN" '#{window_zoomed_flag}')
-[ "$z" = "1" ] && ok "Alt e in the view zooms the conversation" || bad "the window is not zoomed (flag $z)"
-still=$("$TM" -L "$SOCK2" list-panes -t "$RWIN" -F '#{@claude-role}' | grep -c editor-view)
-[ "$still" -eq 1 ] && ok "and the view is still there behind the zoom, keeping its size" \
-                   || bad "the view was closed -- every other window's grid would follow it down"
+# --- 23. the rebuilt editor is headless, and a scratch server opens no window -----
+# README decision 24: the host draws nothing, and the editor's window is opened only
+# for the user's own server. So on this scratch server the server exists and no UI is
+# attached to it at all.
+uis=$("$NVIM" --headless --server "$ESOCK2" --remote-expr 'len(nvim_list_uis())' 2>/dev/null)
+[ "$uis" = "0" ] && ok "the editor built on a scratch server is headless, with no window attached" \
+                 || bad "the server reports '${uis}' UIs, expected 0"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
