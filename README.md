@@ -172,14 +172,15 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     overlap silently takes a key from tmux. Ctrl-Opt needs nothing extra and survives
     Jump Desktop from the iPad, where iPadOS takes many Cmd chords.
 18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
-19. **SIP is partly off, for yabai's scripting addition, AND THE ADDITION DOES NOT
-    LOAD.** Reversed on 2026-09-28; it was "SIP stays on". `csrutil enable --without
-    fs --without debug --without nvram` plus the `-arm64e_preview_abi` boot argument,
-    per yabai's wiki (MANUAL-TEST Round 6a, with the undo). Both are in effect:
-    `csrutil status` reads "unknown (Custom Configuration)" with filesystem, debugging
-    and NVRAM protections disabled, and `sysctl kern.bootargs` shows the flag. The
+19. **SIP is partly off, for yabai's scripting addition, and the addition loads ONLY
+    AFTER `yabai/patch-sa-abi.sh`.** Reversed on 2026-09-28; it was "SIP stays on".
+    `csrutil enable --without fs --without debug --without nvram` plus the
+    `-arm64e_preview_abi` boot argument, per yabai's wiki (MANUAL-TEST Round 6a, with
+    the undo). Both are in effect: `csrutil status` reads "unknown (Custom
+    Configuration)" with filesystem, debugging and NVRAM protections disabled, and
+    `sysctl kern.bootargs` shows the flag. The
     sudoers rule works (`sudo -n yabai --load-sa` asks for no password).
-    **But every injection fails**, in `/tmp/yabai_mk.err.log`:
+    **But every injection failed** until 2026-09-30, in `/tmp/yabai_mk.err.log`:
     `could not spawn remote thread: (os/kern) protection failure` /
     `scripting-addition failed to inject payload into Dock.app!`. Measured
     2026-09-28 on macOS 15.7.4 with yabai 7.1.25, the latest; `killall Dock` (which
@@ -190,11 +191,19 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     space --focus 2` switched space with the injection failing, so Ctrl-Opt-Shift-N
     following its window and a click on the bar switching space do not depend on it.
     An earlier version of this entry credited both to the addition; that was wrong.
-    Next step: yabai's GitHub issues for that error on macOS 15.7. The sudoers rule
+    The fix is at the end of this entry. The sudoers rule
     is pinned to yabai's SHA-256, so every `brew upgrade yabai` needs Round 6a step 5
     re-run. No preflight check can see a stale rule: the file is root-only, and
     `sudo -n -l` approves any path for an admin account, so a check built on it
     passes regardless (tried 2026-09-28).
+    **Fixed 2026-09-30:** the osax loader's arm64e slice is pointer-auth ABI v1 (caps
+    `0x81`), Dock.app is v0 (`0x80`), and the kernel refuses v1 code into a v0
+    process. Measured with `otool -f` on the loader and `otool -h` on the Dock.
+    `yabai/patch-sa-abi.sh` changes the byte to `0x80` and re-signs
+    (yabai issue #2686). After it, `sudo yabai --load-sa` injects and `yabai -m window
+    --opacity 0.9` returns 0, so window dimming works. `--load-sa` puts back an
+    unpatched loader whenever yabai's version changes, so **every `brew upgrade yabai`
+    needs the patch re-run** as well as the sudoers rule.
 20. **The mouse modifier is ctrl.** yabai takes modifier+click for itself: cmd would
     cost Cmd-click in the browser and iTerm, alt would cost iTerm's cursor move and
     block select, and the Keychron's Fn never reaches macOS at all.
@@ -830,11 +839,9 @@ and running. The threads left open, in the order they matter:
 
 1. **`yabai/yabairc`'s 5-point gaps are the user's own change** (from 2 and 1), made
    live on 2026-09-28 and committed with this list. Keep them.
-2. **yabai's scripting addition does not load** (decision 19 has the evidence). The
-   opacity block in yabairc (inactive windows at 0.90) is inert until it does. The
-   next step is yabai's GitHub issues for `(os/kern) protection failure` on macOS
-   15.7. Nothing else here depends on the addition, because space focus works
-   without it.
+2. **Every `brew upgrade yabai` needs two things re-run** by hand, in a real pane:
+   MANUAL-TEST Round 6a step 5 (the sudoers hash) and `sudo yabai/patch-sa-abi.sh &&
+   sudo yabai --load-sa` (decision 19). Until both are done, window dimming stops.
 3. **Borders, for the user to choose.** With the gap at 5 there is room to outline
    inactive windows. Proposed: the focused window's border at 3pt `CT_BLUE`, and the
    others at 2pt `CT_BORDER` in place of today's transparent colour. `bordersrc` and

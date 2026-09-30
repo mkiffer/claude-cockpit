@@ -46,10 +46,10 @@ $Y -m config window_gap             5
 $Y -m config external_bar           all:28:0
 
 # --- opacity ----------------------------------------------------------------------
-# Every window but the focused one is dimmed. NOT WORKING YET: this needs the scripting
-# addition, and the addition does not load on this Mac (README decision 19). yabai
-# accepts these lines and does nothing with them until it does. No fade: a duration
-# above 0 animates every focus change.
+# Every window but the focused one is dimmed. This needs the scripting addition, which
+# on this Mac loads only after patch-sa-abi.sh (README decision 19) -- so after every
+# `brew upgrade yabai` these lines silently do nothing until it is re-run. No fade: a
+# duration above 0 animates every focus change.
 $Y -m config window_opacity           on
 $Y -m config active_window_opacity    1.0
 $Y -m config normal_window_opacity    0.90

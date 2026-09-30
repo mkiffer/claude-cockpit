@@ -339,16 +339,21 @@ Then, in a session here:
        ```
        echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 /opt/homebrew/bin/yabai | cut -d " " -f 1) /opt/homebrew/bin/yabai --load-sa" | sudo tee /private/etc/sudoers.d/yabai
        ```
-6. [ ] yabairc tries to load the addition, and **every attempt fails** with
-       `(os/kern) protection failure` in `/tmp/yabai_mk.err.log` (README decision 19,
-       2026-09-28). Tick this when `yabai -m window --opacity 0.9` stops answering
-       "an error with the scripting-addition". `yabai -m space --focus 2` switched
-       space and the bar followed, but that works without the addition.
+6. [ ] The addition loads. Without step 6a every attempt fails with
+       `(os/kern) protection failure` in `/tmp/yabai_mk.err.log` (README decision 19).
+       6a, in a real pane, and again after every `brew upgrade yabai`:
+       ```
+       sudo ~/projects/claude-cockpit/yabai/patch-sa-abi.sh && sudo yabai --load-sa
+       ```
+       Then `yabai -m window --opacity 0.9` returns 0 rather than "an error with the
+       scripting-addition", and unfocused windows are dimmed. Both confirmed on
+       2026-09-30 ("it works"); the box is the user's.
 7. [ ] Ctrl-Opt-Shift-2 sends a window to space 2 and goes with it; a click on a
        space number in the bar switches to it. Both need a real key or a real click.
 
 To undo it: steps 1–2 with plain `csrutil enable`, then `sudo nvram -d boot-args` and
-`sudo rm /private/etc/sudoers.d/yabai`. An Apple Store repair also re-enables SIP.
+`sudo rm /private/etc/sudoers.d/yabai`, and `sudo rm -rf /Library/ScriptingAdditions/yabai.osax`
+for the patched loader. An Apple Store repair also re-enables SIP.
 
 ## Rolling back
 
