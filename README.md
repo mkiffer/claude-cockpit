@@ -304,6 +304,35 @@ window was closed afterwards.
   All of it worked without the scripting addition. Confirmed by `screencapture -x`.
 
 ## Conflicts with the handoff, found on this machine
+### Settled 2026-10-03: the keys sheet
+
+27. **`Ctrl-Opt-/` shows every window-management chord in a panel in the middle of
+    the screen, from any app,** with no terminal open (the user's case: in Chrome,
+    and the resize keys forgotten). The same chord, any key, a click, or switching
+    away closes it, and so does 120s without any of those. `/` is the `?` key.
+    - **Nothing on it is typed twice.** `skhd/keys-sheet.sh` reads the chords from
+      `skhdrc` at every press, the mouse from `yabairc`'s `mouse_modifier`, and
+      Ctrl-1..N from macOS's own hotkey plist. What it adds is the English for each
+      yabai command; a command it has no English for shows as `? <command>`, and
+      preflight 4c fails on that and on any chord the sheet drops.
+    - **The window is JXA, `osascript -l JavaScript skhd/keys-panel.js`:** a Cocoa
+      panel, accessory policy (no Dock icon), on every space including full-screen
+      ones. yabai does not see it, so it is not tiled. It needs nothing installed or
+      built. `skhd/keys.sh` is the toggle, a `mkdir` lock that exits, and a
+      `gtimeout 130` backstop.
+    - **`$.NSEventMaskAny` is a trap.** The bridge gives it as the string
+      `"9223372036854775807"`, which becomes 2^63 as a double, a mask matching no
+      event. The first build's loop received nothing, not even its own activation,
+      and so never got the keyboard. That looked exactly like macOS 14's activation
+      rules refusing a background process, and an applet launched with `open` was
+      tried before the constant was looked at. `Number.MAX_SAFE_INTEGER` is the mask.
+      The bridge also has no `initWithString:` for `NSAttributedString` here; the
+      panel styles an `NSTextView` by range instead.
+    - **skhd had stopped reloading.** The instance running since 2026-09-28 never
+      picked up the new line, and `skhd --reload` answered `could not open pid-file`.
+      `skhd --restart-service` fixed it. If an skhdrc edit does nothing, restart
+      the service.
+
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
 in `~/projects/terminalSetup/DESIGN.md` (see its 2026-09-06 addendum).

@@ -626,6 +626,17 @@ skhd running, and skhd needs Accessibility, a click in System Settings.
 skips, and the rig reports that as WRONG, correctly.
 
 ---
+### 2026-10-03 — 4c, the keys sheet
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| every chord has English | skhdrc `-m space --rotate 90` → `-m space --mirror y-axis` | `keys sheet has no English for: yabai -m space --mirror y-axis` |
+| no chord dropped | keys-sheet.sh `0x2C) printf '/' ;;` → `0x2C) ;;` | `keys sheet shows 25 of skhdrc's 26 chords` |
+
+The second one drops a single key, not every key. A check that only noticed an
+empty sheet would pass it. Both are rows in `tests/mutation-test.sh` (`keys-raw`,
+`keys-drop`).
+
 
 ## 2026-09-27 — preflight 4d, the bar
 

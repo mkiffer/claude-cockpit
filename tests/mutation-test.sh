@@ -93,6 +93,14 @@ mut yabai-mouse preflight.sh yabai/yabairc \
 mut yabai-layout preflight.sh yabai/yabairc \
     'config layout                 bsp' 'config layout                 float' \
     "yabai's live layout is"
+# The keys sheet: a chord whose command has no English, and one chord dropped (its
+# key glyph lost, so one row is a key short).
+mut keys-raw preflight.sh skhd/skhdrc \
+    '-m space --rotate 90' '-m space --mirror y-axis' \
+    'keys sheet has no English for'
+mut keys-drop preflight.sh skhd/keys-sheet.sh \
+    "0x2C) printf '/' ;;" '0x2C) ;;' \
+    'keys sheet shows'
 
 # The bar (preflight 4d). The baseline needs sketchybar running.
 mut sb-poll preflight.sh sketchybar/sketchybarrc \

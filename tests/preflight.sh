@@ -404,6 +404,22 @@ else
                    || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
 fi
 
+    # The keys sheet (Ctrl-Opt-/, skhd/keys.sh) is read FROM skhdrc, so it cannot list
+    # a chord that is gone. What it can do is drop one, or show one as a raw command
+    # because keys-sheet.sh's table has no English for it ("? " rows). Only skhdrc's
+    # rows are counted: the macOS and mouse sections are pointed at nothing.
+    sheet=$(KEYS_HOTKEYS=/nonexistent KEYS_YABAIRC=/nonexistent \
+            gtimeout 5 "$REPO/skhd/keys-sheet.sh" 2>&1)
+    shown=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" { n += split($3, k, " ") } END { print n + 0 }')
+    raw=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" && $4 ~ /^\? / { print $4 }' | head -1)
+    if [ "$shown" -ne "$nb" ]; then
+        bad "keys sheet shows $shown of skhdrc's $nb chords" "skhd/keys-sheet.sh"
+    elif [ -n "$raw" ]; then
+        bad "keys sheet has no English for: ${raw#\? }" "add it to describe() in skhd/keys-sheet.sh"
+    else
+        ok "keys sheet: all $nb skhd chords, each described"
+    fi
+
 # --- 4d. the bar is event-driven ----------------------------------------------------
 #
 # sketchybar runs a script per item per update_freq seconds, forever: a timer in a

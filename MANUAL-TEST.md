@@ -312,6 +312,11 @@ To undo it: `rm ~/.config/yabai ~/.config/skhd`, then `skhd --stop-service` and
 `yabai --restart-service`, which leaves yabai floating everything, as before.
 
 ## Round 6a — SIP off, for yabai's scripting addition
+- [ ] From Chrome, with no terminal in front, `Ctrl-Opt-/` shows the keys sheet in
+      the middle of the screen, and `Esc` closes it (README decision 27). On
+      2026-10-03 this passed through skhd with chords sent by `osascript` System
+      Events from a Claude Code pane, so on this Mac that route does reach skhd.
+      This step is for a real keyboard, and for the iPad.
 
 Decided 2026-09-28, reversing decision 19. Steps are yabai's wiki's for Apple Silicon
 on macOS 13 and later, checked the same day against yabai v7.1.25 on macOS 15.7.4.

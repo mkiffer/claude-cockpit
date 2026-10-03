@@ -69,3 +69,8 @@ ctrl + alt + shift - 5 : /opt/homebrew/bin/yabai -m window --space 5; /opt/homeb
 # --- yabai itself --------------------------------------------------------------------
 # Re-runs yabai/yabairc.
 ctrl + alt + shift - r : /opt/homebrew/bin/yabai --restart-service
+
+# / is the ? key: this file as a sheet in the middle of the screen, from any app, and
+# the same chord closes it. keys.sh; keys-sheet.sh reads the chords FROM this file, so
+# there is no second list to keep in step. 0x2C is /.
+ctrl + alt - 0x2C : $HOME/.config/skhd/keys.sh
