@@ -180,6 +180,10 @@ still has no creator"), so the first press is also the test of the creation path
       nothing on Ctrl is bound at the multiplexer, which is the whole reason for it.
 - [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt ?`** menu, and running
       them from there does the same thing as the key.
+- [ ] **`Shift Enter` adds a newline in Claude Code's prompt** and does not submit,
+      after a fresh `tmux attach` and a Claude started since. `Enter` alone still
+      submits, and `Shift Enter` at a zsh prompt behaves like `Enter`. Try it from
+      the iPad too, because Jump Desktop may not forward Shift on Return.
 
 ## Round 5 — theme
 
