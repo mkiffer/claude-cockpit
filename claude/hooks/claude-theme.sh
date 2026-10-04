@@ -25,6 +25,7 @@
 #   * fleet bar          claude/hooks/claude-fleet-update.sh   (sources nothing)
 #   * review preview     claude/hooks/claude-diff-preview.sh   (delta flags)
 #   * Claude Code TUI    claude/themes/outback-dusk.json
+#   * btop               btop/themes/outback-dusk.theme
 # sketchybar/sketchybarrc and borders/bordersrc SOURCE this file (preflight 4d, 4e).
 #
 # TWO ENTRIES CAME OFF THAT LIST IN PHASE 5, for opposite reasons.

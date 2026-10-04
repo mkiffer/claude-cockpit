@@ -22,5 +22,5 @@
 argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
 
 /opt/homebrew/bin/borders style=round width=2.0 hidpi=on \
-    active_color="$(argb "$CT_BLUE")" \
+    active_color="$(argb "$CT_ORANGE")" \
     inactive_color="$(argb "$CT_BORDER" 00)"

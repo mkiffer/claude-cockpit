@@ -52,6 +52,8 @@ describe() {
     local c="$1" y
     y="${c%%;*}"
     case "$y" in
+        *"window --close"*)          printf 'close window' ;;
+        *"window --focus "*"space --focus "*) printf 'focus window, else space' ;;
         *"window --focus "*)         printf 'focus window' ;;
         *"window --swap "*)          printf 'swap with neighbour' ;;
         *"window --warp "*)          printf 'warp (re-split there)' ;;
@@ -63,8 +65,12 @@ describe() {
         *"--toggle split"*)          printf 'side-by-side ⇄ stacked' ;;
         *"space --rotate"*)          printf 'rotate layout 90°' ;;
         *"window --space "*)         printf 'send window to space, follow' ;;
+        *"to-space.sh "*)            printf 'send window to space, follow' ;;
         *"--restart-service"*)       printf 'restart yabai' ;;
         *"keys.sh"*)                 printf 'this sheet' ;;
+        *"plain-window.sh"*)         printf 'new plain terminal' ;;
+        *"btop-window.sh"*)         printf 'btop' ;;
+        *"/usr/bin/open -a "*)       y="${y#*open -a }"; y="${y//\"/}"; printf '%s' "$y" ;;
         *)                           printf "? %s" "${c#/opt/homebrew/bin/}" ;;
     esac
 }

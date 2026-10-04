@@ -25,10 +25,13 @@
 # (README decision 21). Binding it below would put two global grabs on one chord.
 
 # --- focus, swap, warp: the same hjkl as tmux, one modifier over ------------------
-ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west
+# h and l fall through to the space beside when no window is that way: the edge of a
+# space, or an empty one. Needs the scripting addition (yabairc), measured loaded
+# 2026-10-04; past the last space it does nothing. j and k have no space to fall to.
+ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west || /opt/homebrew/bin/yabai -m space --focus prev
 ctrl + alt - j : /opt/homebrew/bin/yabai -m window --focus south
 ctrl + alt - k : /opt/homebrew/bin/yabai -m window --focus north
-ctrl + alt - l : /opt/homebrew/bin/yabai -m window --focus east
+ctrl + alt - l : /opt/homebrew/bin/yabai -m window --focus east || /opt/homebrew/bin/yabai -m space --focus next
 
 # swap trades places with the neighbour; warp re-splits the tree to put it there.
 ctrl + alt + shift - h : /opt/homebrew/bin/yabai -m window --swap west
@@ -55,16 +58,37 @@ ctrl + alt - t : /opt/homebrew/bin/yabai -m window --toggle float --grid 6:6:1:1
 ctrl + alt - e : /opt/homebrew/bin/yabai -m window --toggle split
 ctrl + alt - r : /opt/homebrew/bin/yabai -m space --rotate 90
 
+# x closes the focused window: its close button, so the app asks first if it would.
+# Closing the cockpit's iTerm window only detaches tmux; the session lives on.
+ctrl + alt - x : /opt/homebrew/bin/yabai -m window --close
+
 # --- spaces ------------------------------------------------------------------------
-# Sends the window to space N and follows it there. The following is the scripting
-# addition's (yabairc); without it loaded the focus fails and the window still moves.
-# The trigger is for the bar: nothing in macOS or yabai announces that a window
-# changed space, so its "this space has windows" dot would lag until the next event.
-ctrl + alt + shift - 1 : /opt/homebrew/bin/yabai -m window --space 1; /opt/homebrew/bin/yabai -m space --focus 1; /opt/homebrew/bin/sketchybar --trigger windows_changed
-ctrl + alt + shift - 2 : /opt/homebrew/bin/yabai -m window --space 2; /opt/homebrew/bin/yabai -m space --focus 2; /opt/homebrew/bin/sketchybar --trigger windows_changed
-ctrl + alt + shift - 3 : /opt/homebrew/bin/yabai -m window --space 3; /opt/homebrew/bin/yabai -m space --focus 3; /opt/homebrew/bin/sketchybar --trigger windows_changed
-ctrl + alt + shift - 4 : /opt/homebrew/bin/yabai -m window --space 4; /opt/homebrew/bin/yabai -m space --focus 4; /opt/homebrew/bin/sketchybar --trigger windows_changed
-ctrl + alt + shift - 5 : /opt/homebrew/bin/yabai -m window --space 5; /opt/homebrew/bin/yabai -m space --focus 5; /opt/homebrew/bin/sketchybar --trigger windows_changed
+# Sends the window to space N and follows it there (to-space.sh, which says how, and
+# logs each press). Ctrl-Opt, not Ctrl-Opt-Shift: three modifiers and a number row was
+# too far a reach (asked 2026-10-04). Ctrl-N alone is macOS's own "go to space N".
+ctrl + alt - 1 : $HOME/.config/skhd/to-space.sh 1
+ctrl + alt - 2 : $HOME/.config/skhd/to-space.sh 2
+ctrl + alt - 3 : $HOME/.config/skhd/to-space.sh 3
+ctrl + alt - 4 : $HOME/.config/skhd/to-space.sh 4
+ctrl + alt - 5 : $HOME/.config/skhd/to-space.sh 5
+
+# --- apps --------------------------------------------------------------------------
+# `open -a` focuses the app if it is running and launches it if not, so a second press
+# does nothing new. If its window is on another space, macOS goes to that space.
+# b browser, c Claude, v VPN, w Windows, s settings, i iTerm (whose first window is
+# the cockpit: iterm/cockpit-window.sh). The names are the .app bundles' in
+# /Applications; a wrong one makes `open` fail with nothing on screen.
+ctrl + alt - b : /usr/bin/open -a "Google Chrome"
+ctrl + alt - c : /usr/bin/open -a "Claude"
+ctrl + alt - s : /usr/bin/open -a "System Settings"
+ctrl + alt - i : /usr/bin/open -a "iTerm"
+
+# A plain shell in a new iTerm2 window, never the cockpit (plain-window.sh).
+# Cmd-N in iTerm gives the cockpit when no window shows it (iterm/cockpit-window.sh).
+ctrl + alt - return : $HOME/.config/skhd/plain-window.sh
+
+# btop: focuses its window if one is open, else opens it (btop-window.sh). m monitor.
+ctrl + alt - m : $HOME/.config/skhd/btop-window.sh
 
 # --- yabai itself --------------------------------------------------------------------
 # Re-runs yabai/yabairc.

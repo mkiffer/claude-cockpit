@@ -19,6 +19,7 @@ re-run, and its own breakages are at the end of this file.
 | the bar is a `cat` | `status-right` → `#(bash ~/x.sh)` | `status-right runs bash` |
 | Alt-arrows left free | append `bind -n M-Up select-pane -U` | `1 Alt-arrow bindings would be dead inside Claude Code` |
 | one palette | `#6f9ef2` → `#6f9ef3` in tmux.conf | `has #6f9ef3, which is not in claude-theme.sh` |
+| one palette, btop | `cpu_box` `#4a4566` → `#4a4567` in btop/themes/outback-dusk.theme | `has #4a4567, which is not in claude-theme.sh` |
 | the prefix is ours | `prefix M-Space` → `C-b` | `prefix is C-b, expected M-Space` |
 | every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/claude-theme.sh` |
 | no Pre/PostToolUse | write a settings.json containing `PreToolUse` | `PreToolUse hook is registered` |
@@ -625,7 +626,6 @@ skhd running, and skhd needs Accessibility, a click in System Settings.
 `yabai-layout` also needs yabai running: with it stopped the check
 skips, and the rig reports that as WRONG, correctly.
 
----
 ### 2026-10-03 — 4c, the keys sheet
 
 | Check | Mutation | Failure seen |
@@ -637,6 +637,21 @@ The second one drops a single key, not every key. A check that only noticed an
 empty sheet would pass it. Both are rows in `tests/mutation-test.sh` (`keys-raw`,
 `keys-drop`).
 
+### 2026-10-04 — 1b, the iTerm2 profile, and the app keys
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the profile runs the window script | none needed: the live profile still ran `/opt/homebrew/bin/tmux new -A -s claude` | `iTerm2 profile 'Claude Copilot' runs '/opt/homebrew/bin/tmux new -A -s claude', not the cockpit's window script` |
+| ... and the script it names exists | a copy of the plist, `Command` → `/nope/iterm/cockpit-window.sh`, via `PREFLIGHT_ITERM_PLIST` | `... runs /nope/iterm/cockpit-window.sh, which is not an executable file` |
+| every app chord has English | keys-sheet.sh `*"/usr/bin/open -a "*)` → `*"/usr/bin/open -a XX"*)` | `keys sheet has no English for: /usr/bin/open -a "Google Chrome"` |
+
+The first row is the bug the check was written for, seen live before the fix. The same
+plist copy with `Command` set to the real script passed, so the check can pass. 1b reads
+iTerm's plist, which the rig's scratch copy does not contain, so neither 1b row is in
+`tests/mutation-test.sh`; the third is (`keys-app`). Until the profile is switched, 1b
+is red, and so is every preflight baseline in the rig.
+
+---
 
 ## 2026-09-27 — preflight 4d, the bar
 
@@ -694,7 +709,7 @@ if it ever returns.
 | Check | Mutation | Failure seen |
 |---|---|---|
 | borders by absolute path | `/opt/homebrew/bin/borders style=round` → `borders style=round` | `borders/bordersrc calls borders relative to PATH` |
-| colours from the palette | `active_color="$(argb "$CT_BLUE")"` → `active_color=0xff6f9ef2` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
+| colours from the palette | `active_color="$(argb "$CT_ORANGE")"` → `active_color=0xfff5993f` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
 
 Rows in `tests/mutation-test.sh` (`borders-relpath`, `borders-hex`). The baseline needs
 borders running.

@@ -1,0 +1,73 @@
+# Outback Dusk for btop. Every hex here is a CT_ colour from
+# claude/hooks/claude-theme.sh, and tests/preflight.sh section 4 fails on any that
+# is not -- this file restates the palette because btop cannot source a bash file.
+# Linked live as ~/.config/btop/themes by install.sh; picked by `color_theme` in
+# ~/.config/btop/btop.conf, which is btop's own file (it rewrites it on exit).
+
+# CT_BG, CT_FG
+theme[main_bg]="#211f30"
+theme[main_fg]="#ecdfc8"
+theme[title]="#ecdfc8"
+
+# Keyboard-shortcut letters: CT_BLUE, the focus colour, as fzf's hl uses it
+theme[hi_fg]="#6f9ef2"
+
+# Selected process row: CT_SELECTION under CT_FG
+theme[selected_bg]="#4a3f6e"
+theme[selected_fg]="#ecdfc8"
+
+# CT_COMMENT: text nobody needs to read
+theme[inactive_fg]="#645e82"
+
+# Graph labels (CT_FG_DARK) and the empty part of meters (CT_BG_HL)
+theme[graph_text]="#c8bba4"
+theme[meter_bg]="#2c2940"
+
+# Mini cpu graphs and detail text: CT_CYAN, info
+theme[proc_misc]="#76c3db"
+
+# Box outlines: CT_BORDER, as tmux's unfocused pane frame
+theme[cpu_box]="#4a4566"
+theme[mem_box]="#4a4566"
+theme[net_box]="#4a4566"
+theme[proc_box]="#4a4566"
+theme[div_line]="#4a4566"
+
+# Load gradients: eucalyptus, wattle, red cliffs
+theme[temp_start]="#a6c06a"
+theme[temp_mid]="#f2c94c"
+theme[temp_end]="#e5634d"
+
+theme[cpu_start]="#a6c06a"
+theme[cpu_mid]="#f2c94c"
+theme[cpu_end]="#e5634d"
+
+theme[used_start]="#f2c94c"
+theme[used_mid]="#f5993f"
+theme[used_end]="#e5634d"
+
+theme[process_start]="#a6c06a"
+theme[process_mid]="#f2c94c"
+theme[process_end]="#e5634d"
+
+# Capacity gradients: river and sky
+theme[free_start]="#5fa89a"
+theme[free_mid]="#76c3db"
+theme[free_end]="#6f9ef2"
+
+theme[cached_start]="#6f9ef2"
+theme[cached_mid]="#bc9ae8"
+theme[cached_end]="#ec7f9c"
+
+theme[available_start]="#5fa89a"
+theme[available_mid]="#a6c06a"
+theme[available_end]="#f2c94c"
+
+# Network: down is the river, up is the cloud edges
+theme[download_start]="#5fa89a"
+theme[download_mid]="#76c3db"
+theme[download_end]="#6f9ef2"
+
+theme[upload_start]="#bc9ae8"
+theme[upload_mid]="#ec7f9c"
+theme[upload_end]="#f5993f"

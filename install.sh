@@ -99,5 +99,9 @@ link yabai                         ~/.config/yabai
 link skhd                          ~/.config/skhd
 link sketchybar                    ~/.config/sketchybar
 link borders                       ~/.config/borders
+# btop: the THEMES directory only. btop.conf is btop's own file -- it rewrites it
+# on every exit, so a link would have btop writing into the repo.
+mkdir -p ~/.config/btop
+link btop/themes                    ~/.config/btop/themes
 
 printf '\n  Then: bash tests/preflight.sh\n\n'

@@ -63,6 +63,45 @@ else
     bad "CaskaydiaCove Nerd Font not installed" "brew install --cask font-caskaydia-cove-nerd-font"
 fi
 
+# --- 1b. the iTerm2 profile command ------------------------------------------------
+# The one link into this repo that lives in another app's plist (MANUAL-TEST Round
+# 0), and the one that went unset: decision 9 was written for weeks while the profile
+# still ran `tmux new -A -s claude`, so every second window mirrored the first. The
+# DEFAULT profile is the one Cmd-N, the Dock and plain-window.sh all use.
+# PlistBuddy reads the file iTerm last saved; a change made in its UI lands there
+# within a second or two.
+sect "1b. iTerm2"
+# The path is matched by its tail, not against $REPO: tests/mutation-test.sh runs
+# this from a scratch copy, and the profile names the real checkout.
+IPL="${PREFLIGHT_ITERM_PLIST:-$HOME/Library/Preferences/com.googlecode.iterm2.plist}"
+PB=/usr/libexec/PlistBuddy
+want="$REPO/iterm/cockpit-window.sh"
+if [ ! -r "$IPL" ] || [ ! -x "$PB" ]; then
+    skip "no iTerm2 preferences to read"
+else
+    dg=$("$PB" -c 'Print :"Default Bookmark Guid"' "$IPL" 2>/dev/null)
+    i=0; icmd=""; iname=""
+    while g=$("$PB" -c "Print ':New Bookmarks:$i:Guid'" "$IPL" 2>/dev/null); do
+        if [ "$g" = "$dg" ]; then
+            iname=$("$PB" -c "Print ':New Bookmarks:$i:Name'" "$IPL" 2>/dev/null)
+            icust=$("$PB" -c "Print ':New Bookmarks:$i:Custom Command'" "$IPL" 2>/dev/null)
+            icmd=$("$PB" -c "Print ':New Bookmarks:$i:Command'" "$IPL" 2>/dev/null)
+            break
+        fi
+        i=$((i+1))
+    done
+    if [ -z "$iname" ]; then
+        bad "iTerm2: no profile matches the default GUID $dg"
+    elif [ "$icust" != Yes ] || [ "${icmd%/iterm/cockpit-window.sh}" = "$icmd" ]; then
+        bad "iTerm2 profile '$iname' runs '${icmd:-its login shell}', not the cockpit's window script" \
+            "iTerm2 Settings -> Profiles -> $iname -> General -> Command: pick Command, enter $want"
+    elif [ ! -x "$icmd" ]; then
+        bad "iTerm2 profile '$iname' runs $icmd, which is not an executable file"
+    else
+        ok "iTerm2 profile '$iname' runs iterm/cockpit-window.sh"
+    fi
+fi
+
 # --- 2. every script parses -----------------------------------------------------
 sect "2. every script parses"
 
@@ -233,7 +272,8 @@ else
     # hexes is a check that cannot fail.
     for carrier in tmux/tmux.conf \
                    claude/hooks/claude-fleet-update.sh \
-                   claude/hooks/claude-diff-preview.sh; do
+                   claude/hooks/claude-diff-preview.sh \
+                   btop/themes/outback-dusk.theme; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
         stray=0
@@ -402,7 +442,6 @@ else
     fi
     pgrep -xq skhd && ok "skhd is running" \
                    || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
-fi
 
     # The keys sheet (Ctrl-Opt-/, skhd/keys.sh) is read FROM skhdrc, so it cannot list
     # a chord that is gone. What it can do is drop one, or show one as a raw command
@@ -419,6 +458,7 @@ fi
     else
         ok "keys sheet: all $nb skhd chords, each described"
     fi
+fi
 
 # --- 4d. the bar is event-driven ----------------------------------------------------
 #

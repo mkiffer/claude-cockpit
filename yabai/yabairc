@@ -9,7 +9,7 @@
 #
 # SIP IS PARTLY OFF, so yabai's scripting addition can load (README decision 19,
 # reversed 2026-09-28; MANUAL-TEST Round 6a has the steps and the undo). The addition
-# is what lets yabai focus and create spaces, and so what lets Ctrl-Opt-Shift-N follow
+# is what lets yabai focus and create spaces, and so what lets Ctrl-Opt-N follow
 # the window it moves and a click on the bar switch space. macOS's own Ctrl-1..9 still
 # switch too.
 
@@ -35,11 +35,11 @@ $Y -m config auto_balance           off
 # Gaps are in points, and the 5K panel draws two pixels to a point. 5 since
 # 2026-09-28 (it was 2 and 1): a visible gutter, and room for a border outside each
 # window without it overlapping the neighbour's (borders/bordersrc).
-$Y -m config top_padding            5
-$Y -m config bottom_padding         5
-$Y -m config left_padding           5
-$Y -m config right_padding          5
-$Y -m config window_gap             5
+$Y -m config top_padding            10
+$Y -m config bottom_padding         10
+$Y -m config left_padding           10
+$Y -m config right_padding          10
+$Y -m config window_gap             10
 
 # The top 28 points are sketchybar's (sketchybar/sketchybarrc, HEIGHT). all: every
 # display; 28 at the top, 0 at the bottom. Preflight 4d holds the two numbers equal.

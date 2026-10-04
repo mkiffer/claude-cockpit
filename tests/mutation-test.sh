@@ -101,6 +101,10 @@ mut keys-raw preflight.sh skhd/skhdrc \
 mut keys-drop preflight.sh skhd/keys-sheet.sh \
     "0x2C) printf '/' ;;" '0x2C) ;;' \
     'keys sheet shows'
+# The app keys (decision 28): every `open -a` chord is named by the app it opens.
+mut keys-app preflight.sh skhd/keys-sheet.sh \
+    '*"/usr/bin/open -a "*)' '*"/usr/bin/open -a XX"*)' \
+    'keys sheet has no English for'
 
 # The bar (preflight 4d). The baseline needs sketchybar running.
 mut sb-poll preflight.sh sketchybar/sketchybarrc \

@@ -126,14 +126,15 @@ Windows**, under Status, is ordered to match.
 8. **Converge on Windows' behaviour, not its mechanisms.** A key or a picker should
    behave the same on both machines; how it is built stays tmux-native. The **Not
    ported** list under Catching up with Windows stands as written.
-9. **Every session boots the system, and a second iTerm2 window is a grouped
-   session.** The profile command becomes one script. With no `claude` session it
-   creates one and boots `main` (the launcher) and `edit` (the one Neovim). With a
-   `claude` that nobody is attached to it attaches and boots nothing. With a client
-   already attached it makes a session grouped with `claude` (`new-session -t`,
-   `destroy-unattached on`): the same windows and panes, but its own current window,
-   and it goes when its iTerm2 window closes. Still **no `session-created` hook**, for
-   the reason in **What still has no creator**. This ends the mirrored second window.
+9. **Every session boots the system, and a second iTerm2 window is a plain shell.**
+   The profile command becomes one script, `iterm/cockpit-window.sh`. With no `claude`
+   session it creates one. With a `claude` that nobody is attached to it attaches.
+   With a client already attached it is a login shell with no tmux at all.
+   *Amended 2026-10-04 (decision 28):* this said a grouped session, and that was
+   never built. The user chose a plain terminal instead. Booting `main` and `edit`
+   on create is still unbuilt (**What still has no creator**). Still **no
+   `session-created` hook**, for the reason given there. This ends the mirrored
+   second window.
 10. **The state record's tag is the server, not the session: `#{pid}.#{start_time}`.**
     Forced by 9. Measured 2026-09-27 on a `-f /dev/null` scratch server: a grouped
     session reports the same `#{pid}` and `#{start_time}` as `claude` and a different
@@ -188,7 +189,7 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     answers "an error with the scripting-addition", so window dimming is inert.
     **`--load-sa` exited 0 the first time and had not worked**, so its exit code is
     not evidence. And **space focus works WITHOUT the addition** here: `yabai -m
-    space --focus 2` switched space with the injection failing, so Ctrl-Opt-Shift-N
+    space --focus 2` switched space with the injection failing, so Ctrl-Opt-N
     following its window and a click on the bar switching space do not depend on it.
     An earlier version of this entry credited both to the addition; that was wrong.
     The fix is at the end of this entry. The sudoers rule
@@ -234,7 +235,7 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     macOS has no setting for other apps' title bars. The tools that recolour them
     inject code into every app, and even with SIP off (19) they break on most macOS
     updates, so they were passed over. JankyBorders
-    (`borders/bordersrc`) draws a 2pt `CT_BLUE` border round the focused window in any
+    (`borders/bordersrc`) draws a 2pt `CT_ORANGE` border round the focused window in any
     app. Other windows get a transparent one, because a border is drawn outside the
     window and yabai's window_gap was 1, so borders on every window would overlap.
     The gap has been 5 since 2026-09-28, so that reason is gone; see Status. The
@@ -252,8 +253,9 @@ between them from the one stored percentage, with the same column clamp. A windo
 switch in tmux puts the editor on that window's repo (`claude-edit-follow.sh`, on
 `session-window-changed`). The side views, `claude-split.sh` and the tmux half of
 the divider are gone. The first real `Alt e` took 3.9s from nothing to the
-dashboard, tiled east of tmux. **Not yet pressed by a human:** `Alt e`, `Alt h`,
-`Alt ,` and `Alt .` inside the editor, and a real window switch following.
+dashboard, tiled east of tmux. **The Alt keys were confirmed by the user on
+2026-09-30** ("alt commands work"). A real tmux window switch moving the editor has
+not been reported either way.
 
 24. **The editor is an iTerm2 window, and the views beside each conversation go.** One
     Neovim still, one tabpage per repo, but its server runs `--headless --listen` in
@@ -303,7 +305,6 @@ window was closed afterwards.
   and nvim resized with it. `yabai -m window --focus <tmux>` took the keyboard back.
   All of it worked without the scripting addition. Confirmed by `screencapture -x`.
 
-## Conflicts with the handoff, found on this machine
 ### Settled 2026-10-03: the keys sheet
 
 27. **`Ctrl-Opt-/` shows every window-management chord in a panel in the middle of
@@ -333,6 +334,34 @@ window was closed afterwards.
       `skhd --restart-service` fixed it. If an skhdrc edit does nothing, restart
       the service.
 
+### Settled 2026-10-04: app keys and the second window
+
+28. **A second iTerm2 window is plain zsh, and the apps have Ctrl-Opt keys.** Asked
+    by the user, who chose every option below in an interview.
+    - **The mirror was the profile command, not tmux.** The *Claude Copilot*
+      profile still ran `tmux new -A -s claude`, so every window attached the same
+      session. It now runs `iterm/cockpit-window.sh` (decision 9 as amended).
+      Preflight 1b reads the default profile's command out of iTerm's plist,
+      because this went unset for weeks while decision 9 described the fix.
+    - **`display-message -t '=claude'` is a trap.** It takes a *pane* target.
+      Measured on 3.5a with `claude` attached, it printed an empty line and exited
+      0. Read as "nobody attached", that would have given the mirror back.
+      `=claude:` prints `1`. A scratch server confirmed the other two branches.
+      app or launches it, and goes to its space if it is elsewhere. No yabai rule
+      pins any of them. `Return` opens a plain iTerm window from any app
+      (`skhd/plain-window.sh`), and never the cockpit, even when the cockpit has no
+      window. It took 0.3s here, and a `mkdir` lock that exits keeps a held chord to
+      one window.
+    - **Send-to-space is Ctrl-Opt-N, not Ctrl-Opt-Shift-N,** because the user found
+      three modifiers and a number too far a reach. They also reported that the old
+      binding moved the window and did not follow it. That could not be reproduced:
+      from a shell, and through `zsh -c` with launchd's bare environment, the same
+      line followed every time, with the moved window focused. So `skhd/to-space.sh`
+      follows twice over (space focus, then the window by id) and logs every press
+      to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
+      is the evidence; read that log before guessing.**
+
+## Conflicts with the handoff, found on this machine
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
 in `~/projects/terminalSetup/DESIGN.md` (see its 2026-09-06 addendum).
@@ -721,8 +750,9 @@ the rows it would show.
 
 ## What still has no creator
 
-**Nothing builds `main` or `edit` at session start.** iTerm2 runs `tmux new -A -s
-claude` and window 1 is a plain shell; the launcher's `CLAUDE_LAUNCHER_STARTUP=1`
+**Nothing builds `main` or `edit` at session start.** iTerm2 runs
+`iterm/cockpit-window.sh`, which creates `claude` with `tmux new -A` and window 1 is a
+plain shell; the launcher's `CLAUDE_LAUNCHER_STARTUP=1`
 dashboard and the `edit` window both exist but nothing invokes them. Every path
 through the editor creates the `edit` window on demand and places it after `main`, so
 this costs one extra `Alt e` on a fresh session rather than a missing feature.
@@ -789,6 +819,12 @@ as a tokyonight style called `outback`, so every plugin's highlights are derived
 this palette. The file is theirs and nothing in the repo installs it. Keep those
 assignments one per line, or nvim quietly falls back to tokyonight storm.
 `CT_PINK` (keywords) and `CT_TEAL` (hints) were added to the palette for it.
+
+**btop** has `btop/themes/outback-dusk.theme`, which uses only palette hexes, so preflight
+section 4 checks it like tmux.conf. `install.sh` links the *themes directory*, not
+`btop.conf`: btop rewrites its config on every exit, so a linked config would mean btop
+writing into the repo. The one line that selects the theme, `color_theme =
+"outback-dusk"`, lives in the user's `~/.config/btop/btop.conf`.
 
 The bright variants are the base colours lifted toward white. Black is darker than the
 background so that an ANSI-black cell still reads as a cell.
@@ -872,7 +908,7 @@ and running. The threads left open, in the order they matter:
    MANUAL-TEST Round 6a step 5 (the sudoers hash) and `sudo yabai/patch-sa-abi.sh &&
    sudo yabai --load-sa` (decision 19). Until both are done, window dimming stops.
 3. **Borders, for the user to choose.** With the gap at 5 there is room to outline
-   inactive windows. Proposed: the focused window's border at 3pt `CT_BLUE`, and the
+   inactive windows. Proposed: the focused window's border at 3pt `CT_ORANGE`, and the
    others at 2pt `CT_BORDER` in place of today's transparent colour. `bordersrc` and
    decision 23 say why it was transparent. Show a screenshot before committing.
 4. **Theme changes need the bar and borders restarted.** Both read the palette only at
@@ -886,20 +922,19 @@ and running. The threads left open, in the order they matter:
    `~/Library/Application Support/Code/User/settings.json` is the user's own, like
    `~/.config/nvim`, and nothing was written. **Ask before editing it.** Colour
    overrides there would be one more copy of the palette, which preflight cannot see.
-6. **MANUAL-TEST Round 6a step 7 is unticked.** Ctrl-Opt-Shift-N following its window,
+6. **MANUAL-TEST Round 6a step 7 is unticked.** Ctrl-Opt-N following its window,
    and a click on a space in the bar, both need a real key and a real click.
    Screenshots work: `screencapture -x` after the user granted Screen Recording on
    2026-09-28.
 7. **The editor's window (decisions 24–26), open threads.**
-   - **Keys a human has not pressed yet:** `Alt e`, `Alt h`, `Alt ,` and `Alt .` inside
-     the editor, and a real tmux window switch moving the editor's tabpage. Each is
-     checked by `tests/editor-test.sh` against a real nvim and a stubbed yabai; none
-     has been felt.
-   - **MANUAL-TEST Round 3b and 3c describe the side views**, which are gone: the view
-     beside the conversation, the zoom, "every window at once", and "every view is
-     listed" in doctor. Line 141's `pkill -9 -f 'nvim --listen'` **no longer matches**,
-     because the server's command line is now `nvim --headless --listen`. That file is
-     the user's; it has not been edited here.
+   - **The Alt keys work**, reported by the user on 2026-09-30. **Still unreported:**
+     a real tmux window switch moving the editor's tabpage (`claude-edit-follow.sh`),
+     which is checked only against a real nvim and a stubbed tmux.
+   - **MANUAL-TEST Round 3b was rewritten for the window on 2026-09-30**, at the
+     user's request ("update docs as required"), and Round 3c's four lines that
+     assumed the editor beside Claude in tmux were adjusted. The rude-kill step now
+     reads `pkill -9 -f 'nvim --headless --listen'`: the old pattern stopped matching
+     when the server went headless. No box was ticked; that is the user's.
    - **The window uses iTerm2's default profile** with its command replaced. A
      dedicated profile, with its own title bar and colours, was mentioned and not made.
    - **The column total is read before the window opens**, because tmux is half as
@@ -978,7 +1013,9 @@ from is kept in brackets, because the Windows records are cited by it.
    (`history/2026-09-11-shared-pipe-record.md`). That is why the creator is the
    profile command and not a `session-created` hook, and why item 6 comes first.
    Closes **What still has no creator**; `MANUAL-TEST` Round 0's command line changes
-   with it.
+   with it. **Half done 2026-10-04 (decision 28):** the profile command is
+   `iterm/cockpit-window.sh`, and a second window is a plain shell, not a grouped
+   session. Booting `main` and `edit` on create is still to do.
 8. **The pickers are modal** (was 6; `7912260`; Windows `README.md`, *The pickers are
    modal*; decision 11). A picker opens in NORMAL mode: `hjkl` move and open, `i` or
    `/` start filtering, `g`/`G`, `d`/`u`, `q` closes, `space` marks in the review

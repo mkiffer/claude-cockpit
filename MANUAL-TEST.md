@@ -41,7 +41,15 @@ to tell "this is broken" from "this state is stale".
       you ever want Alt-arrows. (This config deliberately binds none — Claude Code
       uses `Alt Up`/`Alt Down` itself.)
 - [x] **Profiles → Text → Font: CaskaydiaCove Nerd Font**, ~12–13pt on Retina.
-- [x] **Profiles → General → Command:** `/opt/homebrew/bin/tmux new -A -s claude`
+- [ ] **Profiles → General → Command:** pick *Command* and enter
+      `/Users/mk/projects/claude-cockpit/iterm/cockpit-window.sh` (was
+      `/opt/homebrew/bin/tmux new -A -s claude` until 2026-10-04; that attached
+      every window to the same session, so a second window mirrored the first).
+      Preflight 1b reads it back. Then, with the cockpit open, **Cmd-N** gives a
+      plain `zsh` window, and after closing the cockpit's window **Cmd-N**
+      reattaches it.
+      and System Settings forward, launching any that are not running.
+      **Ctrl-Opt-Return** opens a plain terminal from any app.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
       Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
@@ -109,55 +117,60 @@ without a keyboard". Only the physical keyboard is left.
 
 ## Round 3b — the editor
 
-Nothing here creates the `edit` window at session start yet (see README, "What
-still has no creator"), so the first press is also the test of the creation path.
+Since 2026-09-29 the editor is an iTerm2 window of its own, titled `cockpit-editor`,
+tiled by yabai beside the tmux window (README decisions 24–26). The Neovim behind it
+runs headless in tmux's `edit` window, which shows only a notice. Nothing creates
+that at session start yet (see README, "What still has no creator"), so the first
+press is also the test of the creation path.
 
-- [ ] In a repo window with `claude` running, **`Alt e`** → an `edit` window appears
-      holding one Neovim, and an editor **view** opens beside the conversation. The
-      keyboard ends up in the view. The `edit` window sits immediately after `main`.
-- [ ] **`Alt e`** again → the editor goes away and the conversation fills the window.
-      It is a **zoom**: `tmux display -p '#{window_zoomed_flag}'` says `1`, and the
-      view pane is still in `list-panes`. If the view was *closed*, that is the bug
-      this shape exists to avoid.
-- [ ] **`Alt e`** once more → back in the editor, unzoomed, same buffers.
-- [ ] Open a second repo window and press `Alt e` there. **Both views are the same
-      Neovim**: `:tabs` in either lists both repos, and `nvim_list_uis()` reports
-      three UIs (the `edit` window plus two views).
-- [ ] **`Alt ,`** twice → the centre line moves left in **every** window at once, not
-      just the one you are in. `Alt .` walks it back.
+- [ ] In a repo window, **`Alt e`** → a window titled `cockpit-editor` opens **east of
+      tmux, on tmux's space**, on the stored split (not yabai's 50/50), showing that
+      repo, with the keyboard in it. tmux stays on the conversation; an `edit` window
+      appears immediately after `main`, holding the notice.
+- [ ] Inside the editor, **`Alt e`** → back to the tmux window.
+- [ ] Inside the editor, **`Alt h`** from the leftmost split → back to tmux. With a
+      `:vsplit` and the cursor in the right-hand split, `Alt h` moves to the left split
+      first and stays in nvim.
+- [ ] **`Alt e`** in tmux again → the same window comes forward. No second window.
+- [ ] Switch tmux to a window in **another repo** (`Alt Space Tab`, or a click on the
+      status bar) → the editor switches to that repo's tabpage, and the keyboard stays
+      in tmux. `:tabs` lists both repos.
+- [ ] **`Alt ,`** twice, in tmux or in the editor → the split between the two windows
+      moves left. `Alt .` walks it back.
 - [ ] Keep pressing `Alt .`: it stops with Claude at 110 content columns. Keep
       pressing `Alt ,`: it stops with the editor at 60. Neither key ever leaves the
-      editor at a width that makes Claude Code's diff panel disappear.
-- [ ] Open a **third** repo window while the line is off its default → its view
-      arrives already on the current target, not at tmux's 50/50.
+      terminal at a width that makes Claude Code's diff panel disappear.
+- [ ] **Close the editor window** (`⌘W`) → then `Alt e`: a fresh window, **same
+      buffers**. The window is only a screen; the server lives in tmux.
 - [ ] In the `edit` window, **`Alt e`** → back to the pane you last came from.
-- [ ] **`:qa` in the editor** → the `edit` window and *every* view close together.
-      Then `Alt e` in a repo window rebuilds all of it: the editor, and a fresh view
-      beside that conversation. *This is the case that was unrecoverable on the
-      Windows machine — if the second press does nothing, the no-editor gate in
-      `claude-split.sh` has regressed.*
-- [ ] `bash tests/doctor.sh` → under **the editor**, the socket reads `answering`,
-      the centre percentage matches what you set, and every view is listed.
-- [ ] Kill the editor rudely (`pkill -9 -f 'nvim --listen'`), then `Alt e`. Doctor
-      should have said `STALE` in between, and the press should still bring an editor
-      back — the stale socket is cleared rather than worked around.
+- [ ] **`:qa` in the editor** → the window and the `edit` window both close. Then
+      `Alt e` in a repo window rebuilds both. *This is the case that was
+      unrecoverable on the Windows machine — if the second press does nothing, the
+      no-editor path in `claude-open.sh` has regressed.*
+- [ ] `bash tests/doctor.sh` → under **the editor**, the socket reads `answering`, the
+      centre percentage matches what you set, and a `window` line gives its id, space
+      and size.
+- [ ] Kill the editor rudely (`pkill -9 -f 'nvim --headless --listen'`), then `Alt e`.
+      Doctor should have said `STALE` in between, and the press should still bring an
+      editor back — the stale socket is cleared rather than worked around.
 
 ## Round 3c — the review panel
 
-- [ ] In a dirty repo, **`Alt d`** → a popup covering **Claude's pane exactly**, with
-      the editor still readable beside it. Not the whole window, and not half of it.
+- [ ] In a dirty repo, **`Alt d`** → a popup covering **Claude's pane exactly**; the
+      editor's window stays readable beside it.
 - [ ] The list shows tracked changes first, then untracked, and the preview renders a
       delta diff of whichever row the cursor is on.
 - [ ] Move the cursor onto an **untracked** file → its whole contents render as an
       added diff. (`git diff HEAD` cannot see an untracked file at all; if this pane
       is blank, the status is not reaching the preview.)
-- [ ] **`Alt ,` twice, then `Alt d`** → the panel is narrower, because it is the pane
-      and the pane is the centre line. Nothing in this repo stores the panel's width.
+- [ ] **`Alt ,` twice, then `Alt d`** → the panel is narrower, because it is the pane,
+      and yabai's split sets the pane's width. Nothing in this repo stores the panel's
+      width.
 - [ ] **`Alt d` again** closes it. So does **Esc**.
 - [ ] **Tab** three rows, **Enter** → the popup closes, the three files are in the
       editor in the order you marked them, the first one on screen, and the keyboard
-      is in the editor.
-- [ ] **`Alt e`** → back to the conversation you started from.
+      is in the editor's window.
+- [ ] **`Alt e`** in the editor → back to the conversation you started from.
 - [ ] **`ctrl-a`** marks the lot; **`ctrl-r`** re-reads the list after you change a
       file in another window.
 - [ ] In a **clean** repo: "No changes in <repo>", and any key re-checks rather than
@@ -175,15 +188,15 @@ still has no creator"), so the first press is also the test of the creation path
       `d` detach, `n` the resize table, `r` reload.
 - [ ] **Nothing on Ctrl reaches tmux.** Inside Claude Code, `Ctrl b`, `Ctrl s`,
       `Ctrl o`, `Ctrl h` all behave as the application expects.
-- [ ] `Ctrl n` / `Ctrl p` move the cursor inside every picker.
-- [ ] **`Ctrl s` saves in Neovim**, in the view as well as in the `edit` window —
-      nothing on Ctrl is bound at the multiplexer, which is the whole reason for it.
-- [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt ?`** menu, and running
-      them from there does the same thing as the key.
 - [ ] **`Shift Enter` adds a newline in Claude Code's prompt** and does not submit,
       after a fresh `tmux attach` and a Claude started since. `Enter` alone still
       submits, and `Shift Enter` at a zsh prompt behaves like `Enter`. Try it from
       the iPad too, because Jump Desktop may not forward Shift on Return.
+- [ ] `Ctrl n` / `Ctrl p` move the cursor inside every picker.
+- [ ] **`Ctrl s` saves in Neovim**, in the editor's window — nothing on Ctrl is bound
+      at the multiplexer, which is the whole reason for it.
+- [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt ?`** menu, and running
+      them from there does the same thing as the key.
 
 ## Round 5 — theme
 
@@ -307,16 +320,16 @@ worth opening for a test. So this one is by hand.
       taken them; preflight 4c checks the file, and this checks the keyboard.
 - [ ] `Ctrl-Opt-f` fills the screen and returns; Ctrl-drag moves a window.
 - [ ] The same from the iPad over Jump Desktop.
-
-To undo it: `rm ~/.config/yabai ~/.config/skhd`, then `skhd --stop-service` and
-`yabai --restart-service`, which leaves yabai floating everything, as before.
-
-## Round 6a — SIP off, for yabai's scripting addition
 - [ ] From Chrome, with no terminal in front, `Ctrl-Opt-/` shows the keys sheet in
       the middle of the screen, and `Esc` closes it (README decision 27). On
       2026-10-03 this passed through skhd with chords sent by `osascript` System
       Events from a Claude Code pane, so on this Mac that route does reach skhd.
       This step is for a real keyboard, and for the iPad.
+
+To undo it: `rm ~/.config/yabai ~/.config/skhd`, then `skhd --stop-service` and
+`yabai --restart-service`, which leaves yabai floating everything, as before.
+
+## Round 6a — SIP off, for yabai's scripting addition
 
 Decided 2026-09-28, reversing decision 19. Steps are yabai's wiki's for Apple Silicon
 on macOS 13 and later, checked the same day against yabai v7.1.25 on macOS 15.7.4.
@@ -357,7 +370,7 @@ Then, in a session here:
        Then `yabai -m window --opacity 0.9` returns 0 rather than "an error with the
        scripting-addition", and unfocused windows are dimmed. Both confirmed on
        2026-09-30 ("it works"); the box is the user's.
-7. [ ] Ctrl-Opt-Shift-2 sends a window to space 2 and goes with it; a click on a
+7. [ ] Ctrl-Opt-2 (Ctrl-Opt-Shift-2 until 2026-10-04) sends a window to space 2 and goes with it; a click on a
        space number in the bar switches to it. Both need a real key or a real click.
 
 To undo it: steps 1–2 with plain `csrutil enable`, then `sudo nvram -d boot-args` and
