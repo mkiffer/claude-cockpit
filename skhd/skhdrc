@@ -58,6 +58,9 @@ ctrl + alt - t : /opt/homebrew/bin/yabai -m window --toggle float --grid 6:6:1:1
 ctrl + alt - e : /opt/homebrew/bin/yabai -m window --toggle split
 ctrl + alt - r : /opt/homebrew/bin/yabai -m space --rotate 90
 
+# g flips the gaps between large (the desk) and small (the iPad), gaps.sh.
+ctrl + alt - g : $HOME/.config/skhd/gaps.sh
+
 # x closes the focused window: its close button, so the app asks first if it would.
 # Closing the cockpit's iTerm window only detaches tmux; the session lives on.
 ctrl + alt - x : /opt/homebrew/bin/yabai -m window --close

@@ -50,6 +50,7 @@ to tell "this is broken" from "this state is stale".
       reattaches it.
       and System Settings forward, launching any that are not running.
       **Ctrl-Opt-Return** opens a plain terminal from any app.
+      **Ctrl-Opt-G** flips the window gaps between large and small, and back.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
       Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters

@@ -360,6 +360,11 @@ window was closed afterwards.
       follows twice over (space focus, then the window by id) and logs every press
       to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
       is the evidence; read that log before guessing.**
+    - **Ctrl-Opt-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05).
+      10 suits the desk monitor, while 5 suits the same screen scaled onto the iPad
+      through Jump Desktop. A key rather than a detector, because the Mac shows one
+      display either way. It reads the current size back from yabai, so there is no
+      state file to drift, and a yabai restart goes back to yabairc's 10.
 
 ## Conflicts with the handoff, found on this machine
 
