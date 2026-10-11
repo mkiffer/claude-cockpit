@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# CTRL-OPT-G (skhdrc): the window gaps, large <-> small.
+# OPT-SHIFT-G (skhdrc): the window gaps, large <-> small.
 #
 #   gaps.sh            flip between LARGE and SMALL
 #

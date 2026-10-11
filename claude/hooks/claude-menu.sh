@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# Alt ? -- every binding, grouped NAVIGATION / TOGGLES / MODES, where Enter RUNS
+# Alt / -- every binding, grouped NAVIGATION / TOGGLES / MODES, where Enter RUNS
 # the action rather than just describing it, so it stays useful as a launcher after
 # you have memorised the keys.
 #

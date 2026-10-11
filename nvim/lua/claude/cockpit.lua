@@ -41,7 +41,7 @@ local M = {}
 M.reserved = {
     'M-Space',  -- the prefix
     'M-h', 'M-l', 'M-j', 'M-k',   -- pane focus, or cross to the next window
-    'M-a', 'M-s', 'M-?',          -- switcher, launcher, menu
+    'M-a', 'M-s', 'M-/',          -- switcher, launcher, menu
     'M-d',                        -- the review panel
     'M-e',                        -- the editor toggle
     'M-.', 'M-,',                 -- the divider

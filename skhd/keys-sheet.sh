@@ -77,7 +77,7 @@ describe() {
 }
 
 # Rows with the same modifiers and description become one row, keys side by side:
-# the four focus chords are "⌃⌥ h j k l", not four lines. In skhdrc's order.
+# the four focus chords are "⌥⇧ h j k l", not four lines. In skhdrc's order.
 emit_skhd() {
     local line lhs cmd mods key desc id
     local -a order=()

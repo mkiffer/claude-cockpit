@@ -9,7 +9,7 @@
 #
 # SIP IS PARTLY OFF, so yabai's scripting addition can load (README decision 19,
 # reversed 2026-09-28; MANUAL-TEST Round 6a has the steps and the undo). The addition
-# is what lets yabai focus and create spaces, and so what lets Ctrl-Opt-N follow
+# is what lets yabai focus and create spaces, and so what lets Opt-Shift-N follow
 # the window it moves and a click on the bar switch space. macOS's own Ctrl-1..9 still
 # switch too.
 
@@ -36,7 +36,7 @@ $Y -m config auto_balance           off
 # 2026-10-04 (5 from 2026-09-28, 2 and 1 before): a visible gutter, and room for a
 # border outside each window without it overlapping the neighbour's
 # (borders/bordersrc). 10 is for the desk; 5 looks better on the iPad through Jump
-# Desktop, and Ctrl-Opt-G flips between them (skhd/gaps.sh, whose LARGE is this).
+# Desktop, and Opt-Shift-G flips between them (skhd/gaps.sh, whose LARGE is this).
 $Y -m config top_padding            10
 $Y -m config bottom_padding         10
 $Y -m config left_padding           10

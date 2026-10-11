@@ -232,7 +232,7 @@ EOF
 
     # THE EDITOR KEYS ARE BOUND. Alt e and the two divider keys are the whole of
     # Phase 3's surface, and a binding that silently did not parse would leave the
-    # editor reachable only through the Alt ? menu.
+    # editor reachable only through the Alt / menu.
     missing=""
     for k in M-e M-. M-, M-d; do
         "$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -qxF "$k" || missing="$missing $k"
@@ -350,7 +350,7 @@ elif [ ! -r "$REPO/tmux/tmux.conf" ]; then
     skip "tmux/tmux.conf missing"
 else
     # From tmux.conf: every root-table Alt binding, plus whatever `set -g prefix` is.
-    # `tr -d` strips the quotes tmux.conf puts round 'M-?' and 'M-.'.
+    # `tr -d` strips the quotes tmux.conf puts round 'M-/' and 'M-.'.
     tmux_keys=$( { grep -E "^bind -n +'?M-" "$REPO/tmux/tmux.conf" | awk '{print $3}' | tr -d "\"'"
                    grep -E '^set -g prefix ' "$REPO/tmux/tmux.conf" | awk '{print $4}'
                  } | sort -u )
@@ -377,10 +377,11 @@ fi
 # --- 4c. the window manager keeps off the terminal's keys ---------------------------
 #
 # skhd grabs a chord for the whole system, before iTerm sees it. iTerm sends Option
-# as Esc+, so bare Alt -- and Alt-Shift, which is how 'M-?' arrives -- is the
-# terminal's Meta layer, and 4b is the list of what tmux does with it. The yabai
-# wiki's example binds alt-hjkl; pasted in, it takes pane navigation away from tmux
-# with no error anywhere. So no skhd binding may use only alt and shift.
+# as Esc+, so bare Alt -- and Alt-Shift, which is how a shifted M-? or M-H would
+# arrive -- is the terminal's Meta layer, and 4b is the list of what tmux does with
+# it. The yabai wiki's example binds alt-hjkl; pasted in, it takes pane navigation
+# away from tmux with no error anywhere. So no skhd binding may be bare alt, nor
+# alt+shift on a key tmux binds shifted.
 #
 # Comment lines are dropped BEFORE anything is matched: skhdrc explains alt at length,
 # and a check that matches prose is inert.
@@ -394,19 +395,37 @@ else
     nb=$(printf '%s\n' "$binds" | grep -c .)
     # The left side is "mods - key", or a bare key with no " - ". An empty modifier
     # list splits into nothing and so counts as terminal-owned too.
-    meta=$(printf '%s\n' "$binds" | awk '{
-        lhs = $0; sub(/ : .*/, "", lhs); mods = ""
-        if (index(lhs, " - ")) { mods = lhs; sub(/ - .*/, "", mods) }
-        gsub(/[[:space:]]/, "", mods); n = split(mods, m, "+"); term = 1
-        for (i = 1; i <= n; i++) if (m[i] !~ /^[lr]?(alt|shift)$/) term = 0
-        if (term) print lhs }')
+    # Bare alt is tmux's whole. alt+shift is skhdrc's own layer since 2026-10-11,
+    # except on a key whose SHIFTED character tmux binds as M-<char>: M-? would
+    # arrive as alt+shift-/. None does today (the menu moved from M-? to M-/ the same
+    # day), so this guards the next one. The list is read from tmux.conf, not kept
+    # here, and each character is turned into the key skhd names: H -> h, ? -> 0x2C.
+    mkeys=$(grep -vE '^[[:space:]]*#' "$REPO/tmux/tmux.conf" 2>/dev/null \
+        | grep -oE "bind[^#]*[[:space:]]['\"]?M-[^[:space:]'\"]+" | sed 's/.*M-//')
+    shifted=$(printf '%s\n' "$mkeys" \
+        | awk 'length($0) == 1 { c = $0
+            if (c ~ /^[A-Z]$/) { print tolower(c); next }
+            i = index("?<>{}+_!@#$%^&*()", c); if (!i) next
+            split("0x2C 0x2B 0x2F 0x21 0x1E 0x18 0x1B 1 2 3 4 5 6 7 8 9 0", k, " ")
+            print k[i] }' | sort -u | tr '\n' ' ')
+    meta=$(printf '%s\n' "$binds" | awk -v shifted=" $shifted" '{
+        lhs = $0; sub(/ : .*/, "", lhs); mods = ""; key = lhs
+        if (index(lhs, " - ")) { mods = lhs; sub(/ - .*/, "", mods); sub(/.* - /, "", key) }
+        gsub(/[[:space:]]/, "", mods); gsub(/[[:space:]]/, "", key)
+        n = split(mods, m, "+"); term = 1; sh = 0
+        for (i = 1; i <= n; i++) {
+            if (m[i] ~ /^[lr]?shift$/) sh = 1
+            else if (m[i] !~ /^[lr]?alt$/) term = 0 }
+        if (term && (!sh || n < 2 || index(shifted, " " key " "))) print lhs }')
     if [ "$nb" -eq 0 ]; then
         bad "skhdrc: parsed no bindings at all"
+    elif ! printf '%s\n' "$mkeys" | grep -qx h; then
+        bad "read no M- bindings from tmux.conf, where M-h is one" "tests/preflight.sh 4c"
     elif [ -n "$meta" ]; then
         bad "skhdrc binds the terminal's Meta layer: $(printf '%s' "$meta" | tr '\n' ',' | sed 's/,$//')" \
-            "bare alt / alt+shift is tmux's (4b). Add ctrl or cmd."
+            "bare alt, and alt+shift on a key tmux binds shifted (${shifted:-none today}), are tmux's (4b). Add ctrl or cmd."
     else
-        ok "skhdrc: none of $nb bindings uses only alt/shift"
+        ok "skhdrc: none of $nb bindings is bare alt, or alt+shift on a key tmux binds shifted"
     fi
 
     # skhd runs under launchd, whose PATH has no /opt/homebrew/bin: a bare `yabai`

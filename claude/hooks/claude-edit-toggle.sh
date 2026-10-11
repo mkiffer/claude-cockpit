@@ -16,7 +16,7 @@
 # ~/.claude/status/edit-origin when it brought the editor forward.
 #
 # ---------------------------------------------------------------------------------
-# RUN BY `run-shell -b`, NOT IN A POPUP. Alt a, Alt s and Alt ? are popups because
+# RUN BY `run-shell -b`, NOT IN A POPUP. Alt a, Alt s and Alt / are popups because
 # they draw something; this draws nothing at all, so it needs no tty and takes no
 # layer. That also means it can never be the thing the resolver has to step past --
 # on the Windows machine this script ran in a floating PANE, which the pane list

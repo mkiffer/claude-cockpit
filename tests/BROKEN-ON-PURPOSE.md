@@ -651,6 +651,24 @@ iTerm's plist, which the rig's scratch copy does not contain, so neither 1b row 
 `tests/mutation-test.sh`; the third is (`keys-app`). Until the profile is switched, 1b
 is red, and so is every preflight baseline in the rig.
 
+### 2026-10-11 — 4c, skhd moves to Opt-Shift
+
+The Meta-layer rule was "no chord of only alt and shift". With every chord now
+Opt-Shift it became "no bare alt, and no alt+shift on a key whose shifted character
+tmux binds", the list read from tmux.conf. The Claude menu moved from `M-?` to `M-/`
+on the same day, so that list is empty today and the second half guards the next
+binding. Each mutation was made in an `rsync -a` scratch copy, confirmed to differ,
+and preflight run there:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| no bare-alt chord | skhdrc `alt + shift - h` → `alt - h` | `skhdrc binds the terminal's Meta layer: alt - h` |
+| no alt+shift on a key tmux binds shifted | tmux.conf `bind -n M-a display-popup` → `M-B` | `skhdrc binds the terminal's Meta layer: alt + shift - b` |
+| ... and the tmux list was read at all | tmux.conf `bind -n M-h if` → `M-y` | `read no M- bindings from tmux.conf, where M-h is one` |
+
+All three are rows in `tests/mutation-test.sh` (`skhd-meta`, its anchor moved;
+`skhd-shifted`; `skhd-mkeys`). The rig cannot score them yet, because preflight's
+baseline is red on 1b (above).
 ---
 
 ## 2026-09-27 — preflight 4d, the bar

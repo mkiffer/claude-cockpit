@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# CTRL-OPT-M (skhdrc): btop in an iTerm2 window of its own, from any app.
+# OPT-SHIFT-M (skhdrc): btop in an iTerm2 window of its own, from any app.
 #
 #   btop-window.sh         focus the btop window, or open one
 #

@@ -2,18 +2,20 @@
 # (install.sh). skhd watches this file and reloads on save; if an edit does not
 # take, `skhd --reload`.
 #
-# EVERY CHORD IS CTRL-OPT, AND THAT IS THE WHOLE DESIGN. skhd grabs a chord for the
-# whole system, before iTerm sees it. iTerm sends Option as Esc+, so bare Option --
-# and Option-Shift, which is how tmux's M-? arrives -- is the terminal's Meta layer,
-# and tmux binds it: M-Space, M-hjkl, M-a/s/d/e, M-? M-. M-, (tmux/tmux.conf). The
-# yabai wiki's example config binds alt-hjkl; pasting it here would take pane
-# navigation away from tmux with no error anywhere. Preflight 4c refuses any binding
-# whose modifiers are only alt and shift.
+# EVERY CHORD IS OPT-SHIFT, AND THE EXCEPTIONS ARE THE DESIGN. skhd grabs a chord for
+# the whole system, before iTerm sees it. iTerm sends Option as Esc+, so Option and
+# Option-Shift are the terminal's Meta layer, and tmux binds part of it: M-Space,
+# M-hjkl, M-a/s/d/e, M-/ M-. M-, (tmux/tmux.conf). Bare Option is tmux's whole: the
+# yabai wiki's example config binds alt-hjkl, and pasting it here would take pane
+# navigation away from tmux with no error anywhere. Option-Shift is free EXCEPT where
+# tmux binds the shifted character, as M-H or M-? -- none today; the Claude menu was
+# M-? (Option-Shift-/) until it moved to M-/ on 2026-10-11. Preflight 4c refuses
+# bare alt, and alt+shift on any key whose shifted form tmux binds.
 #
-# Ctrl-Opt clashes with nothing in this repo, needs no extra software, and passes
-# through Jump Desktop from the iPad, where many Cmd chords are taken by iPadOS.
-# (VoiceOver uses Ctrl-Opt as its prefix. It is off here; if it is ever turned on,
-# it and this file will fight.)
+# Ctrl-Opt until 2026-10-11, when the user found Opt-Shift easier on the hand. The
+# price, accepted then: Option-Shift+letter is gone in every app, both the characters
+# it types and any app shortcut on it. Ctrl and Cmd still add to it: Ctrl for swap,
+# Cmd for warp.
 #
 # yabai by ABSOLUTE PATH on every line. skhd runs under launchd, whose PATH does not
 # have /opt/homebrew/bin in it -- a bare `yabai` works from a shell and silently does
@@ -28,10 +30,10 @@
 # h and l fall through to the space beside when no window is that way: the edge of a
 # space, or an empty one. Needs the scripting addition (yabairc), measured loaded
 # 2026-10-04; past the last space it does nothing. j and k have no space to fall to.
-ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west || /opt/homebrew/bin/yabai -m space --focus prev
-ctrl + alt - j : /opt/homebrew/bin/yabai -m window --focus south
-ctrl + alt - k : /opt/homebrew/bin/yabai -m window --focus north
-ctrl + alt - l : /opt/homebrew/bin/yabai -m window --focus east || /opt/homebrew/bin/yabai -m space --focus next
+alt + shift - h : /opt/homebrew/bin/yabai -m window --focus west || /opt/homebrew/bin/yabai -m space --focus prev
+alt + shift - j : /opt/homebrew/bin/yabai -m window --focus south
+alt + shift - k : /opt/homebrew/bin/yabai -m window --focus north
+alt + shift - l : /opt/homebrew/bin/yabai -m window --focus east || /opt/homebrew/bin/yabai -m space --focus next
 
 # swap trades places with the neighbour; warp re-splits the tree to put it there.
 ctrl + alt + shift - h : /opt/homebrew/bin/yabai -m window --swap west
@@ -39,41 +41,41 @@ ctrl + alt + shift - j : /opt/homebrew/bin/yabai -m window --swap south
 ctrl + alt + shift - k : /opt/homebrew/bin/yabai -m window --swap north
 ctrl + alt + shift - l : /opt/homebrew/bin/yabai -m window --swap east
 
-ctrl + alt + cmd - h : /opt/homebrew/bin/yabai -m window --warp west
-ctrl + alt + cmd - j : /opt/homebrew/bin/yabai -m window --warp south
-ctrl + alt + cmd - k : /opt/homebrew/bin/yabai -m window --warp north
-ctrl + alt + cmd - l : /opt/homebrew/bin/yabai -m window --warp east
+alt + shift + cmd - h : /opt/homebrew/bin/yabai -m window --warp west
+alt + shift + cmd - j : /opt/homebrew/bin/yabai -m window --warp south
+alt + shift + cmd - k : /opt/homebrew/bin/yabai -m window --warp north
+alt + shift + cmd - l : /opt/homebrew/bin/yabai -m window --warp east
 
 # --- size and shape --------------------------------------------------------------
 # [ and ] move the split this window sits in; = evens the whole space out again.
 # Keycodes, because skhd has no literal for them: 0x21 [   0x1E ]   0x18 =
-ctrl + alt - 0x21 : /opt/homebrew/bin/yabai -m window --ratio rel:-0.05
-ctrl + alt - 0x1E : /opt/homebrew/bin/yabai -m window --ratio rel:0.05
-ctrl + alt - 0x18 : /opt/homebrew/bin/yabai -m space --balance
+alt + shift - 0x21 : /opt/homebrew/bin/yabai -m window --ratio rel:-0.05
+alt + shift - 0x1E : /opt/homebrew/bin/yabai -m window --ratio rel:0.05
+alt + shift - 0x18 : /opt/homebrew/bin/yabai -m space --balance
 
 # f fills the space and back; t floats it centred and back; e flips its split
 # between side-by-side and stacked; r turns the whole layout a quarter.
-ctrl + alt - f : /opt/homebrew/bin/yabai -m window --toggle zoom-fullscreen
-ctrl + alt - t : /opt/homebrew/bin/yabai -m window --toggle float --grid 6:6:1:1:4:4
-ctrl + alt - e : /opt/homebrew/bin/yabai -m window --toggle split
-ctrl + alt - r : /opt/homebrew/bin/yabai -m space --rotate 90
+alt + shift - f : /opt/homebrew/bin/yabai -m window --toggle zoom-fullscreen
+alt + shift - t : /opt/homebrew/bin/yabai -m window --toggle float --grid 6:6:1:1:4:4
+alt + shift - e : /opt/homebrew/bin/yabai -m window --toggle split
+alt + shift - r : /opt/homebrew/bin/yabai -m space --rotate 90
 
 # g flips the gaps between large (the desk) and small (the iPad), gaps.sh.
-ctrl + alt - g : $HOME/.config/skhd/gaps.sh
+alt + shift - g : $HOME/.config/skhd/gaps.sh
 
 # x closes the focused window: its close button, so the app asks first if it would.
 # Closing the cockpit's iTerm window only detaches tmux; the session lives on.
-ctrl + alt - x : /opt/homebrew/bin/yabai -m window --close
+alt + shift - x : /opt/homebrew/bin/yabai -m window --close
 
 # --- spaces ------------------------------------------------------------------------
 # Sends the window to space N and follows it there (to-space.sh, which says how, and
-# logs each press). Ctrl-Opt, not Ctrl-Opt-Shift: three modifiers and a number row was
-# too far a reach (asked 2026-10-04). Ctrl-N alone is macOS's own "go to space N".
-ctrl + alt - 1 : $HOME/.config/skhd/to-space.sh 1
-ctrl + alt - 2 : $HOME/.config/skhd/to-space.sh 2
-ctrl + alt - 3 : $HOME/.config/skhd/to-space.sh 3
-ctrl + alt - 4 : $HOME/.config/skhd/to-space.sh 4
-ctrl + alt - 5 : $HOME/.config/skhd/to-space.sh 5
+# logs each press). Two modifiers, not three: three and a number row was too far a
+# reach (asked 2026-10-04). Ctrl-N alone is macOS's own "go to space N".
+alt + shift - 1 : $HOME/.config/skhd/to-space.sh 1
+alt + shift - 2 : $HOME/.config/skhd/to-space.sh 2
+alt + shift - 3 : $HOME/.config/skhd/to-space.sh 3
+alt + shift - 4 : $HOME/.config/skhd/to-space.sh 4
+alt + shift - 5 : $HOME/.config/skhd/to-space.sh 5
 
 # --- apps --------------------------------------------------------------------------
 # `open -a` focuses the app if it is running and launches it if not, so a second press
@@ -81,17 +83,17 @@ ctrl + alt - 5 : $HOME/.config/skhd/to-space.sh 5
 # b browser, c Claude, v VPN, w Windows, s settings, i iTerm (whose first window is
 # the cockpit: iterm/cockpit-window.sh). The names are the .app bundles' in
 # /Applications; a wrong one makes `open` fail with nothing on screen.
-ctrl + alt - b : /usr/bin/open -a "Google Chrome"
-ctrl + alt - c : /usr/bin/open -a "Claude"
-ctrl + alt - s : /usr/bin/open -a "System Settings"
-ctrl + alt - i : /usr/bin/open -a "iTerm"
+alt + shift - b : /usr/bin/open -a "Google Chrome"
+alt + shift - c : /usr/bin/open -a "Claude"
+alt + shift - s : /usr/bin/open -a "System Settings"
+alt + shift - i : /usr/bin/open -a "iTerm"
 
 # A plain shell in a new iTerm2 window, never the cockpit (plain-window.sh).
 # Cmd-N in iTerm gives the cockpit when no window shows it (iterm/cockpit-window.sh).
-ctrl + alt - return : $HOME/.config/skhd/plain-window.sh
+alt + shift - return : $HOME/.config/skhd/plain-window.sh
 
 # btop: focuses its window if one is open, else opens it (btop-window.sh). m monitor.
-ctrl + alt - m : $HOME/.config/skhd/btop-window.sh
+alt + shift - m : $HOME/.config/skhd/btop-window.sh
 
 # --- yabai itself --------------------------------------------------------------------
 # Re-runs yabai/yabairc.
@@ -99,5 +101,6 @@ ctrl + alt + shift - r : /opt/homebrew/bin/yabai --restart-service
 
 # / is the ? key: this file as a sheet in the middle of the screen, from any app, and
 # the same chord closes it. keys.sh; keys-sheet.sh reads the chords FROM this file, so
-# there is no second list to keep in step. 0x2C is /.
+# there is no second list to keep in step. 0x2C is /. Ctrl-Opt, kept so when the
+# rest moved to Opt-Shift (asked 2026-10-11); Opt-Shift-/ is free since M-? moved.
 ctrl + alt - 0x2C : $HOME/.config/skhd/keys.sh

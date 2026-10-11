@@ -168,10 +168,15 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     swap was not applied (`hidutil property --matching '{"ProductID":0xe20}' --get
     UserKeyMapping` read `(null)` while the pane showed it set), and if macOS re-applies
     it after a reconnect it undoes the switch. One mechanism, not two that cancel.
-17. **Every skhd chord is Ctrl-Opt.** Bare Option and Option-Shift are the terminal's
-    Meta layer (iTerm sends Esc+) and tmux binds them; skhd grabs globally, so any
-    overlap silently takes a key from tmux. Ctrl-Opt needs nothing extra and survives
-    Jump Desktop from the iPad, where iPadOS takes many Cmd chords.
+17. **Every skhd chord is Opt-Shift** (Ctrl-Opt until 2026-10-11, changed at the user's
+    request because it is easier on the hand). Option is the terminal's Meta layer
+    (iTerm sends Esc+) and tmux binds it; skhd grabs globally, so any overlap silently
+    takes a key from tmux. Bare Option stays tmux's. Option-Shift is skhd's except on
+    a key whose shifted character tmux binds, which is why the Claude menu moved from
+    `Alt ?` to `Alt /` the same day. Ctrl adds swap, Cmd adds warp, and the keys sheet
+    stays on Ctrl-Opt-/ by choice. The price: Option-Shift+letter no longer types its
+    character or reaches an app shortcut, in any app. Preflight 4c reads tmux.conf for
+    the shifted bindings.
 18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
 19. **SIP is partly off, for yabai's scripting addition, and the addition loads ONLY
     AFTER `yabai/patch-sa-abi.sh`.** Reversed on 2026-09-28; it was "SIP stays on".
@@ -336,7 +341,7 @@ window was closed afterwards.
 
 ### Settled 2026-10-04: app keys and the second window
 
-28. **A second iTerm2 window is plain zsh, and the apps have Ctrl-Opt keys.** Asked
+28. **A second iTerm2 window is plain zsh, and the apps have skhd keys.** Asked
     by the user, who chose every option below in an interview.
     - **The mirror was the profile command, not tmux.** The *Claude Copilot*
       profile still ran `tmux new -A -s claude`, so every window attached the same
@@ -352,7 +357,7 @@ window was closed afterwards.
       (`skhd/plain-window.sh`), and never the cockpit, even when the cockpit has no
       window. It took 0.3s here, and a `mkdir` lock that exits keeps a held chord to
       one window.
-    - **Send-to-space is Ctrl-Opt-N, not Ctrl-Opt-Shift-N,** because the user found
+    - **Send-to-space is two modifiers and N, not three,** (Opt-Shift-N since 2026-10-11), because the user found
       three modifiers and a number too far a reach. They also reported that the old
       binding moved the window and did not follow it. That could not be reproduced:
       from a shell, and through `zsh -c` with launchd's bare environment, the same
@@ -360,7 +365,7 @@ window was closed afterwards.
       follows twice over (space focus, then the window by id) and logs every press
       to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
       is the evidence; read that log before guessing.**
-    - **Ctrl-Opt-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05).
+    - **Opt-Shift-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05; Ctrl-Opt-G until 2026-10-11).
       10 suits the desk monitor, while 5 suits the same screen scaled onto the iPad
       through Jump Desktop. A key rather than a detector, because the Mac shows one
       display either way. It reads the current size back from yabai, so there is no
@@ -927,7 +932,7 @@ and running. The threads left open, in the order they matter:
    `~/Library/Application Support/Code/User/settings.json` is the user's own, like
    `~/.config/nvim`, and nothing was written. **Ask before editing it.** Colour
    overrides there would be one more copy of the palette, which preflight cannot see.
-6. **MANUAL-TEST Round 6a step 7 is unticked.** Ctrl-Opt-N following its window,
+6. **MANUAL-TEST Round 6a step 7 is unticked.** Opt-Shift-N following its window,
    and a click on a space in the bar, both need a real key and a real click.
    Screenshots work: `screencapture -x` after the user granted Screen Recording on
    2026-09-28.
@@ -1309,10 +1314,10 @@ been pressed by a finger. That is Round 3b of `MANUAL-TEST.md`, and the
 unrecoverable on the Windows machine.
 
 **Phase 2 is built and pinned.** `Alt a` switcher, `Alt s` launcher with the
-two-level RESUME, `Alt ?` menu, the repo scan and the popup bindings. The launcher
-builds its rows in **65ms** warm, against 604ms on the Windows machine, and the
-drill reaches a worktree's conversations — the case that read as a lost session
-there.
+two-level RESUME, `Alt /` menu (`Alt ?` until 2026-10-11), the repo scan and the
+popup bindings. The launcher builds its rows in **65ms** warm, against 604ms on
+the Windows machine, and the drill reaches a worktree's conversations — the case
+that read as a lost session there.
 
 The resolver is ~30 lines against 380, because a tmux popup is not a pane and so
 cannot be mistaken for the pane it covers. Every binding passes `#{pane_id}`, and

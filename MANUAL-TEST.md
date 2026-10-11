@@ -49,8 +49,8 @@ to tell "this is broken" from "this state is stale".
       plain `zsh` window, and after closing the cockpit's window **Cmd-N**
       reattaches it.
       and System Settings forward, launching any that are not running.
-      **Ctrl-Opt-Return** opens a plain terminal from any app.
-      **Ctrl-Opt-G** flips the window gaps between large and small, and back.
+      **Opt-Shift-Return** opens a plain terminal from any app.
+      **Opt-Shift-G** flips the window gaps between large and small, and back.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
       Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
@@ -114,7 +114,7 @@ without a keyboard". Only the physical keyboard is left.
 - [ ] Enter on one → a new window, `claude --resume <id>` running.
 - [ ] Enter on a **NEW** row for a repo that already has a window → a *second*
       window appears, named `<repo>~2`. It must not navigate to the existing one.
-- [ ] **`Alt ?`** → the menu. Enter on `next window` actually switches window.
+- [ ] **`Alt /`** → the menu. Enter on `next window` actually switches window.
 
 ## Round 3b — the editor
 
@@ -196,7 +196,7 @@ press is also the test of the creation path.
 - [ ] `Ctrl n` / `Ctrl p` move the cursor inside every picker.
 - [ ] **`Ctrl s` saves in Neovim**, in the editor's window — nothing on Ctrl is bound
       at the multiplexer, which is the whole reason for it.
-- [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt ?`** menu, and running
+- [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt /`** menu, and running
       them from there does the same thing as the key.
 
 ## Round 5 — theme
@@ -319,7 +319,7 @@ worth opening for a test. So this one is by hand.
       (2026-09-27). This proves skhd has Accessibility and reaches yabai.
 - [ ] Inside tmux, `Alt-h` / `Alt-l` still move between panes. skhd must not have
       taken them; preflight 4c checks the file, and this checks the keyboard.
-- [ ] `Ctrl-Opt-f` fills the screen and returns; Ctrl-drag moves a window.
+- [ ] `Opt-Shift-f` fills the screen and returns; Ctrl-drag moves a window.
 - [ ] The same from the iPad over Jump Desktop.
 - [ ] From Chrome, with no terminal in front, `Ctrl-Opt-/` shows the keys sheet in
       the middle of the screen, and `Esc` closes it (README decision 27). On
@@ -371,7 +371,7 @@ Then, in a session here:
        Then `yabai -m window --opacity 0.9` returns 0 rather than "an error with the
        scripting-addition", and unfocused windows are dimmed. Both confirmed on
        2026-09-30 ("it works"); the box is the user's.
-7. [ ] Ctrl-Opt-2 (Ctrl-Opt-Shift-2 until 2026-10-04) sends a window to space 2 and goes with it; a click on a
+7. [ ] Opt-Shift-2 (Ctrl-Opt-2 until 2026-10-11, Ctrl-Opt-Shift-2 before 2026-10-04) sends a window to space 2 and goes with it; a click on a
        space number in the bar switches to it. Both need a real key or a real click.
 
 To undo it: steps 1–2 with plain `csrutil enable`, then `sudo nvram -d boot-args` and
