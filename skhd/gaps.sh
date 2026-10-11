@@ -3,10 +3,11 @@
 #
 #   gaps.sh            flip between LARGE and SMALL
 #
-# Two sizes because one screen is seen two ways (2026-10-05): 10 points suits the
-# 32-inch panel at the desk, 5 suits the same screen scaled down onto the iPad
-# through Jump Desktop. Nothing here can tell the two apart -- Jump streams the one
-# display at its own resolution -- so it is a key, not a detector.
+# Two sizes (2026-10-05): 10 points suits the 32-inch panel at the desk, 5 suits
+# the iPad. The iPad is a Sidecar display of its own (1376x1032 points, left of the
+# panel), not a stream of this one; that was learnt on 2026-10-08, after this was
+# written as a key. yabai pads per space, so a per-display size is possible; this
+# key sets every space at once.
 #
 # The current size is read back from yabai, so there is no state file to drift. A
 # yabai restart re-runs yabairc, which starts at LARGE; keep the two in step.

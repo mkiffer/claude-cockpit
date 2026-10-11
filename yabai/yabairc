@@ -35,8 +35,8 @@ $Y -m config auto_balance           off
 # Gaps are in points, and the 5K panel draws two pixels to a point. 10 since
 # 2026-10-04 (5 from 2026-09-28, 2 and 1 before): a visible gutter, and room for a
 # border outside each window without it overlapping the neighbour's
-# (borders/bordersrc). 10 is for the desk; 5 looks better on the iPad through Jump
-# Desktop, and Opt-Shift-G flips between them (skhd/gaps.sh, whose LARGE is this).
+# (borders/bordersrc). 10 is for the desk; 5 looks better on the iPad, a Sidecar
+# display, and Opt-Shift-G flips between them (skhd/gaps.sh, whose LARGE is this).
 $Y -m config top_padding            10
 $Y -m config bottom_padding         10
 $Y -m config left_padding           10

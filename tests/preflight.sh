@@ -459,6 +459,14 @@ else
     else
         bad "yabai's live layout is '$got', yabairc sets '$want'" "yabai --restart-service"
     fi
+    # A focus key that lands on a display with no window yabai can use (the Sidecar
+    # iPad, 2026-10-08) focuses the display itself, and the wallpaper takes that as a
+    # click. With "Click wallpaper to reveal desktop" at its default, Always, every
+    # window then swept aside. Unset means the default, so only an explicit 0 passes.
+    wmc=$(defaults read "${PREFLIGHT_WM_PLIST:-com.apple.WindowManager}" EnableStandardClickToShowDesktop 2>/dev/null)
+    [ "$wmc" = 0 ] && ok "a click on the wallpaper does not reveal the desktop" \
+        || bad "macOS reveals the desktop on a wallpaper click (${wmc:-unset, so Always}), and a yabai focus can be one" \
+               "System Settings > Desktop & Dock > Click wallpaper to reveal desktop: Only in Stage Manager"
     pgrep -xq skhd && ok "skhd is running" \
                    || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
 

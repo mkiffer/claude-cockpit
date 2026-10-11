@@ -366,10 +366,19 @@ window was closed afterwards.
       to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
       is the evidence; read that log before guessing.**
     - **Opt-Shift-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05; Ctrl-Opt-G until 2026-10-11).
-      10 suits the desk monitor, while 5 suits the same screen scaled onto the iPad
-      through Jump Desktop. A key rather than a detector, because the Mac shows one
-      display either way. It reads the current size back from yabai, so there is no
+      10 suits the desk monitor and 5 suits the iPad. It was built as a key on the
+      belief that the iPad was Jump Desktop streaming the one display. **It is not:**
+      the iPad is a Sidecar display of its own (display 2, 1376x1032 points, west of
+      the monitor, holding space 4 alone), so per-display gaps are possible and not
+      built. It reads the current size back from yabai, so there is no
       state file to drift, and a yabai restart goes back to yabairc's 10.
+    - **Ctrl-Opt-H showed the desktop from space 4, the iPad** (2026-10-08). yabai
+      listed the Claude window there as `is-visible: false`, so focus-west found no
+      window on that display and focused the display itself. The wallpaper took that
+      as a click, and macOS's *Click wallpaper to reveal desktop* was at its default,
+      Always, so every window swept aside. The user set it to **Only in Stage
+      Manager**, and the key then worked as expected. Preflight 4c holds it there
+      (`EnableStandardClickToShowDesktop` must be an explicit 0).
 
 ## Conflicts with the handoff, found on this machine
 

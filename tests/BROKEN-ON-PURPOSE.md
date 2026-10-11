@@ -651,6 +651,17 @@ iTerm's plist, which the rig's scratch copy does not contain, so neither 1b row 
 `tests/mutation-test.sh`; the third is (`keys-app`). Until the profile is switched, 1b
 is red, and so is every preflight baseline in the rig.
 
+### 2026-10-08 — 4c, a wallpaper click does not reveal the desktop
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| reveal-on-click is off | a scratch plist with `EnableStandardClickToShowDesktop` true, via `PREFLIGHT_WM_PLIST` | `macOS reveals the desktop on a wallpaper click (1), and a yabai focus can be one` |
+| ... and unset is not off | a scratch plist without the key | `... (unset, so Always) ...` |
+
+The live setting, 0 since the user changed it, passed. The subject is macOS's own
+preference, which the rig's scratch copy does not contain, so neither row is in
+`tests/mutation-test.sh`.
+
 ### 2026-10-11 — 4c, skhd moves to Opt-Shift
 
 The Meta-layer rule was "no chord of only alt and shift". With every chord now
@@ -669,6 +680,7 @@ and preflight run there:
 All three are rows in `tests/mutation-test.sh` (`skhd-meta`, its anchor moved;
 `skhd-shifted`; `skhd-mkeys`). The rig cannot score them yet, because preflight's
 baseline is red on 1b (above).
+
 ---
 
 ## 2026-09-27 — preflight 4d, the bar
