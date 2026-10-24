@@ -71,10 +71,21 @@ n_wt=$(printf '%s\n' "$repos" | awk -F'\t' '$3 != ""' | wc -l | tr -d ' ')
 [ "$n_wt" -eq 1 ] && ok "the worktree is found, with its owner in column three" \
                   || bad "expected 1 worktree row, got $n_wt" "$repos"
 
-rows=$("$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+# THE DASHBOARD'S ROWS, which are the only ones that still carry RESUME -- Alt s
+# lists NEW alone (section 1b). Sections 2-4 read these.
+rows=$(CLAUDE_LAUNCHER_STARTUP=1 "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
 printf '%s\n' "$rows" | grep -q '^new.*wt$' \
   && bad "a worktree offered a NEW row" \
   || ok "a worktree contributes no NEW row"
+
+# --- 1b. Alt s: NEW rows and nothing else ------------------------------------------
+# The fixture has conversations in both repos, so a RESUME row would be here if the
+# new-only path were not taken. The worktree guard is checked again because this
+# path reads claude-repos.sh on its own.
+alt_s=$("$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+kinds=$(printf '%s\n' "$alt_s" | awk -F'\t' '{print $1}' | sort | uniq -c | tr -s ' ' | tr '\n' ';')
+[ "$kinds" = " 2 new;" ] && ok "Alt s lists the two repos as NEW and nothing else" \
+                         || bad "Alt s rows are not NEW-only: [$kinds]" "$alt_s"
 
 # --- 2. RESUME groups by family ----------------------------------------------------
 # alpha's family is alpha PLUS its worktree: one row, counting three conversations.
@@ -88,7 +99,7 @@ cnt=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family" && $2=="'"$ROOT"'/alpha"{
 # This is the case that read as a LOST CONVERSATION on the Windows machine: Claude
 # Code keys sessions by cwd, so a worktree's live in their own directory and
 # `claude --resume` from the main repo never lists them.
-drill=$(CLAUDE_LAUNCHER_DRILL="$ROOT/alpha" "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+drill=$(CLAUDE_LAUNCHER_STARTUP=1 CLAUDE_LAUNCHER_DRILL="$ROOT/alpha" "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
 printf '%s\n' "$drill" | grep -q '33333333-3333-3333-3333-333333333333' \
   && ok "the drill lists the worktree's conversation" \
   || bad "the worktree conversation is unreachable" "$drill"
@@ -110,12 +121,41 @@ sleep 3
 screen=$("$TM" -L "$SOCK" capture-pane -p -t p)
 printf '%s' "$screen" | grep -q 'claude >' && ok "the launcher draws its prompt" \
                                            || bad "the launcher did not draw" "$(printf '%s' "$screen" | tail -5)"
-printf '%s' "$screen" | grep -q 'RESUME' && ok "RESUME rows are on screen" || bad "no RESUME rows on screen"
+printf '%s' "$screen" | grep -qE 'RESUME|LIVE' && bad "Alt s drew a RESUME or LIVE row" || ok "Alt s draws no RESUME or LIVE row"
 printf '%s' "$screen" | grep -q 'NEW' && ok "NEW rows are on screen" || bad "no NEW rows on screen"
 # The preview runs in fzf's own shell -- this is what --with-shell exists for.
 printf '%s' "$screen" | grep -qE 'On branch|No commits|## ' && ok "the preview rendered (git status)" \
                                                             || bad "the preview is blank -- check --with-shell"
-# Esc closes.
+
+# --- 5b. vim modes (claude-theme.sh) -----------------------------------------------
+# The witnesses are the prompt line and the PREVIEW, read off the pane's grid. Not
+# the pointer: fzf 0.66 draws its gutter with the same '▌' the theme uses for one,
+# so every row carries it. The preview of a NEW row opens "<name>  <path>", and the
+# rows are alpha then beta.
+#
+# ESC AND THE NEXT KEY GO IN SEPARATE send-keys CALLS. Sent together they arrive as
+# one ESC-prefixed sequence, which is Alt-j and not Esc then j.
+prompt_line() { "$TM" -L "$SOCK" capture-pane -p -t p | grep -m1 -E 'claude [>/]'; }
+pointed()     { "$TM" -L "$SOCK" capture-pane -p -t p | grep -m1 -oE '│ (alpha|beta)  '; }
+keys()        { "$TM" -L "$SOCK" send-keys -t p "$@"; sleep 0.6; }
+keys x z
+case "$(prompt_line)" in *'claude > '[[:alnum:]]*) bad "normal mode typed into the query" "$(prompt_line)" ;;
+                         *'claude > '*) ok "normal mode: letters do not type into the query" ;;
+                         *) bad "the picker did not open in normal mode" "$(prompt_line)" ;; esac
+keys j
+case "$(pointed)" in *beta*) ok "j moves the cursor down" ;; *) bad "j did not move down" "$(pointed)" ;; esac
+keys k
+case "$(pointed)" in *alpha*) ok "k moves it back up" ;; *) bad "k did not move up" "$(pointed)" ;; esac
+keys i b e t
+case "$(prompt_line)" in *'claude / bet'*) ok "i enters insert mode, and keys filter" ;;
+                         *) bad "insert mode did not filter" "$(prompt_line)" ;; esac
+"$TM" -L "$SOCK" capture-pane -p -t p | grep -q 'NEW.*alpha' \
+  && bad "the filter left alpha on screen" || ok "the filter hides the rows it excludes"
+keys Escape; keys j
+case "$(prompt_line)" in *'claude > bet '*) ok "Esc returns to normal mode and keeps the filter" ;;
+                         *) bad "Esc from insert mode did not return to normal" "[$(prompt_line)]" ;; esac
+
+# Esc in normal mode closes.
 "$TM" -L "$SOCK" send-keys -t p Escape; sleep 2
 err=$(cat "$TMP/sel.err" 2>/dev/null | head -3)
 [ -z "$err" ] && ok "the picker ran with no errors on stderr" || bad "stderr from the picker" "$err"

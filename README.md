@@ -999,6 +999,9 @@ from is kept in brackets, because the Windows records are cited by it.
    NEW is one row per repo and a fixed length, RESUME grows with every repo ever
    opened, so NEW first keeps the row you press to start work at the same offset.
    `claude-launcher.sh` builds the groups in three blocks; the change is their order.
+   **Since 2026-10-11 `Alt s` shows NEW alone** (the user's request); the three
+   groups survive only on the startup dashboard, so this matters only if that
+   dashboard is ever wired up.
 4. **Bound every preview call** (was 3; Windows phase 1, item 4). Same shape here as
    there before the fix: the switcher's `--preview` runs `capture-pane` with no timeout
    on every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`

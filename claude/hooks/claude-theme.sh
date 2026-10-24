@@ -164,6 +164,39 @@ CLAUDE_FZF_OPTS=(
     --bind='ctrl-u:preview-page-up'
 )
 
+# VIM MODES. Every picker opens in NORMAL mode: j/k move, g/G jump to the ends, and
+# i or / enters INSERT mode, where keys type into the query. Esc in insert mode goes
+# back to normal and KEEPS the query, so a filter can be typed and then walked with
+# j/k; Esc in normal mode is fzf's own abort, which is what every picker's "Esc
+# closes" (or the launcher drill's "Esc goes back") already means.
+#
+# Every other letter, digit and space is bound to `ignore` in normal mode, because
+# an unbound printable key types into the query -- a stray `x` would filter the list
+# with nothing on screen saying why. Insert mode unbinds the whole set; Esc rebinds it.
+#
+# THE MODE LIVES IN THE PROMPT, and that is the only place it lives: normal ends in
+# "> ", insert in "/ ". So EVERY PICKER'S --prompt MUST END IN "> ". Esc reads
+# $FZF_PROMPT to decide which mode it is in, and i rewrites it, so no picker's name
+# -- the drill's is a repo basename -- is ever pasted into an action string. The
+# transforms run under --with-shell, which every picker sets to brew bash.
+#
+# q IS NOT CLOSE, unlike most vim-ish pickers: Esc already is, and pickers-test.sh
+# section 8 types text into a just-opened picker to prove it is still open.
+CLAUDE_FZF_VIM_KEYS=$(
+    for k in {a..z} {A..Z} {0..9} space; do
+        case "$k" in j|k|g|G|i) continue ;; esac
+        printf '%s,' "$k"
+    done
+)
+CLAUDE_FZF_VIM_KEYS="j,k,g,G,i,/,${CLAUDE_FZF_VIM_KEYS%,}"
+CLAUDE_FZF_OPTS+=(
+    --bind="${CLAUDE_FZF_VIM_KEYS//,/:ignore,}:ignore"
+    --bind='j:down,k:up,g:first,G:last'
+    --bind="i:unbind($CLAUDE_FZF_VIM_KEYS)+transform-prompt:echo \"\${FZF_PROMPT%> }/ \""
+    --bind="/:unbind($CLAUDE_FZF_VIM_KEYS)+transform-prompt:echo \"\${FZF_PROMPT%> }/ \""
+    --bind="esc:transform:[[ \$FZF_PROMPT == *'/ ' ]] && echo \"rebind($CLAUDE_FZF_VIM_KEYS)+change-prompt:\${FZF_PROMPT%/ }> \" || echo abort"
+)
+
 # "PRESS IT AGAIN TO CLOSE", as the --bind for a picker's own key. It lives inside fzf
 # because a popup is modal (tmux.conf), and it is NOT a bare `KEY:abort`.
 #
@@ -192,4 +225,4 @@ ct_fzf_close_bind() {
 CLAUDE_FZF_PREVIEW='right:65%,<80(up:70%),border-left'
 
 # One header grammar: "<what Enter does> - <what Esc does>[ - extras]".
-CLAUDE_FZF_KEYHINT='ctrl-/ preview, ctrl-r reload'
+CLAUDE_FZF_KEYHINT='j/k moves, i filters, ctrl-/ preview, ctrl-r reload'

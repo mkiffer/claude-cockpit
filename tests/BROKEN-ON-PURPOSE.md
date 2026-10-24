@@ -78,6 +78,21 @@ believing either result.
 | the preview renders | drop the scratch `export HOME` (with a real Claude in `%0`) | `the preview is blank -- check --with-shell` |
 | the menu names real commands | `next-window` → `next-windoww` | `menu names a command tmux does not have` |
 | …including aliases | `set` → `sett` | `menu names a command tmux does not have: sett` |
+| Alt s is NEW-only | `new_only=1` → `new_only=0` | `Alt s rows are not NEW-only: [ 2 family; 2 new;]`, `Alt s drew a RESUME or LIVE row` |
+| normal mode swallows letters | the `:ignore` bind → `x:ignore` only | `normal mode typed into the query` |
+| j moves down | `j:down` → `j:ignore` | `j did not move down` |
+| k moves up | `k:up` → `k:ignore` | `k did not move up` |
+| i enters insert mode | bind `I` instead of `i` | `insert mode did not filter`, `the filter left alpha on screen` |
+| Esc leaves insert mode | the esc transform → always `abort` | `Esc from insert mode did not return to normal` |
+
+**The vim-mode checks (2026-10-11) had two inert first drafts.** "Letters do not
+type" matched `xz` on the prompt line, so a mutation that let `z` through and
+ignored only `x` passed it: the check now fails on any letter after the prompt. And
+"Esc in insert mode did not close the picker" read `sel.out`, which an abort leaves
+empty too, so it could not fail. It is gone; the prompt-line check fails if the
+picker closes. Also: the pointer cannot be the witness for j/k, because fzf 0.66
+draws its gutter with the same `▌` the theme uses for the pointer. The preview's
+repo name is the witness.
 
 **The two Alt s repeat checks (2026-09-26) went wrong twice before they measured
 anything, and both are traps in the rig rather than the subject.**

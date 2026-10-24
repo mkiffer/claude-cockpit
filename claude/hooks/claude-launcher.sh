@@ -6,6 +6,10 @@
 #   --rows                               print the rows and nothing else (fzf reload)
 #   CLAUDE_LAUNCHER_STARTUP=1            this pane IS the main window; Esc drops to a shell
 #
+# ALT s LISTS NEW ROWS ONLY. Jumping to a live instance is Alt a's job, and resuming
+# is the startup dashboard's -- so from Alt s, LIVE and RESUME were a list to scroll
+# past on the way to the one thing it is pressed for. The dashboard keeps all three.
+#
 # ---------------------------------------------------------------------------------
 # WHY ONE SESSION AND NOT ONE PER REPO
 #
@@ -32,6 +36,9 @@ opt_rows=0
 case "${1:-}" in --rows) opt_rows=1 ;; esac
 
 startup="${CLAUDE_LAUNCHER_STARTUP:-0}"
+# Keyed on startup rather than a flag of its own: there are exactly two callers, and
+# the --rows child fzf reloads from inherits the variable, so both draws agree.
+new_only=1; [ "$startup" = "1" ] && new_only=0
 projects="${CLAUDE_PROJECTS_DIR:-$HOME/.claude/projects}"
 MAX_RESUME="${CLAUDE_MAX_RESUME:-10}"
 DRILL_MAX="${CLAUDE_DRILL_MAX:-15}"
@@ -50,6 +57,14 @@ build_rows() {
     local -A repo_of=() family_of=() fam_name=()
     local dirs=() names=() paths=() globs=()
     local drill="${CLAUDE_LAUNCHER_DRILL:-}"
+
+    if [ "$new_only" -eq 1 ]; then
+        while IFS="$TAB" read -r name path owner; do
+            [ -n "$name" ] && [ -z "$owner" ] || continue
+            printf 'new%s%s%sNEW     + %s\n' "$TAB" "$path" "$TAB" "$name"
+        done < <(. "$HOOKS/claude-repos.sh" 2>/dev/null)
+        return 0
+    fi
 
     while IFS="$TAB" read -r name path owner; do
         [ -n "$name" ] || continue

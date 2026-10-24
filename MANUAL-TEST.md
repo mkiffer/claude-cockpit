@@ -104,9 +104,15 @@ without a keyboard". Only the physical keyboard is left.
       `alt-a:abort` inside fzf, not a tmux binding.)
 - [ ] With no instances running, `Alt a` → "No Claude instances." Any key refreshes,
       **Esc or q** closes. It must not poll.
-- [ ] **`Alt s`** → LIVE rows at the top, then RESUME (one row per repo, with a
-      count and the newest title), then NEW.
-- [ ] Enter on a **RESUME** row → drills into that repo's conversations. **Esc there
+- [ ] **`Alt s`** → NEW rows only, one per repo; no LIVE and no RESUME (since
+      2026-10-11). LIVE is `Alt a`'s job.
+- [ ] Every picker (`Alt a`, `Alt s`, `Alt /`, `Alt d`) opens in **normal mode**:
+      `j`/`k` move, other letters do nothing, `i` or `/` turns the prompt's `>` into
+      `/` and typing filters. `Esc` goes back to `>` and keeps the filter; a second
+      `Esc` closes.
+- [ ] *The next three are the startup dashboard (`CLAUDE_LAUNCHER_STARTUP=1`), which
+      nothing invokes yet (README "What still has no creator"). Alt s no longer
+      reaches them.* Enter on a **RESUME** row → drills into that repo's conversations. **Esc there
       goes back up**, it does not close.
 - [ ] The drill for `DevDash` lists the conversation from
       `.claude/worktrees/fix-eslint-and-ci`, labelled with the worktree's name.

@@ -54,7 +54,7 @@ $Y -m config external_bar           all:28:0
 # duration above 0 animates every focus change.
 $Y -m config window_opacity           on
 $Y -m config active_window_opacity    1.0
-$Y -m config normal_window_opacity    0.90
+$Y -m config normal_window_opacity    1.0 
 $Y -m config window_opacity_duration  0.0
 
 # --- mouse ----------------------------------------------------------------------

@@ -34,7 +34,7 @@ entries() {
     local t=""
     IFS= read -r -d '' t <<'TABLE'
 pick|claude-switcher.sh|NAVIGATION|Alt a|jump to a Claude instance
-pick|claude-launcher.sh|NAVIGATION|Alt s|open / resume a repo
+pick|claude-launcher.sh|NAVIGATION|Alt s|start Claude in a repo
 tmux|next-window|NAVIGATION|Alt Space Tab|next window (Alt l crosses only past the last pane)
 tmux|previous-window|NAVIGATION|Alt Space [|previous window (Alt h crosses only past the first pane)
 tmux|last-pane|NAVIGATION|Alt Space ;|back to the previous pane
@@ -67,7 +67,7 @@ sel=$(printf '%s\n' "$rows" | fzf \
     "${CLAUDE_FZF_OPTS[@]}" \
     --delimiter="$TAB" --with-nth=3.. \
     --prompt='actions > ' \
-    --header='Enter runs it - Esc closes' \
+    --header='Enter runs it - Esc closes - j/k moves, i filters' \
     --no-preview) || exit 0
 
 [ -n "$sel" ] || exit 0
