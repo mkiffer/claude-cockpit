@@ -15,7 +15,7 @@
 
 DIR="${BASH_SOURCE[0]%/*}"
 STATE="$HOME/.cache/cockpit-keys"
-THEME="${KEYS_THEME:-$DIR/../claude/hooks/claude-theme.sh}"
+THEME="${KEYS_THEME:-$DIR/../claude/hooks/lib/claude-theme.sh}"
 TIMEOUT=/opt/homebrew/bin/gtimeout
 
 /bin/mkdir -p "$STATE" || exit 1

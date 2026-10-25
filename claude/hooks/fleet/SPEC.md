@@ -1,0 +1,216 @@
+# fleet: session state, the status bar, notifications
+
+**Purpose.** Know what every running Claude Code instance is doing, show that in
+tmux's status bar, and tap you on the shoulder when one you are not looking at
+needs you.
+
+Claude Code's hooks call this folder; tmux never does. `claude/settings.json` is
+the wiring:
+
+| Event | Commands |
+|-------|----------|
+| `SessionStart` | `claude-status.sh idle`, `claude-fleet-update.sh --refresh` |
+| `UserPromptSubmit` | `claude-status.sh running`, `claude-fleet-update.sh --refresh` |
+| `MessageDisplay` | `claude-heartbeat.sh` |
+| `Notification` (`permission_prompt`) | `claude-status.sh permission` |
+| `Notification` (`idle_prompt`) | `claude-status.sh done` |
+| `Notification` (any) | `claude-fleet-update.sh --refresh` |
+| `Stop` | `claude-status.sh done`, `claude-git-refresh.sh`, `claude-fleet-update.sh --refresh` |
+| `SessionEnd` | `claude-status.sh clear`, `claude-fleet-update.sh --session-end` |
+
+**Rules for the whole folder:**
+
+- **A hook prints nothing on stdout, on every path.** Claude Code adds
+  SessionStart and UserPromptSubmit stdout to the conversation. `hooks-test.sh`
+  runs every command in `settings.json` and fails on any output.
+- **Every hook exits 0.** A hook that fails must not disturb the session.
+- **No hook runs outside tmux.** Without `$TMUX_PANE` there is no pane to report
+  on, so the hook exits immediately.
+- **No `PreToolUse`/`PostToolUse`.** They fire once per tool call (preflight
+  section 5).
+
+## The files this folder owns (`~/.claude/status/`)
+
+| File | Writer | Format | Readers |
+|------|--------|--------|---------|
+| `<session-id>` | `claude-status.sh` | `state\|epoch\|pane\|cwd`, one line, replaced atomically | everything that lists instances; `lib/claude-resolve.sh` |
+| `hb/<pane-number>` | `claude-heartbeat.sh` | epoch seconds | `claude-fleet-update.sh` |
+| `markers/notify-<sid>-<state>` | `claude-notify.sh` | empty, created only if absent | the notifier (dedupe), the updater (clears it) |
+| `markers/viewed-<sid>` | `claude-fleet-update.sh` | empty | rows and bar: "done, and you've seen it" |
+| `markers/label-<sid>` | `claude-tab-label.sh` | empty | itself and `claude-status.sh`: label once |
+| `git-refresh-<window-number>` | `claude-git-refresh.sh` | `epoch pid random` | `tests/doctor.sh` |
+| `.rendered` | `claude-fleet-update.sh` | tmux markup | `tmux.conf` status-right: `cat`, nothing else |
+| `.next-update` | `claude-fleet-update.sh` | epoch of next allowed run | itself (rate gate) |
+
+`state` is one of `idle`, `running`, `permission` or `done`. Anything that
+iterates `CLAUDE_DIR/*` for session files must skip `*.tmp-*`, dotfiles,
+`git-refresh-*`, `edit-*` and `divider`.
+
+---
+
+## claude-status.sh
+
+**Supposed to:** record this session's state, and hand off to the notifier and
+the tab labeller at the right moments.
+
+- **Run as:** `claude-status.sh <idle|running|permission|done|clear>`, with the
+  hook payload JSON on stdin. It reads `.session_id` and `.cwd` with one `jq`,
+  and uses `unknown` when there is no session id.
+- **Writes:** for anything but `clear`, `CLAUDE_DIR/<sid>` as
+  `state|now|$TMUX_PANE|cwd`, through a temp file and `mv`.
+- **`clear`:** removes the state file, every `notify-<sid>*` marker, the
+  `viewed-<sid>` marker and this pane's heartbeat.
+- **`idle` or `running`:** removes the notify and viewed markers, so the next
+  `done` notifies again.
+- **`done` or `permission`:** runs `claude-notify.sh <state> <sid> <cwd>` if it
+  exists and is executable.
+- **`running` with no `label-<sid>` marker yet:** runs
+  `claude-tab-label.sh <sid> <cwd>`.
+- An unknown state argument is a silent exit 0.
+
+## claude-heartbeat.sh
+
+**Supposed to:** write one number, the time now, to `hb/<pane-number>`, and
+nothing else.
+
+- **Run as:** the `MessageDisplay` hook. That is the one hook that fires more
+  than once per turn, so it **sources nothing and forks nothing**: `printf` to a
+  file and exit.
+- **Why it exists:** Esc fires no `Stop`, so an interrupted pane says `running`
+  forever. A fresh heartbeat is what lets the updater trust `running`. A stale
+  one, together with a screen that shows no spinner, lets it demote (see below).
+
+## claude-git-refresh.sh
+
+**Supposed to:** leave a breadcrumb that a turn ended in this window. **It opens
+nothing.** The review panel opens only on Alt d.
+
+- **Run as:** the `Stop` hook.
+- **Writes:** `git-refresh-<window-number>` = `epoch pid random`, using builtins
+  only.
+
+## claude-fleet-update.sh
+
+**Supposed to:** be the **single writer** of `.rendered`, the fleet summary that
+tmux's status bar `cat`s.
+
+- **Run as:**
+  - `claude-fleet-update.sh`: rate-gated. It does nothing if run again within
+    `MIN_PERIOD` (4s).
+  - `--refresh` or `--force`: skips the gate. Every hook uses this.
+  - `--session-end`: skips the gate, scrapes nothing, draws from state files
+    alone, and removes this pane's heartbeat. This one has the tightest time
+    budget.
+- **Order is load-bearing:** the rate gate runs **before anything is sourced**,
+  so a gated call costs no file reads. That is why this script copies the palette
+  and `CLAUDE_WORKING_RE` instead of sourcing them. `hooks-test.sh` checks both
+  copies against `lib/`.
+- **Then:** takes `claude_lock fleet`, exiting if it's held; lists live panes
+  with `claude-live-panes.sh`; and finds each pane's newest state file.
+- **Counting each live pane:**
+  - **`running`** stays running if its heartbeat is at most `HB_GRACE` (10s)
+    old. Otherwise its screen is scraped, up to `MAX_SCRAPE` (8) per run. If
+    the scrape shows no working spinner, the pane is **demoted** to idle. The
+    screen may only ever demote, never promote. Past the scrape cap, the hooks'
+    word stands.
+  - **`permission`** shows the window name in orange.
+  - **`done`, not yet viewed,** shows the window name in green, up to
+    `DONE_CAP` (4), then `+N`.
+  - **Anything else**, including done-and-viewed, counts as idle.
+- **Marking viewed:** if the focused pane is `done`, or still has a notify
+  marker, and the terminal is in front (`claude-is-foreground.sh`), write
+  `viewed-<sid>` and clear its notify markers.
+- **Draws:** `●N` running, then `👀 N` idle, then each permission name, then each
+  done name. Names are clipped so the whole segment stays within `FLEET_COLS`
+  (54). With nothing to show it draws `· claude idle`. The file is replaced
+  atomically.
+- **Prints nothing.** (`mutation-test.sh` `hook-stdout` proves the check
+  catches it.)
+
+## claude-live-panes.sh
+
+**Supposed to:** list every live Claude Code instance, one per line:
+`<pane_id>\t<window_name>\t<cwd>`.
+
+- **Called by:** `claude-fleet-update.sh` and `claude-instance-rows.sh`, and
+  `tests/doctor.sh`.
+- **What counts as an instance:**
+  1. **A state file names the pane.** This is authoritative, and wins even when
+     the pane's command is not `claude`.
+  2. **No state file, but the pane's command is `claude` or `node`.**
+
+  A pane with any `@claude-role` (the editor, a tool pane) is **never** an
+  instance. A title that merely contains "claude" is **not** a signal.
+- **cwd:** from the newest state file for that pane, or the pane's current path.
+- **One `list-panes -a` call**, with `@claude-role` as the last `-F` field.
+
+## claude-instance-rows.sh
+
+**Supposed to:** turn the live panes into picker rows with a resolved status.
+
+- **Run as:**
+  - `claude-instance-rows.sh`: tab-separated `pane emoji project window when`.
+  - `--switcher`: the display fields pre-padded for the Alt a list.
+  - `--no-scrape`: status from state files alone, with no `capture-pane` at all.
+    The pickers use this for their first draw, then `start:reload` without it.
+- **Status:**
+  - A screen scrape that shows a working spinner gives `●` "working". At most 8
+    scrapes, and never for a pane whose state is `done` or `idle`.
+  - Otherwise: `✋` "needs approval", `✅` "done", or `👀` "idle". Done-and-viewed
+    is shown as idle.
+  - "when" becomes `Ns`, `Nm` or `Nh ago` once the state file has a timestamp.
+- **Called by:** `pickers/claude-switcher.sh` and `pickers/claude-launcher.sh`.
+
+## claude-is-foreground.sh
+
+**Supposed to:** say whether a terminal app is the frontmost application.
+
+- **Exit:** `0` a known terminal is in front · `1` something else is · `2`
+  couldn't tell.
+- **Prints:** the frontmost bundle id, when known.
+- **Terminals:** `CLAUDE_NOTIFY_TERMINALS` (iTerm2, Terminal, Ghostty, WezTerm,
+  Alacritty by default).
+- Uses `lsappinfo`, each call with a 2s timeout. No AppleScript, so no
+  permission prompt.
+
+## claude-notify.sh
+
+**Supposed to:** post a desktop notification when an instance you are **not**
+looking at finishes or asks permission, and stay silent when you are looking.
+
+- **Run as:** `claude-notify.sh <done|permission> <session-id> <cwd>`, **only by
+  `claude-status.sh`**. It is not registered in `settings.json`, and must never
+  be: a second `Stop` hook would cost a second process every turn, for a
+  hand-off that `claude-status.sh` does with a builtin test.
+- **Once per session per state:** creates `markers/notify-<sid>-<state>` with
+  noclobber. If it already exists, exit. `claude-status.sh` clears it on the
+  next `idle` or `running`.
+- **Visible means silent.** If this pane is the active pane of the active window
+  of an attached session **and** a terminal is frontmost, exit without notifying.
+  The gates run cheapest first: marker, then one tmux call, then
+  `claude-is-foreground.sh`. The foreground check runs only when the pane is
+  on screen.
+- **Notify:**
+  - The text is `✋ <repo> needs permission` or `✅ <repo> finished`, with any
+    non-printable character replaced by `?` (`mutation-test.sh` `notify-sanitize`).
+  - It goes out as an OSC 9 escape, written to the **most recently active**
+    client's tty. iTerm2 turns that into a macOS notification.
+  - `permission` also plays `Ping.aiff`. `done` is silent.
+  - Both are backgrounded and detached, with timeouts.
+
+## claude-tab-label.sh
+
+**Supposed to:** rename this instance's tmux window to `<alias>: <topic>` once,
+where topic is the start of the session's first prompt.
+
+- **Run as:** `claude-tab-label.sh <session-id> <cwd>`, by `claude-status.sh` on
+  `running` until it succeeds.
+- **Reads:** `~/.claude/projects/<cwd with every non-alphanumeric as ->/<sid>.jsonl`,
+  the first `"type":"user"` line. One `grep -m1` and one `jq`, with tags and
+  whitespace stripped.
+- **Alias:** whatever the window name had before its first `:`, else the cwd's
+  basename, else `claude`.
+- **Topic:** at most 24 characters. Local-command sessions get no label.
+- **Must double every `#`** before `rename-window`. The name is format-expanded
+  on the way in and drawn as style on the way out (tmux fact 4 in `CLAUDE.md`).
+- **Writes:** `markers/label-<sid>` only after the rename succeeds.

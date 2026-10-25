@@ -40,7 +40,7 @@
 # ---------------------------------------------------------------------------------
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 
 # The newest state file per pane. A pane can be reused by more than one session over
 # its life, so newest wins. Pure builtins: no sort, no subshell.

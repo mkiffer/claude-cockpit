@@ -6,7 +6,7 @@
 #   bash tests/doctor.sh -w     redraw every 2s
 
 set -u
-. "$HOME/.claude/hooks/claude-lib.sh" 2>/dev/null || . "$(dirname "$0")/../claude/hooks/claude-lib.sh"
+. "$HOME/.claude/hooks/lib/claude-lib.sh" 2>/dev/null || . "$(dirname "$0")/../claude/hooks/lib/claude-lib.sh"
 
 hdr() { printf '\n%s%s%s\n' "$CT_SGR_BLUE" "$1" "$CT_RESET"; }
 dim() { printf '%s%s%s\n' "$CT_SGR_COMMENT" "$1" "$CT_RESET"; }
@@ -27,7 +27,7 @@ run_once() {
         || dim "  no tmux server"
 
     hdr "instances discovered"
-    rows=$("$HOME/.claude/hooks/claude-live-panes.sh" 2>/dev/null)
+    rows=$("$HOME/.claude/hooks/fleet/claude-live-panes.sh" 2>/dev/null)
     if [ -n "$rows" ]; then printf '%s\n' "$rows" | while IFS=$'\t' read -r p l c; do printf '  %-6s %-18s %s\n' "$p" "$l" "$c"; done
     else dim "  none"; fi
 

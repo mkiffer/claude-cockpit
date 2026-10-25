@@ -31,12 +31,12 @@
 # appears while you are reading something else.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-resolve.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-resolve.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 
-CHANGED="$HOOKS/claude-changed-files.sh"
-PREVIEW="$HOOKS/claude-diff-preview.sh"
-OPEN="$HOOKS/claude-open.sh"
+CHANGED="$HOOKS/review/claude-changed-files.sh"
+PREVIEW="$HOOKS/review/claude-diff-preview.sh"
+OPEN="$HOOKS/editor/claude-open.sh"
 
 # The repo is the pane's, resolved the same way every other key resolves it. The
 # popup passes the pane in as a real id -- claude-diff-popup.sh got it from a

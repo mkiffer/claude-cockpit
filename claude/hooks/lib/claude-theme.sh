@@ -1,7 +1,7 @@
 #!/opt/homebrew/bin/bash
 # The one palette, for everything this repo draws in a terminal.
 #
-# SOURCE THIS, DO NOT EXECUTE IT:  . "$hooks/claude-theme.sh"
+# SOURCE THIS, DO NOT EXECUTE IT:  . "$hooks/lib/claude-theme.sh"
 # Sourcing costs no process. Running it as `bash claude-theme.sh` would cost one
 # and set nothing in the caller.
 #
@@ -22,8 +22,8 @@
 # them in step, and tests/preflight.sh asserts that they are:
 #   * iTerm2 profile     the ANSI-16 table everything else resolves against
 #   * tmux               tmux/tmux.conf
-#   * fleet bar          claude/hooks/claude-fleet-update.sh   (sources nothing)
-#   * review preview     claude/hooks/claude-diff-preview.sh   (delta flags)
+#   * fleet bar          claude/hooks/fleet/claude-fleet-update.sh   (sources nothing)
+#   * review preview     claude/hooks/review/claude-diff-preview.sh   (delta flags)
 #   * Claude Code TUI    claude/themes/outback-dusk.json
 #   * btop               btop/themes/outback-dusk.theme
 # sketchybar/sketchybarrc and borders/bordersrc SOURCE this file (preflight 4d, 4e).

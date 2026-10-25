@@ -16,7 +16,7 @@
 # misses anything changing inside the same second.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 claude_dirs
 
 # Our own window, not the client's: the instance that just finished is the one this

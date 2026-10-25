@@ -1,7 +1,7 @@
 #!/opt/homebrew/bin/bash
 # Sourced by every hook and every keypress script. Defines things; starts nothing.
 #
-#     . "$HOME/.claude/hooks/claude-lib.sh"
+#     . "$HOME/.claude/hooks/lib/claude-lib.sh"
 #
 # Sourcing costs a file read. Running it would cost a process and set nothing in
 # the caller.
@@ -11,8 +11,8 @@ CLAUDE_LIB_LOADED=1
 
 # Location-relative, so the lib works both in the repo (preflight sources it
 # directly) and installed through the ~/.claude/hooks symlink.
-CLAUDE_HOOKS="${BASH_SOURCE[0]%/*}"
-. "$CLAUDE_HOOKS/claude-theme.sh"
+CLAUDE_HOOKS="${BASH_SOURCE[0]%/*/*}"
+. "$CLAUDE_HOOKS/lib/claude-theme.sh"
 
 # THE LOCALE IS FORCED, AND IT IS LOAD-BEARING -- MEASURED, NOT PRECAUTIONARY.
 #

@@ -38,7 +38,7 @@
 # ---------------------------------------------------------------------------------
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 claude_dirs
 
 state="${1:-}"

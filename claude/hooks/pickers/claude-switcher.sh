@@ -17,8 +17,8 @@
 # Alt a per jump.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 ORIGIN="${1:-}"
 
 # EVERY PICKER'S PREVIEW RUNS IN $SHELL -c, AND $SHELL HERE IS ZSH. The previews
@@ -27,7 +27,7 @@ ORIGIN="${1:-}"
 # space -- /opt/homebrew/bin/bash does not.
 WITH_SHELL="$CLAUDE_HOOKS_BASH -c"
 
-rows_cmd="$HOOKS/claude-instance-rows.sh"
+rows_cmd="$HOOKS/fleet/claude-instance-rows.sh"
 
 while :; do
     # Phase one: rows from the state files alone, no capture at all.

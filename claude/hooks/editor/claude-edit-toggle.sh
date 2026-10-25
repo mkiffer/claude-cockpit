@@ -24,7 +24,7 @@
 # resolver would answer with the working pane beside it instead.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-resolve.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-resolve.sh"
 . "${BASH_SOURCE[0]%/*}/claude-open.sh"
 
 claude_resolve "${1:-}" || exit 0

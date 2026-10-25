@@ -21,7 +21,7 @@
 # add it back is a step that can be forgotten in one place out of five.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 claude_dirs
 
 # TMUX PANES ONLY, AND THIS LINE IS THE WHOLE OF THAT RULE.

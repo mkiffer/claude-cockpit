@@ -7,7 +7,7 @@
 # ipconfig and system_profiler alike unless the asking app has Location Services, and
 # sketchybar is not an app that can be granted it. Measured on 15.7.4, 2026-09-30.
 
-. "$HOME/.claude/hooks/claude-lib.sh"
+. "$HOME/.claude/hooks/lib/claude-lib.sh"
 argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
 
 dev=${1:-en0}

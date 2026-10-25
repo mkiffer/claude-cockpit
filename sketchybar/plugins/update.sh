@@ -12,7 +12,7 @@
 # holder goes round once more if one did. So a burst costs at most two queries, and the
 # last event is never the one that got dropped.
 
-. "$HOME/.claude/hooks/claude-lib.sh"
+. "$HOME/.claude/hooks/lib/claude-lib.sh"
 SB=/opt/homebrew/bin/sketchybar
 Y=/opt/homebrew/bin/yabai
 

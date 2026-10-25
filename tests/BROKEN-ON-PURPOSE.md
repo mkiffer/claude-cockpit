@@ -21,7 +21,7 @@ re-run, and its own breakages are at the end of this file.
 | one palette | `#6f9ef2` → `#6f9ef3` in tmux.conf | `has #6f9ef3, which is not in claude-theme.sh` |
 | one palette, btop | `cpu_box` `#4a4566` → `#4a4567` in btop/themes/outback-dusk.theme | `has #4a4567, which is not in claude-theme.sh` |
 | the prefix is ours | `prefix M-Space` → `C-b` | `prefix is C-b, expected M-Space` |
-| every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/claude-theme.sh` |
+| every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/lib/claude-theme.sh` |
 | no Pre/PostToolUse | write a settings.json containing `PreToolUse` | `PreToolUse hook is registered` |
 
 **The first row is why the check exists at all.** `set -g pane-border-lines rounded`
@@ -272,7 +272,7 @@ tell the two forms apart.
 mind.** An empty bar and a missing bar look nearly identical on screen and mean
 completely different things — zero, versus the payload not saying.
 
-### The notifier — `claude/hooks/claude-notify.sh`
+### The notifier — `claude/hooks/fleet/claude-notify.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -296,7 +296,7 @@ exactly that zero. The `frontmost check runs unconditionally` mutation is the on
 that proves it: it failed nine checks at once, starting with `the osascript stub
 logged nothing; every check below is inert`.
 
-### The tab label — `claude/hooks/claude-tab-label.sh`
+### The tab label — `claude/hooks/fleet/claude-tab-label.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -389,7 +389,7 @@ never reached the code.**
 Both are the same shape as the popup check in Phase 2: **a check whose subject the
 harness never puts into the failing state cannot fail.** That is now three times.
 
-### The seam — `claude/hooks/claude-status.sh`
+### The seam — `claude/hooks/fleet/claude-status.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -450,7 +450,7 @@ find something.
 | two long names: renderer exits 0 | `${CLIP}` → `$CLIP` | `renderer exited 1` |
 | …nothing unbound on stderr | same | `line 237: CLIP?: unbound variable` |
 | …a clipped label reached the bar | same | `no ellipsis in the bar` (empty output) |
-| no unbraced expansion before a glyph | same | `claude/hooks/claude-fleet-update.sh:237` |
+| no unbraced expansion before a glyph | same | `claude/hooks/fleet/claude-fleet-update.sh:237` |
 
 All four were confirmed to fail against the restored bug and pass against the fix.
 
@@ -894,3 +894,27 @@ and it is the reason for decision 24's shape.
 
 Every mutation aimed at the changed files (`edit-*`, `ewin-*`, `back-*`, `ratio-*`,
 `follow-*`) was re-run after the cut, so any anchor the cut moved would show INERT.
+
+---
+
+## 2026-10-25 — preflight 5, every hook script has a spec
+
+`claude/hooks/` moved into five folders, each with a `SPEC.md` (README decision 29).
+Preflight 5 gained three checks. Each was broken in a copy of the tree, and the copy
+was listed to confirm the mutation had landed:
+
+| Check | Broken by | Failed with |
+|-------|-----------|-------------|
+| every hook script is in a folder | copy `claude-heartbeat.sh` to `claude/hooks/` | `scripts loose at claude/hooks/: claude-heartbeat.sh` |
+| every hook script has a section in its folder's SPEC.md | rename the heading `## claude-repos.sh` to `## repos` | `no SPEC.md section for: pickers/claude-repos.sh` |
+| every SPEC.md section names a script that exists | rename `review/claude-diff.sh` to `claude-gone.sh` | `SPEC.md sections for scripts that are not there: review/claude-diff.sh` |
+
+The checks match on the `## claude-x.sh` **heading**, not on the name anywhere in
+the spec. Every spec names its neighbours in prose, so a bare search would have
+been the fourth inert mode. The first run of the third mutation printed nothing
+because the **harness** was broken: the `sed` range that lifted the check out of
+`preflight.sh` stopped on the `ok` line and dropped its `|| bad` continuation.
+That run doesn't count; the table above is from a rerun with the whole block.
+
+Every row in `tests/mutation-test.sh` was re-run after the move, so any anchor the
+new paths broke would show up as INERT.

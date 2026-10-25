@@ -46,35 +46,35 @@ mut() { M_NAME+=("$1"); M_SUITE+=("$2"); M_FILE+=("$3"); M_OLD+=("$4"); M_NEW+=(
 
 # The broken form is spelled with the ellipsis as bytes: written out literally it IS
 # the defect, and preflight's glyph lint flags this file -- correctly -- for holding it.
-mut fleet-clip hooks-test.sh claude/hooks/claude-fleet-update.sh \
+mut fleet-clip hooks-test.sh claude/hooks/fleet/claude-fleet-update.sh \
     'CLIP="${CLIP}…"' 'CLIP="$CLIP'$'\xe2\x80\xa6''"' \
     'two long names: renderer exited'
-mut hook-stdout hooks-test.sh claude/hooks/claude-fleet-update.sh \
+mut hook-stdout hooks-test.sh claude/hooks/fleet/claude-fleet-update.sh \
     $'mv -f "$cache.tmp-$$" "$cache"\n' $'mv -f "$cache.tmp-$$" "$cache"\nprintf \'%s\' "$markup"\n' \
     "a hook's stdout goes into the conversation"
 # The check's own guard: a jq path that finds nothing must not read as "silent".
 mut hook-stdout-ran hooks-test.sh tests/hooks-test.sh \
     "'.hooks[\$e][]?.hooks[]?.command'" "'.hook[\$e][]?.hooks[]?.command'" \
     'the check below is inert'
-mut fleet-retract phase5-test.sh claude/hooks/claude-fleet-update.sh \
+mut fleet-retract phase5-test.sh claude/hooks/fleet/claude-fleet-update.sh \
     '"$CLAUDE_MARKERS/notify-$sid"-* 2>/dev/null' '2>/dev/null' \
     'retraction failed'
-mut status-sweep phase5-test.sh claude/hooks/claude-status.sh \
+mut status-sweep phase5-test.sh claude/hooks/fleet/claude-status.sh \
     'idle|running) rm -f "$notify" "$notify"-* "$viewed"' 'idle|running) rm -f "$notify" "$viewed"' \
     'markers survived a running state'
-mut panes-role hooks-test.sh claude/hooks/claude-live-panes.sh \
+mut panes-role hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
     $'    [ -n "$role" ] && continue' $'    :' \
     'an editor view was counted as an instance'
-mut panes-shell hooks-test.sh claude/hooks/claude-live-panes.sh \
+mut panes-shell hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
     'case "$cmd" in claude|node) ;;' 'case "$cmd" in claude|node|zsh) ;;' \
     'a shell was counted as an instance'
-mut launcher-owner pickers-test.sh claude/hooks/claude-launcher.sh \
+mut launcher-owner pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
     '[ -n "$owner" ] || { names+=' '{ names+=' \
     'a worktree offered a NEW row'
-mut launcher-close pickers-test.sh claude/hooks/claude-launcher.sh \
+mut launcher-close pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
     $'        --bind "$(ct_fzf_close_bind alt-s)" \\\n' '' \
     'has no alt-s close binding'
-mut preview-seal review-test.sh claude/hooks/claude-diff-preview.sh \
+mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
     $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
     'an unsealed file was served as a complete render'
 
@@ -134,41 +134,41 @@ mut borders-hex preflight.sh borders/bordersrc \
     'literal colours; take them from claude-theme.sh'
 
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
-mut notify-sanitize phase5-test.sh claude/hooks/claude-notify.sh \
+mut notify-sanitize phase5-test.sh claude/hooks/fleet/claude-notify.sh \
     $'text="${text//[![:print:]]/?}"\n' '' \
     'a control character in the repo name reached the tty'
-mut notify-client phase5-test.sh claude/hooks/claude-notify.sh \
+mut notify-client phase5-test.sh claude/hooks/fleet/claude-notify.sh \
     '[ "$act" -gt "$best" ] &&' '[ -z "$tty" ] &&' \
     'the banner went to the wrong client'
-mut notify-sound phase5-test.sh claude/hooks/claude-notify.sh \
+mut notify-sound phase5-test.sh claude/hooks/fleet/claude-notify.sh \
     'sound=/System/Library/Sounds/Ping.aiff ;;' 'sound="" ;;' \
     'no sound on permission'
-mut notify-silent phase5-test.sh claude/hooks/claude-notify.sh \
+mut notify-silent phase5-test.sh claude/hooks/fleet/claude-notify.sh \
     'finished";         sound="" ;;' 'finished";         sound=/System/Library/Sounds/Ping.aiff ;;' \
     'a finished turn should not make a sound'
 
 # The editor's server, since it went headless for its own window (README decision 24).
-mut edit-headless editor-test.sh claude/hooks/claude-edit.sh \
+mut edit-headless editor-test.sh claude/hooks/editor/claude-edit.sh \
     '"$NVIM" --headless --listen "$sock"' '"$NVIM" --listen "$sock"' \
     'the editor server draws a UI of its own'
-mut edit-title editor-test.sh claude/hooks/claude-edit.sh \
+mut edit-title editor-test.sh claude/hooks/editor/claude-edit.sh \
     $'    -c "set title titlestring=$CLAUDE_EDIT_TITLE" \\\n' '' \
     'the server sets no window title'
 # The editor's window (claude-edit-window.sh, README decisions 24 and 25).
-mut ewin-gate editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ewin-gate editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     'case "$p" in */tmux-"$UID"/default) return 0 ;; esac' 'return 0' \
     'the desktop was reached from a server that is not the user'
-mut ewin-insert editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ewin-insert editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    [ -n "$EW_TERM" ] && ew_yabai -m window "$EW_TERM" --insert east\n' '' \
     'insert/open order is wrong'
-mut ewin-move editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ewin-move editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'        ew_yabai -m window "$id" --space "$EW_TERM_SPACE"\n' '' \
     'the window was left on the space macOS picked'
-mut ewin-hidden editor-test.sh claude/hooks/claude-open.sh \
+mut ewin-hidden editor-test.sh claude/hooks/editor/claude-open.sh \
     'ew_desktop && desk=-d' 'ew_desktop && desk=' \
     'the edit window was not built with -d'
 # The way back from the editor (claude-edit-back.sh, desktop() in init.lua; decision 26).
-mut back-desktop editor-test.sh claude/hooks/claude-edit.sh \
+mut back-desktop editor-test.sh claude/hooks/editor/claude-edit.sh \
     $'    -c "lua require(\'claude\').desktop()" "${files[@]}"' $'    "${files[@]}"' \
     'the server never calls desktop()'
 mut back-map editor-test.sh nvim/lua/claude/init.lua \
@@ -177,49 +177,49 @@ mut back-map editor-test.sh nvim/lua/claude/init.lua \
 mut back-edge editor-test.sh nvim/lua/claude/init.lua \
     'if vim.fn.winnr("h") == vim.fn.winnr() then' 'if false then' \
     'Alt h at the edge did not cross'
-mut back-record editor-test.sh claude/hooks/claude-edit-window.sh \
+mut back-record editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    [ -n "$EW_TERM" ] && printf \'%s\' "$EW_TERM" > "$CLAUDE_DIR/edit-term" 2>/dev/null\n' '' \
     'edit-term is'
-mut back-fallback editor-test.sh claude/hooks/claude-edit-back.sh \
+mut back-fallback editor-test.sh claude/hooks/editor/claude-edit-back.sh \
     $'ew_scan\n[ -n "$EW_TERM" ] && ew_yabai -m window --focus "$EW_TERM"\n' '' \
     'the way back gave up when its record was stale'
 # The centre line as yabai's ratio (ew_ratio in claude-edit-window.sh; decision 26).
-mut ratio-call editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ratio-call editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    ew_yabai -m window "$EW_TERM" --ratio "abs:$r"\n' $'    :\n' \
     'the split was not set to 0.65'
-mut ratio-side editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ratio-side editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    [ "$EW_TERM_SIDE" = second ] && r=$(( 100 - r ))\n' '' \
     'the ratio ignored which side the terminal is on'
-mut ratio-cols editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ratio-cols editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     'EW_TOTAL=$(( cols * (EW_TERM_W + EW_ED_W) / EW_TERM_W ))' 'EW_TOTAL="$cols"' \
     'the clamp measured the terminal alone'
-mut ratio-space editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ratio-space editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    [ -n "$EW_ED_SPACE" ] && [ "$EW_ED_SPACE" = "$EW_TERM_SPACE" ] || return 1\n' '' \
     'a ratio was set between windows on different spaces'
-mut ratio-create editor-test.sh claude/hooks/claude-edit-window.sh \
+mut ratio-create editor-test.sh claude/hooks/editor/claude-edit-window.sh \
     $'    ew_ratio "$DIV_PCT" "$total"\n' '' \
     "the new window was left at yabai's split"
 mut ratio-map editor-test.sh nvim/lua/claude/init.lua \
     $'  map("<M-.>", function() M.divider("right") end, "claude: centre line right")\n' '' \
     'the way back is not mapped in every mode'
 # The editor follows the conversation (claude-edit-follow.sh; decision 25).
-mut follow-gate editor-test.sh claude/hooks/claude-edit-follow.sh \
+mut follow-gate editor-test.sh claude/hooks/editor/claude-edit-follow.sh \
     $'ew_desktop || exit 0\n' '' \
     'the follower acted for a server that is not the user'
-mut follow-walk editor-test.sh claude/hooks/claude-edit-follow.sh \
+mut follow-walk editor-test.sh claude/hooks/editor/claude-edit-follow.sh \
     'd="${d%/*}"' 'd=""' \
     'the editor is on'
-mut follow-main editor-test.sh claude/hooks/claude-edit-follow.sh \
+mut follow-main editor-test.sh claude/hooks/editor/claude-edit-follow.sh \
     'case "$wname" in main|edit|'"''"') break ;; esac' 'case "$wname" in edit|'"''"') break ;; esac' \
     'switching to main moved the editor'
-mut follow-rounds editor-test.sh claude/hooks/claude-edit-follow.sh \
+mut follow-rounds editor-test.sh claude/hooks/editor/claude-edit-follow.sh \
     'for round in 1 2 3; do' 'for round in 1; do' \
     'the editor stopped at'
-mut follow-lock editor-test.sh claude/hooks/claude-edit-follow.sh \
+mut follow-lock editor-test.sh claude/hooks/editor/claude-edit-follow.sh \
     'claude_lock "$CLAUDE_LOCKS_DIR/edit-follow" || exit 0' 'claude_lock "$CLAUDE_LOCKS_DIR/edit-follow"' \
     'a follower queued behind the lock'
 mut follow-hook preflight.sh tmux/tmux.conf \
-    $'set-hook -g session-window-changed "run-shell -b \\"~/.claude/hooks/claude-edit-follow.sh \'#{session_id}\'\\""\n' '' \
+    $'set-hook -g session-window-changed "run-shell -b \\"~/.claude/hooks/editor/claude-edit-follow.sh \'#{session_id}\'\\""\n' '' \
     'no follower on session-window-changed'
 mut follow-quote preflight.sh tmux/tmux.conf \
     "claude-edit-follow.sh '#{session_id}'" 'claude-edit-follow.sh #{session_id}' \
@@ -259,8 +259,8 @@ fresh_copy() {   # <dir>
     # a copy both are /usr/bin/false. The suites that stub them rewrite these same
     # lines, so they still see their stubs.
     perl -pi -e 's{^CLAUDE_YABAI=.*}{CLAUDE_YABAI=/usr/bin/false}; s{^CLAUDE_OSASCRIPT=.*}{CLAUDE_OSASCRIPT=/usr/bin/false}' \
-        "$1/claude/hooks/claude-lib.sh"
-    grep -q '^CLAUDE_OSASCRIPT=/usr/bin/false$' "$1/claude/hooks/claude-lib.sh" || {
+        "$1/claude/hooks/lib/claude-lib.sh"
+    grep -q '^CLAUDE_OSASCRIPT=/usr/bin/false$' "$1/claude/hooks/lib/claude-lib.sh" || {
         printf 'mutation-test: could not disarm the desktop in the copy; refusing to run\n' >&2
         exit 1
     }

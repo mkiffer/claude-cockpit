@@ -256,9 +256,9 @@ fi
 # source of truth; every other carrier is checked against it.
 sect "4. theme"
 
-THEME="$REPO/claude/hooks/claude-theme.sh"
+THEME="$REPO/claude/hooks/lib/claude-theme.sh"
 if [ ! -r "$THEME" ]; then
-    bad "claude/hooks/claude-theme.sh missing"
+    bad "claude/hooks/lib/claude-theme.sh missing"
 else
     # nvim/lua/plugins/colorscheme.lua IS NOT IN THIS LIST ANY MORE, and its absence
     # is a decision rather than an omission: ~/.config/nvim is the user's own NvChad
@@ -271,8 +271,8 @@ else
     # checked below on that basis -- scanning a file with no hexes in it for stray
     # hexes is a check that cannot fail.
     for carrier in tmux/tmux.conf \
-                   claude/hooks/claude-fleet-update.sh \
-                   claude/hooks/claude-diff-preview.sh \
+                   claude/hooks/fleet/claude-fleet-update.sh \
+                   claude/hooks/review/claude-diff-preview.sh \
                    btop/themes/outback-dusk.theme; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
@@ -575,6 +575,34 @@ else
         fi
     done
 fi
+
+# Every script under claude/hooks/ sits in a folder, has a section in that folder's
+# SPEC.md, and every section names a script that is there (README decision 29).
+# MATCHED ON THE `## claude-x.sh` HEADING, never on the name anywhere in the file:
+# every spec names its neighbours in prose, so a bare search would find the prose.
+# Builtins only -- `grep` is ugrep here, and this file must stay 3.2-safe.
+HK="$REPO/claude/hooks"
+loose=""; unspecced=""; orphaned=""
+for f in "$HK"/*.sh; do [ -e "$f" ] && loose="$loose ${f##*/}"; done
+for d in "$HK"/*/; do
+    d="${d%/}"; folder="${d##*/}"; heads=" "
+    if [ -r "$d/SPEC.md" ]; then
+        while IFS= read -r line; do
+            case "$line" in '## claude-'*) w="${line#\#\# }"; heads="$heads${w%% *} " ;; esac
+        done < "$d/SPEC.md"
+    fi
+    for f in "$d"/*.sh; do
+        [ -e "$f" ] || continue
+        case "$heads" in *" ${f##*/} "*) ;; *) unspecced="$unspecced $folder/${f##*/}" ;; esac
+    done
+    for w in $heads; do [ -e "$d/$w" ] || orphaned="$orphaned $folder/$w"; done
+done
+[ -z "$loose" ] && ok "every hook script is in a folder" \
+                || bad "scripts loose at claude/hooks/:$loose" "move each into the folder whose SPEC.md describes it"
+[ -z "$unspecced" ] && ok "every hook script has a section in its folder's SPEC.md" \
+                    || bad "no SPEC.md section for:$unspecced" "add a \`## <script>\` section saying what it is supposed to do"
+[ -z "$orphaned" ] && ok "every SPEC.md section names a script that exists" \
+                   || bad "SPEC.md sections for scripts that are not there:$orphaned"
 
 # --- 6. the hook layer, against a recording stub ----------------------------------
 sect "6. hooks against a recording stub"

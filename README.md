@@ -380,6 +380,27 @@ window was closed afterwards.
       Manager**, and the key then worked as expected. Preflight 4c holds it there
       (`EnableStandardClickToShowDesktop` must be an explicit 0).
 
+### Settled 2026-10-25: the hooks are sorted into folders
+
+29. **`claude/hooks/` has five folders, each with a `SPEC.md`.** The user asked
+    for this and chose the grouping: `lib/`, `fleet/`, `pickers/`, `review/` and
+    `editor/`. Each spec says what its scripts are supposed to do: how they are
+    called, what they read and write, and what must hold. `claude/hooks/SPEC.md`
+    is the index, and it sets the one rule for paths. A sibling in the same
+    folder is `${BASH_SOURCE[0]%/*}/`, and anything in another folder is
+    `${BASH_SOURCE[0]%/*/*}/<folder>/`. Stripping two components gives the hooks
+    root without a `..`.
+    - **`~/.claude/hooks` is still the one symlink**, so `install.sh` didn't
+      change. Every outside caller now names the folder: `tmux.conf`,
+      `settings.json`, sketchybar, borders and `skhd/keys.sh`.
+    - **The rigs copy the tree, not a glob.** `phase5-test.sh` copied
+      `hooks/*.sh` flat, and that glob matches nothing now, so it uses `cp -R`.
+    - **Running Claude sessions picked up the new hook paths without a
+      restart.** The session that made the move started before it, yet its state
+      file kept updating, and the old paths no longer exist. tmux was a different
+      case: its bindings named the old paths until `tmux source-file
+      ~/.config/tmux/tmux.conf`.
+
 ## Conflicts with the handoff, found on this machine
 
 Both are TUI facts measured here against claude 2.1.236, and both are recorded
@@ -786,7 +807,7 @@ Round 0 of `MANUAL-TEST.md`.
 
 **Outback Dusk**, sampled from the desktop wallpaper on 2026-09-28: a eucalyptus
 ridge over a river at sunset. It replaced Tokyo Night Storm **role for role**. Every
-`CT_` name in `claude/hooks/claude-theme.sh` kept its job and changed its hex, so no
+`CT_` name in `claude/hooks/lib/claude-theme.sh` kept its job and changed its hex, so no
 consumer had to change. The background is the dusk over the far ranges, body text is
 ghost-gum bark, focus is the high sky, attention is the sun on the horizon, error is
 the red cliffs, success is eucalyptus leaf and yellow is wattle.
@@ -1185,8 +1206,8 @@ Three findings, all in `tests/BROKEN-ON-PURPOSE.md`:
    mode, and it cost a real mutation before anyone noticed.
 
 **Phase 5 is built and committed.** `claude/statusline-command.sh`,
-`claude/hooks/claude-notify.sh`, `claude/hooks/claude-tab-label.sh`,
-`claude/hooks/claude-is-foreground.sh`, the seam in `claude-status.sh` that reaches
+`claude/hooks/fleet/claude-notify.sh`, `claude/hooks/fleet/claude-tab-label.sh`,
+`claude/hooks/fleet/claude-is-foreground.sh`, the seam in `claude-status.sh` that reaches
 the notifier and the labeller, and `nvim/lua/claude/cockpit.lua`.
 `tests/phase5-test.sh` was 61 assertions over five rigs at the end of Phase 5 — a stubbed `git` for what
 the status line re-spawns, a recording stub for which of `osascript`/`lsappinfo` the
@@ -1359,7 +1380,7 @@ reasons (lost auth, a turn that ended in 0s), and running it for real means
 cutting over from `~/projects/terminalSetup`. **That is the first item after
 cutover**, not something to assume.
 
-**Phase 0 is built and pinned.** `tmux/tmux.conf`, `claude/hooks/claude-theme.sh`,
+**Phase 0 is built and pinned.** `tmux/tmux.conf`, `claude/hooks/lib/claude-theme.sh`,
 `install.sh`, `tests/preflight.sh`, and `tests/BROKEN-ON-PURPOSE.md` — the record of
 every check being made to fail on purpose.
 

@@ -7,7 +7,7 @@
 # would hold a process open for a second each time to measure the same thing. Summed
 # over every process it is a share of ONE core, hence the divide.
 
-. "$HOME/.claude/hooks/claude-lib.sh"
+. "$HOME/.claude/hooks/lib/claude-lib.sh"
 argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
 
 cores=${1:-1}

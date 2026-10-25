@@ -1,0 +1,94 @@
+# lib: shared definitions
+
+**Purpose.** Everything here is **sourced**, never run. Sourcing costs a file
+read; running would cost a process and set nothing in the caller. Each file
+defines names and starts nothing. Each one guards itself with a `*_LOADED`
+variable, so it is safe to source more than once, which the diff path does.
+
+Every other folder sources `claude-lib.sh`. Nothing in `lib/` sources anything
+outside `lib/`.
+
+---
+
+## claude-lib.sh
+
+**Supposed to:** give every hook and keypress script the same paths, locale,
+tools, lock and cleanup, so none of them works these out for itself.
+
+- **Sourced by:** every script in `fleet/`, `pickers/`, `review/` and `editor/`
+  (except `claude-heartbeat.sh`, `claude-changed-files.sh`,
+  `claude-diff-preview.sh`, `claude-launcher-preview.sh` and `claude-repos.sh`,
+  which are kept dependency-free on purpose). Also by
+  `claude/statusline-command.sh`, `sketchybar/` and `borders/bordersrc`, through
+  `~/.claude/hooks/lib/claude-lib.sh`.
+- **Sources:** `claude-theme.sh`.
+- **On source it must:**
+  - set `CLAUDE_HOOKS` to the hooks root, worked out from its own path;
+  - `export LC_ALL=C.UTF-8` *unconditionally*: tmux turns a tab into `_`
+    under the C locale (header; `tests/hooks-test.sh` checks the export);
+  - prepend `/opt/homebrew/bin` to `PATH` only if it is missing. The tmux server
+    starts from launchd with the bare system PATH, and popups inherit it;
+  - define the paths: `CLAUDE_DIR=~/.claude/status`, `CLAUDE_MARKERS`,
+    `CLAUDE_HB`, `CLAUDE_LOCKS_DIR`, and `CLAUDE_EDIT_TITLE=cockpit-editor`;
+  - define the absolute tool paths `CLAUDE_TIMEOUT` (gtimeout), `CLAUDE_TMUX`,
+    `CLAUDE_YABAI`, `CLAUDE_OSASCRIPT`, `CLAUDE_JQ` and `CLAUDE_HOOKS_BASH`.
+    Each is one line of the form `NAME=/path`, because the test rigs stub a tool
+    by rewriting that line in a copy.
+- **Defines:**
+
+  | Name | Contract |
+  |------|----------|
+  | `ctmux ARGS...` | tmux with a 3s timeout and stderr discarded. **The only way to call tmux.** |
+  | `CLAUDE_WORKING_RE`, `claude_working TEXT` | 0 when the screen text shows a turn in progress. Matched with bash `[[ =~ ]]`, never grep. Must match every *working* row in `tests/fixtures/marker-rows.txt` and no *finished* or *interrupted* row (preflight). `fleet/claude-fleet-update.sh` keeps a copy that must stay byte-identical (`hooks-test.sh`). |
+  | `claude_lock DIR [STALE=30]` | Atomic `mkdir` lock. Returns 0 when taken and 1 when busy. A lock older than STALE seconds is reaped, and its age is read from `DIR/born`, never from stat. Registers the shared EXIT trap. |
+  | `claude_rm_on_exit FILE`, `claude_rm_prefix_on_exit PREFIX` | Queue cleanup on the **one** shared trap. A sourced script must never install its own `trap ... EXIT`, because that would replace the caller's. |
+  | `claude_cleanup` | Releases every lock and removes every queued file and prefix match. |
+  | `claude_dirs` | Creates the runtime directories. It spawns `mkdir` only when one is missing. |
+
+---
+
+## claude-theme.sh
+
+**Supposed to:** be the **one** palette and the one set of fzf options for
+everything drawn in a terminal.
+
+- **Sourced by:** `claude-lib.sh`. Also *parsed*, not sourced, by `skhd/keys.sh`
+  and by the user's own `~/.config/nvim/lua/plugins/colorscheme.lua`.
+- **Defines:**
+  - `CT_*` hex colours, **one `CT_NAME='#rrggbb'` per line**. nvim parses that
+    exact shape, so don't reformat it;
+  - `CT_SGR_*` escape sequences, plus `ct_setfg` and `ct_fg` to build more;
+  - `ct_empty_state MESSAGE`: clears the popup and shows MESSAGE. Returns 0
+    on any key, meaning retry, and 1 on Esc or q, meaning close;
+  - `CLAUDE_FZF_OPTS` (an array): colours, preview keys, and vim-style
+    navigation. `j k g G` move; `i` or `/` switch to filtering; Esc leaves
+    filtering first, then closes;
+  - `ct_fzf_close_bind KEY`: an fzf `--bind` that closes the picker when KEY
+    is pressed again. It ignores the press for `CLAUDE_FZF_CLOSE_GUARD_MS`
+    (600ms) after opening, so the key repeat of the opening press can't close
+    it. This exists because a popup is modal: tmux can't see the second press;
+  - `CLAUDE_FZF_PREVIEW` and `CLAUDE_FZF_KEYHINT`, shared by every picker.
+- **Must:** stay the source of truth for every hex. The carriers that can't
+  source bash restate the hexes, and preflight section 4 checks each one against
+  this file. The header lists them.
+
+---
+
+## claude-resolve.sh
+
+**Supposed to:** answer "which pane was the key pressed in, and what repo is it?"
+
+- **Sourced by:** `review/claude-diff.sh` and `editor/claude-edit-toggle.sh`.
+- **Defines:** `claude_resolve [PANE]`, which sets `CR_PANE`, `CR_WINDOW`,
+  `CR_CWD` and `CR_REPO`.
+- **Behaviour:**
+  1. PANE is **validated, not trusted**. Anything other than `%N` is dropped,
+     because `display-popup` delivers the literal string `#{pane_id}` (tmux fact
+     1 in `CLAUDE.md`).
+  2. With no valid PANE, ask the attached client for its active pane. **No
+     client attached means return 1**: nobody is looking, so callers do nothing.
+  3. CWD comes from the newest state file in `CLAUDE_DIR` naming that pane, and
+     falls back to tmux's `#{pane_current_path}`.
+  4. REPO is `git rev-parse --show-toplevel` of CWD, or CWD itself when that
+     isn't a repo.
+- **Never:** creates or selects anything; it only reads.

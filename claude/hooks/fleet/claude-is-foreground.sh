@@ -38,7 +38,7 @@
 # ---------------------------------------------------------------------------------
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 
 CLAUDE_NOTIFY_TERMINALS="${CLAUDE_NOTIFY_TERMINALS:-com.googlecode.iterm2 com.apple.Terminal com.mitchellh.ghostty com.github.wez.wezterm io.alacritty}"
 

@@ -35,7 +35,7 @@
 
 [ -n "${CLAUDE_DIVIDER_LOADED:-}" ] && return 0
 CLAUDE_DIVIDER_LOADED=1
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 # The editor's own window, and yabai's ratio (README decision 26).
 . "${BASH_SOURCE[0]%/*}/claude-edit-window.sh"
 

@@ -26,7 +26,7 @@
 # twice for.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 
 NVIM=/opt/homebrew/bin/nvim
 TRIES="${CLAUDE_ATTACH_TRIES:-20}"

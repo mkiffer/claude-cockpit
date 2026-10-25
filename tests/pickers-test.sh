@@ -66,14 +66,14 @@ case "$first" in -*) ok "fixture project dirs start with a dash, like the real o
                   *) bad "fixture is not reproducing the real encoding: $first" ;; esac
 
 # --- 1. repos: worktrees carry an owner, and never a NEW row ----------------------
-repos=$("$BASH5" "$REPO/claude/hooks/claude-repos.sh")
+repos=$("$BASH5" "$REPO/claude/hooks/pickers/claude-repos.sh")
 n_wt=$(printf '%s\n' "$repos" | awk -F'\t' '$3 != ""' | wc -l | tr -d ' ')
 [ "$n_wt" -eq 1 ] && ok "the worktree is found, with its owner in column three" \
                   || bad "expected 1 worktree row, got $n_wt" "$repos"
 
 # THE DASHBOARD'S ROWS, which are the only ones that still carry RESUME -- Alt s
 # lists NEW alone (section 1b). Sections 2-4 read these.
-rows=$(CLAUDE_LAUNCHER_STARTUP=1 "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+rows=$(CLAUDE_LAUNCHER_STARTUP=1 "$BASH5" "$REPO/claude/hooks/pickers/claude-launcher.sh" --rows 2>/dev/null)
 printf '%s\n' "$rows" | grep -q '^new.*wt$' \
   && bad "a worktree offered a NEW row" \
   || ok "a worktree contributes no NEW row"
@@ -82,7 +82,7 @@ printf '%s\n' "$rows" | grep -q '^new.*wt$' \
 # The fixture has conversations in both repos, so a RESUME row would be here if the
 # new-only path were not taken. The worktree guard is checked again because this
 # path reads claude-repos.sh on its own.
-alt_s=$("$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+alt_s=$("$BASH5" "$REPO/claude/hooks/pickers/claude-launcher.sh" --rows 2>/dev/null)
 kinds=$(printf '%s\n' "$alt_s" | awk -F'\t' '{print $1}' | sort | uniq -c | tr -s ' ' | tr '\n' ';')
 [ "$kinds" = " 2 new;" ] && ok "Alt s lists the two repos as NEW and nothing else" \
                          || bad "Alt s rows are not NEW-only: [$kinds]" "$alt_s"
@@ -99,7 +99,7 @@ cnt=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family" && $2=="'"$ROOT"'/alpha"{
 # This is the case that read as a LOST CONVERSATION on the Windows machine: Claude
 # Code keys sessions by cwd, so a worktree's live in their own directory and
 # `claude --resume` from the main repo never lists them.
-drill=$(CLAUDE_LAUNCHER_STARTUP=1 CLAUDE_LAUNCHER_DRILL="$ROOT/alpha" "$BASH5" "$REPO/claude/hooks/claude-launcher.sh" --rows 2>/dev/null)
+drill=$(CLAUDE_LAUNCHER_STARTUP=1 CLAUDE_LAUNCHER_DRILL="$ROOT/alpha" "$BASH5" "$REPO/claude/hooks/pickers/claude-launcher.sh" --rows 2>/dev/null)
 printf '%s\n' "$drill" | grep -q '33333333-3333-3333-3333-333333333333' \
   && ok "the drill lists the worktree's conversation" \
   || bad "the worktree conversation is unreachable" "$drill"
@@ -116,7 +116,7 @@ n_titled=$(printf '%s\n' "$rows" | awk -F'\t' '$1=="family"' | grep -c 'conversa
 
 # --- 5. the picker actually draws, driven through a real fzf ----------------------
 "$TM" -L "$SOCK" new-session -d -s p -x 200 -y 50 -c "$TMP"
-"$TM" -L "$SOCK" send-keys -t p "export CLAUDE_REPO_ROOTS='$ROOT' CLAUDE_PROJECTS_DIR='$PROJ'; $BASH5 '$REPO/claude/hooks/claude-launcher.sh' > $TMP/sel.out 2>$TMP/sel.err" Enter
+"$TM" -L "$SOCK" send-keys -t p "export CLAUDE_REPO_ROOTS='$ROOT' CLAUDE_PROJECTS_DIR='$PROJ'; $BASH5 '$REPO/claude/hooks/pickers/claude-launcher.sh' > $TMP/sel.out 2>$TMP/sel.err" Enter
 sleep 3
 screen=$("$TM" -L "$SOCK" capture-pane -p -t p)
 printf '%s' "$screen" | grep -q 'claude >' && ok "the launcher draws its prompt" \
@@ -178,7 +178,7 @@ while IFS='|' read -r kind payload rest; do
         *"|$cmd|"*) ;;
         *) bad_cmd=$((bad_cmd+1)); bad "menu names a command tmux does not have: $cmd" ;;
     esac
-done < <(grep '^tmux|' "$REPO/claude/hooks/claude-menu.sh")
+done < <(grep '^tmux|' "$REPO/claude/hooks/pickers/claude-menu.sh")
 [ "$bad_cmd" -eq 0 ] && ok "every tmux payload in the menu is a real tmux command"
 
 # --- 6b. and every SCRIPT payload names something that exists and can run ----------
@@ -191,7 +191,7 @@ while IFS='|' read -r kind payload rest; do
     case "$kind" in pick|hook) ;; *) continue ;; esac
     script="${payload%% *}"
     [ -x "$REPO/claude/hooks/$script" ] || { missing=$((missing+1)); bad "the menu names a script that is not there: $script"; }
-done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/claude-menu.sh")
+done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/pickers/claude-menu.sh")
 [ "$missing" -eq 0 ] && ok "every script the menu offers exists and is executable"
 
 # --- 7. both choosers exit after acting, and neither loops on success -------------
@@ -200,14 +200,14 @@ done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/claude-menu.sh")
 # and stayed green with the binding deleted. The binding is built by
 # ct_fzf_close_bind (claude-theme.sh), which ignores the key while it is still the
 # repeat of the press that opened the picker -- section 8 drives that for real.
-for fk in claude-switcher.sh:alt-a claude-launcher.sh:alt-s claude-diff.sh:alt-d; do
+for fk in pickers/claude-switcher.sh:alt-a pickers/claude-launcher.sh:alt-s review/claude-diff.sh:alt-d; do
     f="${fk%%:*}"; k="${fk#*:}"
     grep -qF -- "--bind \"\$(ct_fzf_close_bind $k)\"" "$REPO/claude/hooks/$f" \
       && ok "$f carries its own close-again binding for $k (a popup is modal)" \
       || bad "$f has no $k close binding -- a second press cannot close it"
 done
-grep -q 'start:reload' "$REPO/claude/hooks/claude-switcher.sh" \
-  && grep -q -- '--no-scrape' "$REPO/claude/hooks/claude-switcher.sh" \
+grep -q 'start:reload' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
+  && grep -q -- '--no-scrape' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
   && ok "the switcher pairs a scrape-free first draw with start:reload" \
   || bad "the switcher's two-phase draw is broken"
 
@@ -236,7 +236,7 @@ grep -q 'start:reload' "$REPO/claude/hooks/claude-switcher.sh" \
 "$TM" -L "$SOCK" bind -n M-s display-popup -E -w 70% -h 70% \
     -e "PATH=/usr/bin:/bin:/usr/sbin:/sbin" \
     -e "CLAUDE_REPO_ROOTS=$ROOT" -e "CLAUDE_PROJECTS_DIR=$PROJ" \
-    "$BASH5 $REPO/claude/hooks/claude-launcher.sh"
+    "$BASH5 $REPO/claude/hooks/pickers/claude-launcher.sh"
 LOG="$TMP/press.log"
 press() {   # <key-schedule...> -> $LOG; the pane's input line is cleared first
     "$TM" -L "$SOCK" send-keys -t p C-u; sleep 0.3

@@ -56,7 +56,7 @@ python3 -c "print('y'*400)" > "$FIX/long.txt"
 
 printf '\n\033[1mA. the changed-file list\033[0m\n'
 
-rows=$(cd "$FIX" && "$BASH5" "$REPO/claude/hooks/claude-changed-files.sh")
+rows=$(cd "$FIX" && "$BASH5" "$REPO/claude/hooks/review/claude-changed-files.sh")
 
 n=$(printf '%s\n' "$rows" | awk -F"$T" 'NF==2' | wc -l | tr -d ' ')
 tot=$(printf '%s\n' "$rows" | wc -l | tr -d ' ')
@@ -101,7 +101,7 @@ printf '[delta]\n\tside-by-side = false\n' > "$TMP/h-unified/.gitconfig"
 printf '[delta]\n\tside-by-side = true\n'  > "$TMP/h-sbs/.gitconfig"
 
 pv() { ( cd "$FIX" && HOME="${4:-$TMP/h-unified}" FZF_PREVIEW_COLUMNS="${3:-100}" \
-         "$BASH5" -c ". '$REPO/claude/hooks/claude-diff-preview.sh' '$1' '$2'" ); }
+         "$BASH5" -c ". '$REPO/claude/hooks/review/claude-diff-preview.sh' '$1' '$2'" ); }
 
 # The widest row and how much of a long line survived, in CHARACTERS. `awk` counts
 # BYTES, and delta's rules are box-drawing characters at three bytes each -- a
@@ -147,7 +147,7 @@ read -r w_sbs c_sbs < <(pv " M" long.txt 118 "$TMP/h-sbs" | runlen)
 # --- 8. the render cache: sealed, reused, and an unsealed file is ignored ----------
 CACHE="$TMP/cache/"; mkdir -p "$TMP/cache"
 c1=$( cd "$FIX" && FZF_PREVIEW_COLUMNS=100 CLAUDE_DIFF_CACHE="$CACHE" \
-      "$BASH5" -c ". '$REPO/claude/hooks/claude-diff-preview.sh' ' M' tracked.txt" )
+      "$BASH5" -c ". '$REPO/claude/hooks/review/claude-diff-preview.sh' ' M' tracked.txt" )
 n=$(ls "$TMP/cache" | wc -l | tr -d ' ')
 [ "$n" -eq 1 ] && ok "a render leaves exactly one cache file" || bad "$n cache files after one render"
 cf=$(ls "$TMP/cache"/* | head -1)
@@ -155,13 +155,13 @@ cf=$(ls "$TMP/cache"/* | head -1)
   && ok "and it is SEALED with the sentinel written after the render finished" \
   || bad "the cache file has no sentinel -- a killed render would be served as a whole one"
 c2=$( cd "$FIX" && FZF_PREVIEW_COLUMNS=100 CLAUDE_DIFF_CACHE="$CACHE" \
-      "$BASH5" -c ". '$REPO/claude/hooks/claude-diff-preview.sh' ' M' tracked.txt" )
+      "$BASH5" -c ". '$REPO/claude/hooks/review/claude-diff-preview.sh' ' M' tracked.txt" )
 [ "$c1" = "$c2" ] && ok "a second visit renders identically from the cache" \
                   || bad "the cached render differs from the fresh one"
 # Break the seal: the file must be ignored rather than served short.
 perl -pi -e 's/^#claude-diff-preview:complete\n$//' "$cf"
 c3=$( cd "$FIX" && FZF_PREVIEW_COLUMNS=100 CLAUDE_DIFF_CACHE="$CACHE" \
-      "$BASH5" -c ". '$REPO/claude/hooks/claude-diff-preview.sh' ' M' tracked.txt" )
+      "$BASH5" -c ". '$REPO/claude/hooks/review/claude-diff-preview.sh' ' M' tracked.txt" )
 [ "$c3" = "$c1" ] && ok "an unsealed cache file is ignored and the diff is rendered again" \
                   || bad "an unsealed file was served as a complete render"
 
@@ -192,8 +192,8 @@ chmod +x "$TMP/bin/tmux"
 export TMUX_CALL_LOG="$TMP/calls.log"; : > "$TMUX_CALL_LOG"
 export HOME="$TMP/home"; mkdir -p "$HOME/.claude/status"
 H="$TMP/hooks"; cp -R "$REPO/claude/hooks" "$H"
-perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$H/claude-lib.sh"
-grep -q "$TMP/bin/tmux" "$H/claude-lib.sh" && ok "the stub is wired in (verify before trusting a zero-call result)" \
+perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$H/lib/claude-lib.sh"
+grep -q "$TMP/bin/tmux" "$H/lib/claude-lib.sh" && ok "the stub is wired in (verify before trusting a zero-call result)" \
                                            || bad "the stub is not wired in"
 
 # --- 9. the geometry is the PANE'S, as integers -----------------------------------
@@ -202,7 +202,7 @@ grep -q "$TMP/bin/tmux" "$H/claude-lib.sh" && ok "the stub is wired in (verify b
 # be a binding at all. Asking the pane also means the panel follows the centre line
 # for free, because the divider is what set that pane's width.
 : > "$TMUX_CALL_LOG"
-STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/claude-diff-popup.sh" %0 >/dev/null 2>&1
+STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff-popup.sh" %0 >/dev/null 2>&1
 grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 49' "$TMUX_CALL_LOG" \
   && ok "the popup covers the conversation pane exactly, in integers" \
   || bad "wrong geometry" "$(grep display-popup "$TMUX_CALL_LOG")"
@@ -212,14 +212,14 @@ grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 49' "$TMUX_CALL_LOG" \
 # the conversation. (Written for the editor views beside each conversation, which
 # went with README decision 24; the rule still holds for any role.)
 : > "$TMUX_CALL_LOG"
-STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/claude-diff-popup.sh" %1 >/dev/null 2>&1
+STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff-popup.sh" %1 >/dev/null 2>&1
 grep -q 'display-popup.*claude-diff.sh %0' "$TMUX_CALL_LOG" \
   && ok "Alt d in a pane with a role still reviews from the conversation beside it" \
   || bad "the panel anchored on the editor" "$(grep display-popup "$TMUX_CALL_LOG")"
 
 # --- 11. a popup bigger than the client is REFUSED by tmux, so it is clamped -------
 : > "$TMUX_CALL_LOG"
-STUB_GEOM="0 0 120 60 200 50" STUB_CWD="$FIX" "$H/claude-diff-popup.sh" %0 >/dev/null 2>&1
+STUB_GEOM="0 0 120 60 200 50" STUB_CWD="$FIX" "$H/review/claude-diff-popup.sh" %0 >/dev/null 2>&1
 grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 50' "$TMUX_CALL_LOG" \
   && ok "a pane taller than the client is clamped rather than refused" \
   || bad "no clamp" "$(grep display-popup "$TMUX_CALL_LOG")"
@@ -230,7 +230,7 @@ grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 50' "$TMUX_CALL_LOG" \
 # PANE ID: it cd'd to `%0`, failed, and exit-0'd out of the command substitution, so
 # the picker drew "No changes" over a dirty tree with nothing on stderr.
 : > "$TMUX_CALL_LOG"
-out=$(cd "$FIX" && CLAUDE_DIFF_DRYRUN=1 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/claude-diff.sh" %0 2>/dev/null)
+out=$(cd "$FIX" && CLAUDE_DIFF_DRYRUN=1 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff.sh" %0 2>/dev/null)
 printf '%s\n' "$out" | grep -q 'tracked.txt' \
   && ok "the picker builds its rows with a pane id in \$1" \
   || bad "the picker's list is empty -- the sourced helper ate the pane id" "[$out]"
@@ -242,11 +242,11 @@ printf '\n\033[1mD. the whole gesture, at a real keyboard\033[0m\n'
 # spawned by the SERVER and would otherwise write into the real ~/.claude/status.
 "$TM" -L "$SOCK" -f "$REPO/tmux/tmux.conf" new-session -d -s r -n main -x 200 -y 50
 "$TM" -L "$SOCK" new-window -n repo1 -c "$FIX"
-"$TM" -L "$SOCK" bind -n M-d run-shell -b "$REPO/claude/hooks/claude-diff-popup.sh '#{pane_id}'"
+"$TM" -L "$SOCK" bind -n M-d run-shell -b "$REPO/claude/hooks/review/claude-diff-popup.sh '#{pane_id}'"
 # Alt a is bound only so that the Enter test has a key whose effect is VISIBLE: a key
 # that reaches tmux draws something, and a key swallowed by a still-open popup draws
 # nothing. That difference is the only way to see a popup that should have closed.
-"$TM" -L "$SOCK" bind -n M-a display-popup -E -w 70% -h 70% "$REPO/claude/hooks/claude-switcher.sh '#{pane_id}'"
+"$TM" -L "$SOCK" bind -n M-a display-popup -E -w 70% -h 70% "$REPO/claude/hooks/pickers/claude-switcher.sh '#{pane_id}'"
 LOG="$TMP/press.log"
 
 press() {   # <key-schedule...>  -> the client's own screen in $LOG

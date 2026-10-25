@@ -35,11 +35,11 @@
 
 [ -n "${CLAUDE_EDIT_WINDOW_LOADED:-}" ] && return 0
 CLAUDE_EDIT_WINDOW_LOADED=1
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 # div_read and div_clamp: the stored percentage and its clamp. Sourcing defines, it
 # runs nothing, and the LOADED guards make the two files sourcing each other safe.
 . "${BASH_SOURCE[0]%/*}/claude-divider.sh"
-CLAUDE_EDIT_WINDOW_HOOKS="${BASH_SOURCE[0]%/*}"
+CLAUDE_EDIT_WINDOW_HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 # One pass over yabai's window list: the editor, and the terminal to tile it beside.
 # The terminal is the FOCUSED iTerm2 window that is not the editor (the key was pressed
@@ -138,7 +138,7 @@ ew_ratio() {
 
 # ew_create -> 0 with EW_ED set to the new window, or 1 having opened nothing usable.
 ew_create() {
-    local cmd="$CLAUDE_EDIT_WINDOW_HOOKS/claude-edit-attach.sh" id space i
+    local cmd="$CLAUDE_EDIT_WINDOW_HOOKS/editor/claude-edit-attach.sh" id space i
     # iTerm2 splits the command on spaces and this string is inside AppleScript
     # quotes. $HOME here has neither a space nor a quote, so refuse rather than escape.
     case "$cmd" in *[[:space:]\"\\]*) return 1 ;; esac

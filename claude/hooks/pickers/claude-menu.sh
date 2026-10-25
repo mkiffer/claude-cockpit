@@ -17,8 +17,8 @@
 # picker drawn here draws in the popup. One rule for both kinds.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 ORIGIN="${1:-}"
 TAB=$'\t'
 
@@ -33,16 +33,16 @@ TAB=$'\t'
 entries() {
     local t=""
     IFS= read -r -d '' t <<'TABLE'
-pick|claude-switcher.sh|NAVIGATION|Alt a|jump to a Claude instance
-pick|claude-launcher.sh|NAVIGATION|Alt s|start Claude in a repo
+pick|pickers/claude-switcher.sh|NAVIGATION|Alt a|jump to a Claude instance
+pick|pickers/claude-launcher.sh|NAVIGATION|Alt s|start Claude in a repo
 tmux|next-window|NAVIGATION|Alt Space Tab|next window (Alt l crosses only past the last pane)
 tmux|previous-window|NAVIGATION|Alt Space [|previous window (Alt h crosses only past the first pane)
 tmux|last-pane|NAVIGATION|Alt Space ;|back to the previous pane
 tmux|last-window|NAVIGATION|Alt Space '|back to the previous window
-pick|claude-diff.sh|TOGGLES|Alt d|review changed files (press again to close)
-pick|claude-edit-toggle.sh|TOGGLES|Alt e|editor: show it beside the conversation / hide it
-hook|claude-divider.sh right|TOGGLES|Alt .|centre line right -- Claude gains, the editor gives
-hook|claude-divider.sh left|TOGGLES|Alt ,|centre line left -- the editor gains, Claude gives
+pick|review/claude-diff.sh|TOGGLES|Alt d|review changed files (press again to close)
+pick|editor/claude-edit-toggle.sh|TOGGLES|Alt e|editor: show it beside the conversation / hide it
+hook|editor/claude-divider.sh right|TOGGLES|Alt .|centre line right -- Claude gains, the editor gives
+hook|editor/claude-divider.sh left|TOGGLES|Alt ,|centre line left -- the editor gains, Claude gives
 tmux|resize-pane -Z|TOGGLES|Alt Space z|zoom this pane
 tmux|set -g mouse|TOGGLES|-|mouse mode
 tmux|copy-mode|MODES|Alt Space s|scroll / copy mode

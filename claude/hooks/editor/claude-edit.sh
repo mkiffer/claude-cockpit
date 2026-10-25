@@ -46,8 +46,8 @@
 #    straight into it, and the failure would look like anything except a path length.
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 claude_dirs
 SOCK_DEFAULT="$CLAUDE_DIR/edit.sock"
@@ -94,7 +94,7 @@ fi
 export CLAUDE_NVIM_LUA
 PRELOAD="lua package.preload['claude'] = loadfile(vim.env.CLAUDE_NVIM_LUA)"
 # Alt e and Alt h inside the editor start this (nvim/lua/claude/init.lua, desktop()).
-export CLAUDE_EDIT_BACK="$HOOKS/claude-edit-back.sh"
+export CLAUDE_EDIT_BACK="$HOOKS/editor/claude-edit-back.sh"
 
 # ---------------------------------------------------------------------------------
 # WHICH PANE THE EDITOR IS IN. One option set, no file to go stale.

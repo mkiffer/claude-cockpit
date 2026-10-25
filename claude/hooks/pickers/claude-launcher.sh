@@ -29,8 +29,8 @@
 # ---------------------------------------------------------------------------------
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 opt_rows=0
 case "${1:-}" in --rows) opt_rows=1 ;; esac
@@ -49,7 +49,7 @@ TAB=$'\t'
 # exists, so no hook has fired, and without this the bar would show whatever the
 # previous session left behind -- "2 running" after a reboot that killed them.
 if [ "$opt_rows" -eq 0 ] && [ "$startup" = "1" ]; then
-    "$CLAUDE_TIMEOUT" 10 "$HOOKS/claude-fleet-update.sh" --refresh >/dev/null 2>&1 &
+    "$CLAUDE_TIMEOUT" 10 "$HOOKS/fleet/claude-fleet-update.sh" --refresh >/dev/null 2>&1 &
 fi
 
 build_rows() {
@@ -62,7 +62,7 @@ build_rows() {
         while IFS="$TAB" read -r name path owner; do
             [ -n "$name" ] && [ -z "$owner" ] || continue
             printf 'new%s%s%sNEW     + %s\n' "$TAB" "$path" "$TAB" "$name"
-        done < <(. "$HOOKS/claude-repos.sh" 2>/dev/null)
+        done < <(. "$HOOKS/pickers/claude-repos.sh" 2>/dev/null)
         return 0
     fi
 
@@ -84,7 +84,7 @@ build_rows() {
         family_of["$enc"]="$fam"
         fam_name["$fam"]="${fam##*/}"
         [ -d "$projects/$enc" ] && dirs+=("$enc")
-    done < <(. "$HOOKS/claude-repos.sh" 2>/dev/null)
+    done < <(. "$HOOKS/pickers/claude-repos.sh" 2>/dev/null)
 
     # --- LIVE ---------------------------------------------------------------------
     # SKIPPED IN A DRILL: that level answers one question -- which conversation of
@@ -95,7 +95,7 @@ build_rows() {
             [ -n "$pane" ] || continue
             printf 'focus%s%s%sLIVE    %s %-22s %-16s %s\n' \
                 "$TAB" "$pane" "$TAB" "$emoji" "$proj" "$win" "$when"
-        done < <("$HOOKS/claude-instance-rows.sh" $rows_scrape 2>/dev/null)
+        done < <("$HOOKS/fleet/claude-instance-rows.sh" $rows_scrape 2>/dev/null)
     fi
 
     # --- RESUME -------------------------------------------------------------------
@@ -334,10 +334,10 @@ while :; do
         "${CLAUDE_FZF_OPTS[@]}" \
         --ansi --delimiter="$TAB" --with-nth=3.. \
         --prompt="$fzf_prompt" --header="$fzf_header" \
-        --bind "start:reload($HOOKS/claude-launcher.sh --rows)" \
-        --bind "ctrl-r:reload($HOOKS/claude-launcher.sh --rows)+refresh-preview" \
+        --bind "start:reload($HOOKS/pickers/claude-launcher.sh --rows)" \
+        --bind "ctrl-r:reload($HOOKS/pickers/claude-launcher.sh --rows)+refresh-preview" \
         --bind "$(ct_fzf_close_bind alt-s)" \
-        --preview "$HOOKS/claude-launcher-preview.sh {1} {2}" \
+        --preview "$HOOKS/pickers/claude-launcher-preview.sh {1} {2}" \
         --preview-window="$CLAUDE_FZF_PREVIEW") || sel=""
 
     if [ -z "$sel" ]; then

@@ -27,7 +27,7 @@
 # list. One bounded spawn per draw, fired by the picker opening; it does not repeat.
 # ---------------------------------------------------------------------------------
 
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 
 opt_scrape=1; opt_switcher=0
 for _ir_arg in "$@"; do

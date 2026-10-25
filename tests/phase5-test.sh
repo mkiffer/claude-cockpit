@@ -48,7 +48,7 @@ trap cleanup EXIT
 mkdir -p "$TMP/claude/hooks" "$TMP/bin" "$TMP/home/.claude/status/markers" \
          "$TMP/home/.claude/status/hb" "$TMP/home/.claude/status/locks" \
          "$TMP/home/.claude/projects"
-cp "$REPO"/claude/hooks/*.sh "$TMP/claude/hooks/"
+cp -R "$REPO"/claude/hooks/. "$TMP/claude/hooks/"
 cp "$REPO"/claude/statusline-command.sh "$TMP/claude/"
 H="$TMP/claude/hooks"
 
@@ -56,15 +56,15 @@ H="$TMP/claude/hooks"
 # the copy. The alternative -- an env-var seam in the shipped script -- puts a test
 # hook on the hot path forever, and this repo already chose the perl rewrite for the
 # same problem in tests/editor-test.sh.
-perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}"          "$H/claude-lib.sh"
-perl -pi -e "s{^CLAUDE_TIMEOUT=.*}{CLAUDE_TIMEOUT=$TMP/bin/gtimeout}" "$H/claude-lib.sh"
-perl -pi -e "s{/usr/bin/afplay}{$TMP/bin/afplay}g"                    "$H/claude-notify.sh"
+perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}"          "$H/lib/claude-lib.sh"
+perl -pi -e "s{^CLAUDE_TIMEOUT=.*}{CLAUDE_TIMEOUT=$TMP/bin/gtimeout}" "$H/lib/claude-lib.sh"
+perl -pi -e "s{/usr/bin/afplay}{$TMP/bin/afplay}g"                    "$H/fleet/claude-notify.sh"
 # THE FRONTMOST CHECK LIVES IN ITS OWN FILE, so the stub has to be pointed at THAT
 # one. It moved there in Phase 5 so claude-fleet-update.sh could share it, and the
 # rig rewriting only claude-notify.sh silently fell through to the REAL lsappinfo --
 # which answers about whatever app is genuinely in front of the machine running the
 # tests. That is a test whose result depends on where the mouse was.
-perl -pi -e "s{/usr/bin/lsappinfo}{$TMP/bin/lsappinfo}g"              "$H/claude-is-foreground.sh"
+perl -pi -e "s{/usr/bin/lsappinfo}{$TMP/bin/lsappinfo}g"              "$H/fleet/claude-is-foreground.sh"
 
 # A gtimeout that is not gtimeout: the real one is fine, but pointing it at the stub
 # dir means `gtimeout 2 git ...` resolves `git` through the stubbed PATH rather than
@@ -400,7 +400,7 @@ esac
 
 printf '\n\033[1mB. the notifier\033[0m\n'
 
-NOTIFY="$H/claude-notify.sh"
+NOTIFY="$H/fleet/claude-notify.sh"
 # THE BANNER IS A FILE. The notifier writes OSC 9 to a client's tty, found through
 # `tmux list-clients`; the stub below names regular files as the ttys, so what
 # would have reached iTerm2 is read back byte for byte. $TMP/clients is the client
@@ -590,7 +590,7 @@ printf '100 %s\n' "$BANNER" > "$TMP/clients"
 # notifies when it cannot tell, the fleet updater declines to mark "viewed" when it
 # cannot tell. A boolean would force one of them to be wrong, so "could not tell"
 # has to be its own answer and has to be reachable.
-FG="$H/claude-is-foreground.sh"
+FG="$H/fleet/claude-is-foreground.sh"
 fg_says() { printf '%s\n' "$1" > "$TMP/frontmost"; HOME="$TMP/home" "$BASH5" "$FG" >/dev/null 2>&1; printf '%s' "$?"; }
 
 [ "$(fg_says com.googlecode.iterm2)" = 0 ] \
@@ -624,8 +624,8 @@ printf '\n\033[1mC. the tab label, on a live tmux server\033[0m\n'
 # The real tmux from here: a rename is the claim, and a stub that records a rename
 # proves only that the script called rename-window.
 LH="$TMP/live"; mkdir -p "$LH/hooks"
-cp "$REPO"/claude/hooks/*.sh "$LH/hooks/"
-perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux-live}" "$LH/hooks/claude-lib.sh"
+cp -R "$REPO"/claude/hooks/. "$LH/hooks/"
+perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux-live}" "$LH/hooks/lib/claude-lib.sh"
 cat > "$TMP/bin/tmux-live" <<EOF
 #!/opt/homebrew/bin/bash
 exec $TM -L $SOCK "\$@"
@@ -640,7 +640,7 @@ mk_transcript() { printf '{"type":"user","message":{"content":%s}}\n' "$1" > "$P
 "$TM" -L "$SOCK" -f /dev/null new-session -d -s p5 -n myrepo -x 200 -y 50
 PANE=$("$TM" -L "$SOCK" list-panes -t p5 -F '#{pane_id}' | head -1)
 wname() { "$TM" -L "$SOCK" display -p -t "$PANE" '#{window_name}'; }
-run_label() { HOME="$TMP/home" TMUX_PANE="$PANE" "$BASH5" "$LH/hooks/claude-tab-label.sh" "$SID" /w/repo; }
+run_label() { HOME="$TMP/home" TMUX_PANE="$PANE" "$BASH5" "$LH/hooks/fleet/claude-tab-label.sh" "$SID" /w/repo; }
 clear_marker() { rm -f "$TMP/home/.claude/status/markers/label-$SID"; }
 
 # --- 25. the window is renamed to "<alias>: <topic>" ------------------------------
@@ -785,7 +785,7 @@ printf '\n\033[1mC2. the fleet updater retracts what the notifier wrote\033[0m\n
 # and the fleet updater was still testing the old bare notify-<sid> -- so it found
 # nothing, forever, and silently stopped retracting. Nothing caught that, because
 # the fleet updater's marker logic had no coverage at all.
-FU="$H/claude-fleet-update.sh"
+FU="$H/fleet/claude-fleet-update.sh"
 FM="$TMP/home/.claude/status"
 
 # A tmux stub that says: one client attached, one pane, active, and its screen is
@@ -880,22 +880,22 @@ printf '\n\033[1mD. the seam in claude-status.sh\033[0m\n'
 # claude-status.sh is what reaches both new scripts. Replace each with a recorder and
 # drive the hook exactly as Claude Code does -- payload on stdin.
 SH="$TMP/seam"; mkdir -p "$SH/hooks"
-cp "$REPO"/claude/hooks/*.sh "$SH/hooks/"
-cat > "$SH/hooks/claude-notify.sh" <<EOF
+cp -R "$REPO"/claude/hooks/. "$SH/hooks/"
+cat > "$SH/hooks/fleet/claude-notify.sh" <<EOF
 #!/opt/homebrew/bin/bash
 printf '%s\n' "\$*" >> "$TMP/seam-notify.log"
 EOF
-cat > "$SH/hooks/claude-tab-label.sh" <<EOF
+cat > "$SH/hooks/fleet/claude-tab-label.sh" <<EOF
 #!/opt/homebrew/bin/bash
 printf '%s\n' "\$*" >> "$TMP/seam-label.log"
 EOF
-chmod +x "$SH/hooks/claude-notify.sh" "$SH/hooks/claude-tab-label.sh"
+chmod +x "$SH/hooks/fleet/claude-notify.sh" "$SH/hooks/fleet/claude-tab-label.sh"
 
 SEAM_SID=seam-1
 seam() {
     : > "$TMP/seam-notify.log"; : > "$TMP/seam-label.log"
     printf '{"session_id":"%s","cwd":"/w/repo"}' "$SEAM_SID" | \
-        HOME="$TMP/home" TMUX_PANE='%1' "$BASH5" "$SH/hooks/claude-status.sh" "$1"
+        HOME="$TMP/home" TMUX_PANE='%1' "$BASH5" "$SH/hooks/fleet/claude-status.sh" "$1"
 }
 
 rm -f "$TMP/home/.claude/status/markers"/label-* "$TMP/home/.claude/status/markers"/notify-*

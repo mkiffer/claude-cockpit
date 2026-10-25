@@ -36,9 +36,9 @@
 
 [ -n "${CLAUDE_OPEN_LOADED:-}" ] && return 0
 CLAUDE_OPEN_LOADED=1
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 . "${BASH_SOURCE[0]%/*}/claude-edit-window.sh"
-CLAUDE_OPEN_HOOKS="${BASH_SOURCE[0]%/*}"
+CLAUDE_OPEN_HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 NVIM=/opt/homebrew/bin/nvim
 
@@ -188,7 +188,7 @@ claude_open() {
     # a path containing a quote: tmux hands this string to /bin/sh, and %q produces
     # something sh will take back apart exactly as it went in.
     local cmd
-    printf -v cmd '%q %q' "$CLAUDE_OPEN_HOOKS/claude-edit.sh" "$repo"
+    printf -v cmd '%q %q' "$CLAUDE_OPEN_HOOKS/editor/claude-edit.sh" "$repo"
     for f in "${files[@]}"; do printf -v cmd '%s %q' "$cmd" "$f"; done
 
     # The new window takes focus by itself, which IS "bring the editor forward" -- on

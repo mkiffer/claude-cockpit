@@ -18,7 +18,7 @@
 #
 # The palette is sourced, not restated (claude-theme.sh's header).
 
-. "$HOME/.claude/hooks/claude-lib.sh"
+. "$HOME/.claude/hooks/lib/claude-lib.sh"
 argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
 
 /opt/homebrew/bin/borders style=round width=2.0 hidpi=on \

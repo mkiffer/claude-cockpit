@@ -12,7 +12,10 @@ bash tests/preflight.sh
 
 It prints its own pass count. **Do not hardcode that number anywhere**, including
 here. If it is clean, `README.md`'s **Status** section says what is built and what is
-next; `MANUAL-TEST.md` holds the checks that need a human.
+next; `MANUAL-TEST.md` holds the checks that need a human. What each script under
+`claude/hooks/` is **supposed** to do is in its folder's `SPEC.md`, and
+`claude/hooks/SPEC.md` is the map. Change a script's contract and you change its
+spec in the same commit.
 
 `MAC-HANDOFF.md` is the original specification, and it is **history, not
 instructions** — it was written on the Windows machine before any of this existed and

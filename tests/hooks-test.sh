@@ -37,7 +37,7 @@ export TMUX_CALL_LOG="$TMP/calls.log"; : > "$TMUX_CALL_LOG"
 
 # Point the lib's absolute tmux at the stub for the duration.
 STUBBED="$TMP/hooks"; cp -R "$REPO/claude/hooks" "$STUBBED"
-perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/claude-lib.sh"
+perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/lib/claude-lib.sh"
 "$STUBBED/../bin/tmux" -V >/dev/null 2>&1 || true
 [ -x "$TMP/bin/tmux" ] && ok "stub is executable (verify before trusting a zero-call result)" \
                        || bad "stub missing"
@@ -47,27 +47,27 @@ perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/claude-lib
 # (SESSION_END_HOOK_TIMEOUT_MS_DEFAULT in the binary, against 60000 for every other
 # event). A full refresh there was cancelled on every exit on the Windows machine.
 : > "$TMUX_CALL_LOG"
-TMUX_PANE='%9' "$STUBBED/claude-fleet-update.sh" --session-end >/dev/null 2>&1
+TMUX_PANE='%9' "$STUBBED/fleet/claude-fleet-update.sh" --session-end >/dev/null 2>&1
 n=$(wc -l < "$TMUX_CALL_LOG" | tr -d ' ')
 [ "$n" -eq 0 ] && ok "--session-end makes no tmux calls" \
                || bad "--session-end made $n tmux calls" "$(cat "$TMUX_CALL_LOG")"
 
 # --- 2. a refresh DOES ask, and caps its scraping ---------------------------------
 : > "$TMUX_CALL_LOG"
-"$STUBBED/claude-fleet-update.sh" --refresh >/dev/null 2>&1
+"$STUBBED/fleet/claude-fleet-update.sh" --refresh >/dev/null 2>&1
 grep -q 'list-panes' "$TMUX_CALL_LOG" && ok "--refresh asks tmux for the pane list" \
                                       || bad "--refresh never called list-panes"
 
 # --- 3. the two copies of the working regex agree ---------------------------------
-a=$(grep -A2 "^CLAUDE_WORKING_RE='" "$REPO/claude/hooks/claude-lib.sh"          | sed "s/^CLAUDE_WORKING_RE='//")
-b=$(grep -A2 "^WORKING_RE='"        "$REPO/claude/hooks/claude-fleet-update.sh" | sed "s/^WORKING_RE='//")
+a=$(grep -A2 "^CLAUDE_WORKING_RE='" "$REPO/claude/hooks/lib/claude-lib.sh"          | sed "s/^CLAUDE_WORKING_RE='//")
+b=$(grep -A2 "^WORKING_RE='"        "$REPO/claude/hooks/fleet/claude-fleet-update.sh" | sed "s/^WORKING_RE='//")
 [ "$a" = "$b" ] && ok "the working regex is identical in both files" \
                 || bad "the two working-regex copies have drifted" "lib: $a"$'\n'"       bar: $b"
 
 # --- 4. the regex against the measured fixtures -----------------------------------
 # Every row here was captured from a live turn on this machine's Claude Code
 # 2.1.236 -- see tests/fixtures/marker-rows.txt and the note on CLAUDE_WORKING_RE.
-. "$REPO/claude/hooks/claude-lib.sh"
+. "$REPO/claude/hooks/lib/claude-lib.sh"
 want_working=1; miss=0; fp=0
 while IFS= read -r line; do
     case "$line" in
@@ -85,7 +85,7 @@ done < "$REPO/tests/fixtures/marker-rows.txt"
 
 # --- 5. discovery prints exactly three tab-separated columns ----------------------
 : > "$TMUX_CALL_LOG"
-cols=$("$STUBBED/claude-live-panes.sh" 2>/dev/null | head -1 | awk -F'\t' '{print NF}')
+cols=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null | head -1 | awk -F'\t' '{print NF}')
 [ "${cols:-0}" -eq 3 ] && ok "discovery prints <pane><TAB><label><TAB><cwd>" \
                        || bad "discovery printed ${cols:-0} columns, expected 3"
 
@@ -99,7 +99,7 @@ esac
 exit 0
 STUB2
 chmod +x "$TMP/bin/tmux"
-out=$("$STUBBED/claude-live-panes.sh" 2>/dev/null)
+out=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
 [ -z "$out" ] && ok "a pane with @claude-role is excluded" || bad "an editor view was counted as an instance" "$out"
 
 # --- 7. the Windows false positive cannot happen here -----------------------------
@@ -112,7 +112,7 @@ case "$*" in *list-panes*) printf '%%9\tzsh\tclaude-ish\t/Users/mk\t\n' ;; esac
 exit 0
 STUB3
 chmod +x "$TMP/bin/tmux"
-out=$("$STUBBED/claude-live-panes.sh" 2>/dev/null)
+out=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
 [ -z "$out" ] && ok "a plain shell is not an instance, whatever it is called" \
               || bad "a shell was counted as an instance" "$out"
 
@@ -130,11 +130,11 @@ STUB4
 chmod +x "$TMP/bin/tmux"
 hostile=0
 for L in C POSIX; do
-    out=$(LC_ALL="$L" "$STUBBED/claude-live-panes.sh" 2>/dev/null)
+    out=$(LC_ALL="$L" "$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
     [ -n "$out" ] || { hostile=$((hostile+1)); bad "discovery returns nothing under LC_ALL=$L"; }
 done
 [ "$hostile" -eq 0 ] && ok "discovery survives a hostile locale (it sets its own)"
-for f in claude-lib.sh claude-fleet-update.sh; do
+for f in lib/claude-lib.sh fleet/claude-fleet-update.sh; do
     grep -q '^export LC_ALL=' "$REPO/claude/hooks/$f" \
       && ok "$f sets LC_ALL itself" \
       || bad "$f does not set LC_ALL -- tmux output depends on it"
@@ -172,7 +172,7 @@ _now=$(date +%s)
 printf 'done|%s|%%8|/tmp/a' "$_now" > "$HOME/.claude/status/clipsid-a"
 printf 'done|%s|%%9|/tmp/b' "$_now" > "$HOME/.claude/status/clipsid-b"
 rm -f "$HOME/.claude/status/.rendered"   # section 2's bar must not stand in for this one
-clip_err=$("$STUBBED/claude-fleet-update.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
+clip_err=$("$STUBBED/fleet/claude-fleet-update.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
 # The bar is the FILE. The updater prints nothing (section 9 says why), so what
 # reached the bar is read where tmux reads it.
 clip_out=$(cat "$HOME/.claude/status/.rendered" 2>/dev/null)

@@ -37,7 +37,7 @@ if [ ! -x "$BREW_BASH" ]; then
     printf '\n  Nothing installed.\n\n'
     exit 1
 fi
-shebang=$(head -1 "$REPO/claude/hooks/claude-theme.sh")
+shebang=$(head -1 "$REPO/claude/hooks/lib/claude-theme.sh")
 if [ "$shebang" != "#!$BREW_BASH" ]; then
     stop "MISMATCH" "shebangs say '${shebang#\#!}' but brew bash is at $BREW_BASH"
     note "Retarget them before installing:"

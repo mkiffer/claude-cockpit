@@ -90,7 +90,7 @@ fi
 printf '%s\n' "$(( _now + MIN_PERIOD ))" > "$gate" 2>/dev/null
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
 claude_dirs
 
 # invariant 1: the lock EXITS rather than queues. Queueing is how the pile-up began.

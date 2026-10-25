@@ -1,5 +1,5 @@
 # Outback Dusk for btop. Every hex here is a CT_ colour from
-# claude/hooks/claude-theme.sh, and tests/preflight.sh section 4 fails on any that
+# claude/hooks/lib/claude-theme.sh, and tests/preflight.sh section 4 fails on any that
 # is not -- this file restates the palette because btop cannot source a bash file.
 # Linked live as ~/.config/btop/themes by install.sh; picked by `color_theme` in
 # ~/.config/btop/btop.conf, which is btop's own file (it rewrites it on exit).

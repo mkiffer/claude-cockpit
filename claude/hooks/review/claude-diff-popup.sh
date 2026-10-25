@@ -33,8 +33,8 @@
 # sat beside each conversation until README decision 24.)
 
 set -u
-. "${BASH_SOURCE[0]%/*}/claude-lib.sh"
-HOOKS="${BASH_SOURCE[0]%/*}"
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 # run-shell DOES expand #{pane_id} (unlike display-popup -- see above), so this
 # normally arrives real. Validated anyway, for the same reason claude-resolve.sh
@@ -76,7 +76,7 @@ done
 [ "$w" -gt 4 ] && [ "$h" -gt 4 ] || exit 0
 
 # printf %q, because tmux hands this string to /bin/sh.
-printf -v cmd '%q %q' "$HOOKS/claude-diff.sh" "$pane"
+printf -v cmd '%q %q' "$HOOKS/review/claude-diff.sh" "$pane"
 
 # THE ONE tmux CALL IN THIS TREE THAT IS NOT WRAPPED IN A TIMEOUT, and it is the one
 # call that is SUPPOSED to block: `display-popup -E` does not return until the popup

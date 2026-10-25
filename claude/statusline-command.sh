@@ -49,7 +49,7 @@ set -u
 # repo the prefix is <repo>/claude and hooks/ is a real subdirectory. Both land on
 # the same file. Nothing here needs `readlink -f`, which is a process and, on the
 # BSD one, not even the same flag.
-LIB="${BASH_SOURCE[0]%/*}/hooks/claude-lib.sh"
+LIB="${BASH_SOURCE[0]%/*}/hooks/lib/claude-lib.sh"
 if [ -r "$LIB" ]; then
     . "$LIB"
 else

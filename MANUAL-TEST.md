@@ -282,7 +282,7 @@ with yabai, *clicking* it is what moves focus, not merely having it on screen.
 - [ ] **The width is the judgement call.** With three or four windows open, is 24
       characters of topic right? Too long and the tabs crowd out the fleet bar; too
       short and every tab reads the same. The number is `TOPIC_MAX` at the top of
-      `claude/hooks/claude-tab-label.sh`.
+      `claude/hooks/fleet/claude-tab-label.sh`.
 - [ ] Two windows on the same repo still read `repo` and `repo~2` in front of their
       topics — the launcher's disambiguation is preserved.
 - [ ] A session started with a slash command gets **no** label; the tab keeps the
