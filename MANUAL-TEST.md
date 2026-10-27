@@ -49,8 +49,8 @@ to tell "this is broken" from "this state is stale".
       plain `zsh` window, and after closing the cockpit's window **Cmd-N**
       reattaches it.
       and System Settings forward, launching any that are not running.
-      **Opt-Shift-Return** opens a plain terminal from any app.
-      **Opt-Shift-G** flips the window gaps between large and small, and back.
+      **Ctrl-Opt-Return** opens a plain terminal from any app.
+      **Ctrl-Opt-G** flips the window gaps between large and small, and back.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
       Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
@@ -325,7 +325,11 @@ worth opening for a test. So this one is by hand.
       (2026-09-27). This proves skhd has Accessibility and reaches yabai.
 - [ ] Inside tmux, `Alt-h` / `Alt-l` still move between panes. skhd must not have
       taken them; preflight 4c checks the file, and this checks the keyboard.
-- [ ] `Opt-Shift-f` fills the screen and returns; Ctrl-drag moves a window.
+- [ ] `Ctrl-Opt-f` fills the screen and returns; Ctrl-drag moves a window.
+- [ ] From the Moonlander (README decision 17): the right middle thumb plus the left
+      green thumb and `h`/`l` move focus; Esc/Hyper and `h`/`l` swap; the left red
+      thumb, once Oryx makes it Meh, and `h`/`l` warp; and Option-Shift-] types `’`
+      in a text field again.
 - [ ] The same from the iPad over Jump Desktop.
 - [ ] From Chrome, with no terminal in front, `Ctrl-Opt-/` shows the keys sheet in
       the middle of the screen, and `Esc` closes it (README decision 27). On
@@ -377,7 +381,7 @@ Then, in a session here:
        Then `yabai -m window --opacity 0.9` returns 0 rather than "an error with the
        scripting-addition", and unfocused windows are dimmed. Both confirmed on
        2026-09-30 ("it works"); the box is the user's.
-7. [ ] Opt-Shift-2 (Ctrl-Opt-2 until 2026-10-11, Ctrl-Opt-Shift-2 before 2026-10-04) sends a window to space 2 and goes with it; a click on a
+7. [ ] Ctrl-Opt-2 (Opt-Shift-2 from 2026-10-11 to 10-27, Ctrl-Opt-Shift-2 before 2026-10-04) sends a window to space 2 and goes with it; a click on a
        space number in the bar switches to it. Both need a real key or a real click.
 
 To undo it: steps 1–2 with plain `csrutil enable`, then `sudo nvram -d boot-args` and

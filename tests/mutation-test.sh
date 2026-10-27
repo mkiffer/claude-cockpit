@@ -81,17 +81,13 @@ mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
 # The window manager (preflight 4c). The yabai-layout one needs yabai RUNNING: with
 # it stopped the check skips, and the rig rightly reports that as WRONG.
 mut skhd-meta preflight.sh skhd/skhdrc \
-    'alt + shift - h : /opt/homebrew/bin/yabai -m window --focus west' \
+    'ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
     'alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
     "binds the terminal's Meta layer"
-# alt+shift is skhd's, except where tmux binds the shifted character: a tmux M-B
-# takes Opt-Shift-B, which skhdrc has for Chrome.
-mut skhd-shifted preflight.sh tmux/tmux.conf \
-    'bind -n M-a display-popup' 'bind -n M-B display-popup' \
+# alt+shift is the Meta layer too, and Option-Shift typing: no longer skhd's.
+mut skhd-shifted preflight.sh skhd/skhdrc \
+    'ctrl + alt - b : ' 'alt + shift - b : ' \
     "binds the terminal's Meta layer: alt + shift - b"
-mut skhd-mkeys preflight.sh tmux/tmux.conf \
-    'bind -n M-h if' 'bind -n M-y if' \
-    'read no M- bindings from tmux.conf'
 mut skhd-relpath preflight.sh skhd/skhdrc \
     ': /opt/homebrew/bin/yabai --restart-service' ': yabai --restart-service' \
     'calls yabai relative to PATH'

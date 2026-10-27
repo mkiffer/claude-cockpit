@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# OPT-SHIFT-N (skhdrc): send the focused window to space N, and go with it.
+# CTRL-OPT-N (skhdrc): send the focused window to space N, and go with it.
 #
 #   to-space.sh N
 #

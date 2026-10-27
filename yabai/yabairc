@@ -1,7 +1,7 @@
 #!/opt/homebrew/bin/bash
 # yabai: the tiling. ~/.config/yabai is a link to this directory (install.sh), and
 # yabai runs this file once when it starts, so an edit takes effect on
-#     yabai --restart-service        (or Ctrl-Opt-Shift-R, skhd/skhdrc)
+#     yabai --restart-service        (or Ctrl-Opt-Shift-Cmd-R, skhd/skhdrc)
 # It must stay EXECUTABLE -- yabai runs it rather than sourcing it, and without the
 # bit every space is left floating with only a log line to say why. Preflight 4c.
 #
@@ -9,7 +9,7 @@
 #
 # SIP IS PARTLY OFF, so yabai's scripting addition can load (README decision 19,
 # reversed 2026-09-28; MANUAL-TEST Round 6a has the steps and the undo). The addition
-# is what lets yabai focus and create spaces, and so what lets Opt-Shift-N follow
+# is what lets yabai focus and create spaces, and so what lets Ctrl-Opt-N follow
 # the window it moves and a click on the bar switch space. macOS's own Ctrl-1..9 still
 # switch too.
 
@@ -36,7 +36,7 @@ $Y -m config auto_balance           off
 # 2026-10-04 (5 from 2026-09-28, 2 and 1 before): a visible gutter, and room for a
 # border outside each window without it overlapping the neighbour's
 # (borders/bordersrc). 10 is for the desk; 5 looks better on the iPad, a Sidecar
-# display, and Opt-Shift-G flips between them (skhd/gaps.sh, whose LARGE is this).
+# display, and Ctrl-Opt-G flips between them (skhd/gaps.sh, whose LARGE is this).
 $Y -m config top_padding            10
 $Y -m config bottom_padding         10
 $Y -m config left_padding           10

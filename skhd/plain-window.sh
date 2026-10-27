@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# OPT-SHIFT-RETURN (skhdrc): a new iTerm2 window with a plain login shell, from any app.
+# CTRL-OPT-RETURN (skhdrc): a new iTerm2 window with a plain login shell, from any app.
 #
 #   plain-window.sh        open one
 #
@@ -11,7 +11,7 @@
 # answer AppleScript before asking for the window. Without this, the chord did nothing
 # with iTerm closed (reported 2026-10-04, not yet measured: the guess is that `tell`
 # starts the app and the command arrives before it can take one). Its own first window boots the cockpit as usual; this one opens
-# beside it. Opt-Shift-I (skhdrc) is iTerm alone.
+# beside it. Ctrl-Opt-I (skhdrc) is iTerm alone.
 #
 # skhd runs this under launchd: no tty, no /opt/homebrew/bin on PATH. Creating an
 # iTerm window took 3.5s when measured (README, decision 24), and a held chord

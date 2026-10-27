@@ -696,6 +696,25 @@ All three are rows in `tests/mutation-test.sh` (`skhd-meta`, its anchor moved;
 `skhd-shifted`; `skhd-mkeys`). The rig cannot score them yet, because preflight's
 baseline is red on 1b (above).
 
+### 2026-10-27 — 4c, skhd moves to Ctrl-Opt, Meh and Hyper
+
+With no chord on Opt-Shift any more, the rule went back to "no chord of only alt and
+shift", and the tmux.conf reading went with it: there is no shifted exception left
+to read for. So `skhd-mkeys` was deleted, its subject gone, and `skhd-shifted` now
+mutates skhdrc instead of tmux.conf. Each mutation was made in an `rsync -a` scratch
+copy, confirmed to differ with `cmp`, and preflight run there:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| no bare-alt chord | skhdrc `ctrl + alt - h` → `alt - h` | `skhdrc binds the terminal's Meta layer: alt - h` |
+| no alt+shift chord | skhdrc `ctrl + alt - b : ` → `alt + shift - b : ` | `skhdrc binds the terminal's Meta layer: alt + shift - b` |
+| ... and skhd's own names pass | skhdrc `ctrl + alt + shift - h : ` → `meh - h : ` | none: `none of 36 bindings is only alt and shift`, as it should |
+
+The third is the check's other side: `meh` and `hyper` are words, not `ctrl`, and a
+rule that read them as alt-only would refuse a valid file. The first two are rows in
+`tests/mutation-test.sh` (`skhd-meta`, `skhd-shifted`). Preflight's baseline is red
+on 6c, the editor's stale-socket test, which fails the same with this change stashed.
+
 ---
 
 ## 2026-09-27 — preflight 4d, the bar

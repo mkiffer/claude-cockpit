@@ -168,15 +168,18 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     swap was not applied (`hidutil property --matching '{"ProductID":0xe20}' --get
     UserKeyMapping` read `(null)` while the pane showed it set), and if macOS re-applies
     it after a reconnect it undoes the switch. One mechanism, not two that cancel.
-17. **Every skhd chord is Opt-Shift** (Ctrl-Opt until 2026-10-11, changed at the user's
-    request because it is easier on the hand). Option is the terminal's Meta layer
-    (iTerm sends Esc+) and tmux binds it; skhd grabs globally, so any overlap silently
-    takes a key from tmux. Bare Option stays tmux's. Option-Shift is skhd's except on
-    a key whose shifted character tmux binds, which is why the Claude menu moved from
-    `Alt ?` to `Alt /` the same day. Ctrl adds swap, Cmd adds warp, and the keys sheet
-    stays on Ctrl-Opt-/ by choice. The price: Option-Shift+letter no longer types its
-    character or reaches an app shortcut, in any app. Preflight 4c reads tmux.conf for
-    the shifted bindings.
+17. **skhd has three layers: Ctrl-Opt for the desktop, Meh (Ctrl-Opt-Shift) for
+    warp, Hyper (Ctrl-Opt-Shift-Cmd) for swap and restarting yabai.** Option is the
+    terminal's Meta layer (iTerm sends Esc+) and tmux binds it; skhd grabs globally,
+    so any overlap silently takes a key from tmux. Preflight 4c refuses any chord of
+    only Option and Shift. Set on 2026-10-27 for the Moonlander: its right middle
+    thumb is Alt and drives tmux alone, adding the left green thumb (Ctrl) makes it
+    the desktop, and Meh (the left red thumb) and Hyper (Esc/Hyper) are each one key,
+    so the right hand stays on hjkl. Cmd-Opt was considered and refused: it takes
+    as the Windows key. A Ctrl-Shift hold on the space bar was refused for the tmux
+    prefix, Alt-Space, that it would share a key with. History: Ctrl-Opt until
+    2026-10-11, then Opt-Shift, which was easier on the Keychron but cost
+    Option-Shift+letter in every app; that types again.
 18. **bsp everywhere, with gaps**; fixed-size and transient windows float by rule.
 19. **SIP is partly off, for yabai's scripting addition, and the addition loads ONLY
     AFTER `yabai/patch-sa-abi.sh`.** Reversed on 2026-09-28; it was "SIP stays on".
@@ -336,8 +339,9 @@ window was closed afterwards.
       panel styles an `NSTextView` by range instead.
     - **skhd had stopped reloading.** The instance running since 2026-09-28 never
       picked up the new line, and `skhd --reload` answered `could not open pid-file`.
-      `skhd --restart-service` fixed it. If an skhdrc edit does nothing, restart
-      the service.
+      `skhd --restart-service` fixed it. It happened again on 2026-10-27, after the
+      move to Ctrl-Opt: the old chords still fired until the restart. If an skhdrc
+      edit does nothing, restart the service, then press a chord that changed.
 
 ### Settled 2026-10-04: app keys and the second window
 
@@ -357,7 +361,7 @@ window was closed afterwards.
       (`skhd/plain-window.sh`), and never the cockpit, even when the cockpit has no
       window. It took 0.3s here, and a `mkdir` lock that exits keeps a held chord to
       one window.
-    - **Send-to-space is two modifiers and N, not three,** (Opt-Shift-N since 2026-10-11), because the user found
+    - **Send-to-space is two modifiers and N, not three,** (Ctrl-Opt-N; Opt-Shift-N from 2026-10-11 to 10-27), because the user found
       three modifiers and a number too far a reach. They also reported that the old
       binding moved the window and did not follow it. That could not be reproduced:
       from a shell, and through `zsh -c` with launchd's bare environment, the same
@@ -365,7 +369,7 @@ window was closed afterwards.
       follows twice over (space focus, then the window by id) and logs every press
       to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
       is the evidence; read that log before guessing.**
-    - **Opt-Shift-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05; Ctrl-Opt-G until 2026-10-11).
+    - **Ctrl-Opt-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05; Opt-Shift-G from 2026-10-11 to 10-27).
       10 suits the desk monitor and 5 suits the iPad. It was built as a key on the
       belief that the iPad was Jump Desktop streaming the one display. **It is not:**
       the iPad is a Sidecar display of its own (display 2, 1376x1032 points, west of
@@ -962,7 +966,7 @@ and running. The threads left open, in the order they matter:
    `~/Library/Application Support/Code/User/settings.json` is the user's own, like
    `~/.config/nvim`, and nothing was written. **Ask before editing it.** Colour
    overrides there would be one more copy of the palette, which preflight cannot see.
-6. **MANUAL-TEST Round 6a step 7 is unticked.** Opt-Shift-N following its window,
+6. **MANUAL-TEST Round 6a step 7 is unticked.** Ctrl-Opt-N following its window,
    and a click on a space in the bar, both need a real key and a real click.
    Screenshots work: `screencapture -x` after the user granted Screen Recording on
    2026-09-28.
