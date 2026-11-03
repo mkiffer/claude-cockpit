@@ -51,6 +51,20 @@ case ":$PATH:" in
     *) export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH" ;;
 esac
 
+# AND GHCUP'S, FOR THE SAME REASON ONE LEVEL DOWN. The editor's nvim server is started
+# by claude-edit.sh in a pane of that server, so every LSP it spawns gets this PATH.
+# ghc and cabal live only in ~/.ghcup/bin, which ~/.zshrc adds by sourcing
+# ~/.ghcup/env -- so HLS found neither, fell back to a "Default" cradle and ignored
+# the .cabal file. Measured 2026-10-25 in ~/.local/state/nvim/lsp.log ("ghc: Not
+# found"). Same order as ~/.ghcup/env (cabal's bin first), same only-when-missing.
+for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do
+    case ":$PATH:" in
+        *":$_d:"*) ;;
+        *) export PATH="$_d:$PATH" ;;
+    esac
+done
+unset _d
+
 CLAUDE_DIR="$HOME/.claude/status"
 CLAUDE_MARKERS="$CLAUDE_DIR/markers"
 CLAUDE_HB="$CLAUDE_DIR/hb"

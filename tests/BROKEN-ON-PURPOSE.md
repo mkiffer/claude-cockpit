@@ -937,3 +937,21 @@ That run doesn't count; the table above is from a rerun with the whole block.
 
 Every row in `tests/mutation-test.sh` was re-run after the move, so any anchor the
 new paths broke would show up as INERT.
+
+---
+
+## 2026-10-27 — `claude-lib.sh` gives the bare PATH ghcup too
+
+The editor's nvim server inherits the tmux server's launchd PATH, so
+haskell-language-server found no `ghc` or `cabal` and ignored the project's `.cabal`
+file. `claude-lib.sh` now prepends `~/.ghcup/bin` and `~/.cabal/bin` the same way it
+prepends brew. `tests/hooks-test.sh` **sources** the lib under `env -i` with launchd's
+PATH and checks the result. It doesn't grep, because the comment above the block
+names both directories, which is the fourth inert mode.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a bare PATH gets brew and ghcup | `for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do` → `for _d in; do` | `claude-lib.sh left a bare PATH without: …/.cabal/bin …/.ghcup/bin` |
+
+The mutation was confirmed landed (`grep` showed `for _d in; do`) before the run. It
+is also `lib-ghcup-path` in `tests/mutation-test.sh`.

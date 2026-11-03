@@ -28,6 +28,10 @@ tools, lock and cleanup, so none of them works these out for itself.
     under the C locale (header; `tests/hooks-test.sh` checks the export);
   - prepend `/opt/homebrew/bin` to `PATH` only if it is missing. The tmux server
     starts from launchd with the bare system PATH, and popups inherit it;
+  - prepend `~/.ghcup/bin` and `~/.cabal/bin` to `PATH`, each only if missing, in
+    `~/.ghcup/env`'s order. The editor's nvim server inherits the same bare PATH,
+    and haskell-language-server needs `ghc` and `cabal` on it
+    (`tests/hooks-test.sh` sources the lib under a bare PATH and checks all three);
   - define the paths: `CLAUDE_DIR=~/.claude/status`, `CLAUDE_MARKERS`,
     `CLAUDE_HB`, `CLAUDE_LOCKS_DIR`, and `CLAUDE_EDIT_TITLE=cockpit-editor`;
   - define the absolute tool paths `CLAUDE_TIMEOUT` (gtimeout), `CLAUDE_TMUX`,

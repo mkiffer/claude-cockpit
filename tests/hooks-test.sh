@@ -140,6 +140,17 @@ for f in lib/claude-lib.sh fleet/claude-fleet-update.sh; do
       || bad "$f does not set LC_ALL -- tmux output depends on it"
 done
 
+# The PATH the live server really has (launchd's, no login shell), sourced for real
+# rather than grepped: the comment above the block names both directories.
+out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin /opt/homebrew/bin/bash \
+      -c '. "$1" && printf "%s" "$PATH"' _ "$REPO/claude/hooks/lib/claude-lib.sh" 2>&1)
+miss=""
+for d in "$HOME/.cabal/bin" "$HOME/.ghcup/bin" /opt/homebrew/bin; do
+    case ":$out:" in *":$d:"*) ;; *) miss="$miss $d" ;; esac
+done
+[ -z "$miss" ] && ok "claude-lib.sh gives a bare launchd PATH brew and ghcup" \
+               || bad "claude-lib.sh left a bare PATH without:$miss" "$out"
+
 # --- 12. THE CLIP PATH ACTUALLY RENDERS -------------------------------------------
 # FOUND BY HAND ON 2026-09-12, DURING ROUND 2, AND NOTHING HERE COULD HAVE FOUND IT.
 # `clip()` ended with CLIP="$CLIP<ellipsis>" -- unbraced -- and bash absorbs the

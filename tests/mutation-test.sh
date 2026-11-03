@@ -220,6 +220,9 @@ mut follow-hook preflight.sh tmux/tmux.conf \
 mut follow-quote preflight.sh tmux/tmux.conf \
     "claude-edit-follow.sh '#{session_id}'" 'claude-edit-follow.sh #{session_id}' \
     'its session id is unquoted'
+mut lib-ghcup-path hooks-test.sh claude/hooks/lib/claude-lib.sh \
+    'for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do' 'for _d in; do' \
+    'left a bare PATH without'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then
