@@ -48,6 +48,10 @@ to tell "this is broken" from "this state is stale".
       Preflight 1b reads it back. Then, with the cockpit open, **Cmd-N** gives a
       plain `zsh` window, and after closing the cockpit's window **Cmd-N**
       reattaches it.
+- [ ] **Restart the Mac**, then open iTerm → a `main` window on the startup dashboard,
+      listing the repos you were working in. Enter on a RESUME row, then on a
+      conversation, resumes it in a new window. Esc on the dashboard gives a `zsh`
+      with brew on its PATH.
       and System Settings forward, launching any that are not running.
       **Ctrl-Opt-Return** opens a plain terminal from any app.
       **Ctrl-Opt-G** flips the window gaps between large and small, and back.
@@ -111,8 +115,8 @@ without a keyboard". Only the physical keyboard is left.
       `/` and typing filters. `Esc` goes back to `>` and keeps the filter; a second
       `Esc` closes.
 - [ ] *The next three are the startup dashboard (`CLAUDE_LAUNCHER_STARTUP=1`), which
-      nothing invokes yet (README "What still has no creator"). Alt s no longer
-      reaches them.* Enter on a **RESUME** row → drills into that repo's conversations. **Esc there
+      a newly created session opens on. Alt s no longer reaches them.*
+      Enter on a **RESUME** row → drills into that repo's conversations. **Esc there
       goes back up**, it does not close.
 - [ ] The drill for `DevDash` lists the conversation from
       `.claude/worktrees/fix-eslint-and-ci`, labelled with the worktree's name.

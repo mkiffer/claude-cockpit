@@ -955,3 +955,27 @@ names both directories, which is the fourth inert mode.
 
 The mutation was confirmed landed (`grep` showed `for _d in; do`) before the run. It
 is also `lib-ghcup-path` in `tests/mutation-test.sh`.
+
+## 2026-11-06 — a new session opens on the dashboard
+
+After a reboot the profile command made a session with one empty shell, and the only
+list of resumable conversations had nothing launching it. `tests/pickers-test.sh`
+section 9 runs the real `iterm/cockpit-window.sh` in a pty against a scratch server,
+which it selects with `TMUX_TMPDIR`. `env -u TMUX` keeps that off the live server.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the dashboard opens on a new session (`window-dashboard`) | the window script's `-n main "${BASH_SOURCE[0]}" --dashboard` → `-n main` | `a fresh session did not open on the dashboard` |
+| its mode stops at its own pane (`window-leak`) | `new -A -s claude -n main` → `new -A -s claude -e CLAUDE_LAUNCHER_STARTUP=1 -n main` | `the dashboard's mode leaked into a later window` |
+| Esc leaves a login shell (`window-login`) | the fallback's `exec -l` → `exec` | `Esc on the dashboard did not leave a login shell` |
+| reopening attaches (`window-attach`) | `new -A -s claude` → `new -s claude` | `reopening did not attach the same session` |
+| a missing launcher keeps the session (`window-catch`) | the fallback's `exec -l ...` → `exit 1` | `a launcher that could not start took the session with it` |
+| `exit` ends the session (`launcher-exit`) | the launcher's Esc path `exec`s a shell instead of exiting | `typing exit at the dashboard's shell did not end the session` |
+
+`launcher-exit` is the first build of this feature, kept as a mutation: the launcher
+`exec`'d the shell while the wrapper waited underneath, so `exit` opened a second one.
+A false lead worth keeping: the Esc check failed on that build for a different reason.
+After a resume the loop stays in that repo's drill, so one Esc only goes up a level.
+The check now sends two.
+
+All six are in `tests/mutation-test.sh`, and all six were killed on a full run.

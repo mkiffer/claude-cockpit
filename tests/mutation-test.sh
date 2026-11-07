@@ -68,6 +68,26 @@ mut panes-role hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
 mut panes-shell hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
     'case "$cmd" in claude|node) ;;' 'case "$cmd" in claude|node|zsh) ;;' \
     'a shell was counted as an instance'
+# 2026-11-06: the profile command opens a new session on the dashboard.
+mut window-dashboard pickers-test.sh iterm/cockpit-window.sh \
+    '-n main "${BASH_SOURCE[0]}" --dashboard' '-n main' \
+    'did not open on the dashboard'
+mut window-leak pickers-test.sh iterm/cockpit-window.sh \
+    'exec "$TMUX_BIN" new -A -s claude -n main' 'exec "$TMUX_BIN" new -A -s claude -e CLAUDE_LAUNCHER_STARTUP=1 -n main' \
+    "the dashboard's mode leaked"
+mut window-login pickers-test.sh iterm/cockpit-window.sh \
+    $'claude-launcher.sh"\n    exec -l ' $'claude-launcher.sh"\n    exec ' \
+    'did not leave a login shell'
+mut window-attach pickers-test.sh iterm/cockpit-window.sh \
+    'exec "$TMUX_BIN" new -A -s claude -n main' 'exec "$TMUX_BIN" new -s claude -n main' \
+    'reopening did not attach'
+mut window-catch pickers-test.sh iterm/cockpit-window.sh \
+    $'claude-launcher.sh"\n    exec -l "${SHELL:-/bin/zsh}"' $'claude-launcher.sh"\n    exit 1' \
+    'took the session with it'
+mut launcher-exit pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
+    $'at that shell opened a second one instead of closing the window.\n        exit 0' \
+    $'at that shell opened a second one instead of closing the window.\n        [ "$startup" = "1" ] && exec -l "$SHELL"\n        exit 0' \
+    'typing exit at the'
 mut launcher-owner pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
     '[ -n "$owner" ] || { names+=' '{ names+=' \
     'a worktree offered a NEW row'

@@ -5,6 +5,8 @@
 #   claude-launcher.sh [origin-pane]     normal, from Alt s
 #   --rows                               print the rows and nothing else (fzf reload)
 #   CLAUDE_LAUNCHER_STARTUP=1            this pane IS the main window; Esc drops to a shell
+#                                        (iterm/cockpit-window.sh --dashboard runs it, and
+#                                        starts that shell when this exits)
 #
 # ALT s LISTS NEW ROWS ONLY. Jumping to a live instance is Alt a's job, and resuming
 # is the startup dashboard's -- so from Alt s, LIVE and RESUME were a list to scroll
@@ -312,7 +314,7 @@ while :; do
         # On startup this has to land in a shell rather than sit on a dead end.
         if [ "$startup" = "1" ]; then
             printf '%s\n  %sNo repos found.%s\n' "${CT_ESC}[H${CT_ESC}[2J" "$CT_SGR_DIM" "$CT_RESET"
-            exec "$SHELL"
+            exit 0
         fi
         ct_empty_state "No repos found." || exit 0
         continue
@@ -349,7 +351,9 @@ while :; do
             CLAUDE_LAUNCHER_DRILL=""; export CLAUDE_LAUNCHER_DRILL
             continue
         fi
-        [ "$startup" = "1" ] && exec "$SHELL"
+        # Both callers just end here. On the dashboard, cockpit-window.sh starts the
+        # shell: exec'ing one from here left its wrapper waiting underneath, so `exit`
+        # at that shell opened a second one instead of closing the window.
         exit 0
     fi
 

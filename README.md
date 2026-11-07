@@ -131,8 +131,10 @@ Windows**, under Status, is ordered to match.
    session it creates one. With a `claude` that nobody is attached to it attaches.
    With a client already attached it is a login shell with no tmux at all.
    *Amended 2026-10-04 (decision 28):* this said a grouped session, and that was
-   never built. The user chose a plain terminal instead. Booting `main` and `edit`
-   on create is still unbuilt (**What still has no creator**). Still **no
+   never built. The user chose a plain terminal instead. *Amended 2026-11-06:* the
+   session it creates opens on the startup dashboard, in a window called `main`, so a
+   reboot lands on what can be resumed. Booting `edit` on create is still unbuilt
+   (**What still has no creator**). Still **no
    `session-created` hook**, for the reason given there. This ends the mirrored
    second window.
 10. **The state record's tag is the server, not the session: `#{pid}.#{start_time}`.**
@@ -794,12 +796,16 @@ the rows it would show.
 
 ## What still has no creator
 
-**Nothing builds `main` or `edit` at session start.** iTerm2 runs
-`iterm/cockpit-window.sh`, which creates `claude` with `tmux new -A` and window 1 is a
-plain shell; the launcher's `CLAUDE_LAUNCHER_STARTUP=1`
-dashboard and the `edit` window both exist but nothing invokes them. Every path
-through the editor creates the `edit` window on demand and places it after `main`, so
-this costs one extra `Alt e` on a fresh session rather than a missing feature.
+**Nothing builds `edit` at session start.** iTerm2 runs `iterm/cockpit-window.sh`,
+which creates `claude` with `tmux new -A` and makes window 1 `main`, running the
+launcher's `CLAUDE_LAUNCHER_STARTUP=1` dashboard (since 2026-11-06). Every path through
+the editor creates the `edit` window on demand and places it after `main`, so this
+costs one extra `Alt e` on a fresh session rather than a missing feature.
+
+**A reboot is not restored.** Claude processes die with the tmux server and nothing
+saves the layout. The dashboard is the way back: Enter on a RESUME row runs
+`claude --resume <id>` in a new window. `openClaude` in `~/.zshrc` also creates
+`claude` and is not ours to change, so a session it creates starts on a plain shell.
 
 A `session-created` hook was the obvious fix and was **rejected**: `tmux -L <sock>
 new-session` in `tests/pickers-test.sh` and `tests/editor-test.sh` loads the user's
@@ -1025,8 +1031,8 @@ from is kept in brackets, because the Windows records are cited by it.
    opened, so NEW first keeps the row you press to start work at the same offset.
    `claude-launcher.sh` builds the groups in three blocks; the change is their order.
    **Since 2026-10-11 `Alt s` shows NEW alone** (the user's request); the three
-   groups survive only on the startup dashboard, so this matters only if that
-   dashboard is ever wired up.
+   groups survive only on the startup dashboard, which `iterm/cockpit-window.sh` has
+   opened since 2026-11-06.
 4. **Bound every preview call** (was 3; Windows phase 1, item 4). Same shape here as
    there before the fix: the switcher's `--preview` runs `capture-pane` with no timeout
    on every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`
@@ -1062,7 +1068,7 @@ from is kept in brackets, because the Windows records are cited by it.
    Closes **What still has no creator**; `MANUAL-TEST` Round 0's command line changes
    with it. **Half done 2026-10-04 (decision 28):** the profile command is
    `iterm/cockpit-window.sh`, and a second window is a plain shell, not a grouped
-   session. Booting `main` and `edit` on create is still to do.
+   session. `main` boots on create since 2026-11-06; `edit` is still to do.
 8. **The pickers are modal** (was 6; `7912260`; Windows `README.md`, *The pickers are
    modal*; decision 11). A picker opens in NORMAL mode: `hjkl` move and open, `i` or
    `/` start filtering, `g`/`G`, `d`/`u`, `q` closes, `space` marks in the review

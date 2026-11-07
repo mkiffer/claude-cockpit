@@ -45,9 +45,10 @@ startup also offer the live instances and past conversations.
   - `claude-launcher.sh [origin-pane]`: Alt s. Lists **NEW rows only**, because
     jumping is Alt a's job and resuming is the dashboard's.
   - `CLAUDE_LAUNCHER_STARTUP=1 claude-launcher.sh`: the `main` window's pane
-    command. Lists LIVE, then RESUME, then NEW. Esc drops to `$SHELL` rather
-    than closing. After acting it loops back to the list. It also starts one
-    background `fleet/claude-fleet-update.sh --refresh`.
+    command, run by `iterm/cockpit-window.sh --dashboard` when that script creates
+    the session. Lists LIVE, then RESUME, then NEW. Esc exits, and the script
+    then starts a login `$SHELL` in the pane. After acting it loops back to the
+    list. It also starts one background `fleet/claude-fleet-update.sh --refresh`.
   - `claude-launcher.sh --rows`: prints the rows and exits. fzf's `reload` uses
     it.
 - **Row kinds** (tab-separated `kind payload display`):

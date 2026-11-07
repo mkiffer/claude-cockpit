@@ -26,6 +26,7 @@ TMP=$(mktemp -d)
 # unlink it, so a rig without this line leaves one per run in /tmp/tmux-$UID forever.
 cleanup() {
     "$TM" -L "$SOCK" kill-server 2>/dev/null
+    [ -n "${WS:-}" ] && wtm kill-server 2>/dev/null
     rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK"
     rm -rf "$TMP"
 }
@@ -256,6 +257,93 @@ press 2 alt-s 2 alt-s 2 qqz
 [ "$(drew)" -ge 1 ] && [ "$(landed)" -ge 1 ] \
   && ok "a deliberate second Alt s still closes it" \
   || bad "the second press did not close the picker (drew $(drew), typed text in the pane $(landed))"
+
+# --- 9. the profile command: what a window opens onto ----------------------------
+# The script names no socket, so its scratch server comes from TMUX_TMPDIR. `env -u TMUX`
+# IS WHAT KEEPS THIS OFF THE LIVE SERVER when the suite runs inside tmux: with $TMUX set,
+# every call below would talk to the real cockpit. The bare PATH is iTerm's.
+WS="$TMP/ws"; mkdir -p "$WS"
+wtm() { env -u TMUX -u TMUX_PANE TMUX_TMPDIR="$WS" "$TM" "$@"; }
+win_open() {   # <script>: a pty running it, as iTerm would; holds until killed
+    env -u TMUX -u TMUX_PANE TMUX_TMPDIR="$WS" PATH=/usr/bin:/bin:/usr/sbin:/sbin SHELL=/bin/zsh \
+        TERM=xterm-256color /usr/bin/expect -c \
+        "set timeout 120; set stty_init {rows 50 columns 200}; spawn -noecho $1; expect timeout" \
+        >/dev/null 2>&1 &
+    CLIENT=$!
+    sleep 4
+}
+win_close() { kill "$CLIENT" 2>/dev/null; wait "$CLIENT" 2>/dev/null; sleep 1; }
+win_cap()   { wtm capture-pane -p -t "$1"; }
+pane_args() { /bin/ps -o command= -p "$(wtm display -p -t "$1" '#{pane_pid}')"; }
+WIN="$REPO/iterm/cockpit-window.sh"
+
+win_open "$WIN"
+PANE0=$(wtm list-panes -t '=claude:' -F '#{pane_id}' | head -1)
+screen=$(win_cap "$PANE0")
+case "$screen" in *'Esc drops to a shell'*RESUME*|*RESUME*'Esc drops to a shell'*)
+    ok "a window with no server opens on the dashboard, RESUME rows and all" ;;
+    *) bad "a fresh session did not open on the dashboard" "$(printf '%s' "$screen" | head -5)" ;; esac
+[ "$(wtm display -p -t "$PANE0" '#{window_name}')" = main ] \
+  && ok "the window is called main" || bad "the window is not called main"
+
+# The dashboard's mode must stop at its own pane, or Alt s becomes the dashboard.
+wtm new-window -d -t '=claude:' "printenv CLAUDE_LAUNCHER_STARTUP > '$TMP/leak'"; sleep 1
+[ -e "$TMP/leak" ] && [ ! -s "$TMP/leak" ] \
+  && ok "a later window does not inherit the dashboard's mode" \
+  || bad "the dashboard's mode leaked into a later window: [$(cat "$TMP/leak" 2>/dev/null)]"
+
+# All the way through: family -> drill -> conversation -> a window running --resume.
+wtm send-keys -t "$PANE0" Enter; sleep 2
+wtm send-keys -t "$PANE0" j; sleep 1
+wtm send-keys -t "$PANE0" Enter; sleep 3
+active=$(wtm display -p -t '=claude:' '#{pane_id}')
+screen=$(win_cap "$active")
+if [ "$active" != "$PANE0" ] && printf '%s' "$screen" | grep -qE 'claude --resume [0-9a-f-]{36}'; then
+    ok "a RESUME row opens a new window running claude --resume"
+else
+    bad "the dashboard did not open a resume window (active $active)" "$(printf '%s' "$screen" | head -5)"
+fi
+wtm kill-window -t "$active" 2>/dev/null; sleep 1
+
+# Esc: a login shell in the same pane, not a closed session. TWO, because the resume
+# above left the loop in that repo's drill: the first goes up a level, the second closes.
+wtm select-pane -t "$PANE0" 2>/dev/null
+wtm send-keys -t "$PANE0" Escape; sleep 2
+wtm send-keys -t "$PANE0" Escape; sleep 2
+case "$(pane_args "$PANE0")" in
+    -*zsh*) ok "Esc on the dashboard leaves a login shell, so ~/.zprofile runs" ;;
+    *) bad "Esc on the dashboard did not leave a login shell" "[$(pane_args "$PANE0")]" ;; esac
+
+# Closing the window and reopening it attaches, and must not boot a second dashboard.
+pid_before=$(wtm display -p -t "$PANE0" '#{pane_pid}')
+win_close
+[ "$(wtm display -p -t '=claude:' '#{session_attached}')" = 0 ] \
+  && ok "closing the window leaves the session running, with nobody attached" \
+  || bad "the session did not survive its window closing"
+win_open "$WIN"
+if [ "$(wtm display -p -t '=claude:' '#{session_attached}')" = 1 ] \
+   && [ "$(wtm display -p -t "$PANE0" '#{pane_pid}')" = "$pid_before" ] \
+   && [ "$(wtm display -p -t '=claude:' '#{session_windows}')" = 1 ]; then
+    ok "reopening attaches the same session, with no second dashboard"
+else
+    bad "reopening did not attach the same session"
+fi
+# `exit` at that shell closes it. An earlier build left a wrapper waiting underneath
+# the shell, which then opened a second one.
+wtm send-keys -t "$PANE0" exit Enter; sleep 2
+[ -z "$(wtm list-sessions -F '#S' 2>/dev/null)" ] \
+  && ok "typing exit at that shell ends the session" \
+  || bad "typing exit at the dashboard's shell did not end the session"
+win_close; wtm kill-server 2>/dev/null; sleep 1
+
+# A launcher that cannot start must not take the session with it: this is the profile
+# command, so every new window would die the same way.
+mkdir -p "$TMP/nolauncher/iterm"; cp "$WIN" "$TMP/nolauncher/iterm/"
+win_open "$TMP/nolauncher/iterm/cockpit-window.sh"
+case "$(wtm list-sessions -F '#S' 2>/dev/null)/$(pane_args '=claude:' 2>/dev/null)" in
+    claude/-*zsh*) ok "with no launcher to run, the window is still a shell" ;;
+    *) bad "a launcher that could not start took the session with it" ;; esac
+win_close
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
