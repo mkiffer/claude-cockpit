@@ -42,15 +42,17 @@ ctrl + alt - k : /opt/homebrew/bin/yabai -m window --focus north
 ctrl + alt - l : /opt/homebrew/bin/yabai -m window --focus east || /opt/homebrew/bin/yabai -m space --focus next
 
 # swap trades places with the neighbour; warp re-splits the tree to put it there.
+# Warp's h and l fall through like focus's, carrying the window to the space beside,
+# and past the last space they make a new one (warp-or-space.sh).
 ctrl + alt + shift + cmd - h : /opt/homebrew/bin/yabai -m window --swap west
 ctrl + alt + shift + cmd - j : /opt/homebrew/bin/yabai -m window --swap south
 ctrl + alt + shift + cmd - k : /opt/homebrew/bin/yabai -m window --swap north
 ctrl + alt + shift + cmd - l : /opt/homebrew/bin/yabai -m window --swap east
 
-ctrl + alt + shift - h : /opt/homebrew/bin/yabai -m window --warp west
+ctrl + alt + shift - h : $HOME/.config/skhd/warp-or-space.sh west
 ctrl + alt + shift - j : /opt/homebrew/bin/yabai -m window --warp south
 ctrl + alt + shift - k : /opt/homebrew/bin/yabai -m window --warp north
-ctrl + alt + shift - l : /opt/homebrew/bin/yabai -m window --warp east
+ctrl + alt + shift - l : $HOME/.config/skhd/warp-or-space.sh east
 
 # --- size and shape --------------------------------------------------------------
 # [ and ] move the split this window sits in; = evens the whole space out again.

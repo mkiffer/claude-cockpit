@@ -66,6 +66,7 @@ describe() {
         *"space --rotate"*)          printf 'rotate layout 90°' ;;
         *"window --space "*)         printf 'send window to space, follow' ;;
         *"to-space.sh "*)            printf 'send window to space, follow' ;;
+        *"warp-or-space.sh "*)       printf 'warp, else carry to next space' ;;
         *"gaps.sh"*)                 printf 'gaps large ⇄ small' ;;
         *"--restart-service"*)       printf 'restart yabai' ;;
         *"keys.sh"*)                 printf 'this sheet' ;;

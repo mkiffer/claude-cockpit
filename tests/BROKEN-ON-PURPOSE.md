@@ -979,3 +979,21 @@ After a resume the loop stays in that repo's drill, so one Esc only goes up a le
 The check now sends two.
 
 All six are in `tests/mutation-test.sh`, and all six were killed on a full run.
+
+## 2026-11-08 — 4c, warp falls through to the space beside
+
+`skhd/warp-or-space.sh` is a new command on the Meh h and l chords, so the keys
+sheet needs English for it, and preflight 4c's existing check is what holds it. Made
+in an `rsync -a` scratch copy, confirmed to differ with `cmp`, preflight run there:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| every chord has English | keys-sheet.sh's `*"warp-or-space.sh "*)` line deleted | `keys sheet has no English for: $HOME/.config/skhd/warp-or-space.sh west` |
+
+Not in `tests/mutation-test.sh`: preflight's baseline is red on `editor-test.sh`'s
+stale-socket check, which the rig would score as BASELINE. The script itself moves
+real windows, so it has no suite. It was run live on 2026-11-08 with two throwaway
+iTerm windows on empty spaces, covering each of its branches: alone in the last space
+(nothing), east of the last (a new space), west into an existing one, a plain warp,
+and one real Meh-l through skhd.
+

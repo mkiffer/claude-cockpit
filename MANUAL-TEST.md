@@ -335,6 +335,10 @@ worth opening for a test. So this one is by hand.
       thumb, once Oryx makes it Meh, and `h`/`l` warp; and Option-Shift-] types `’`
       in a text field again.
 - [ ] The same from the iPad over Jump Desktop.
+- [ ] **Meh-l** on the rightmost window of a space → it goes to the next space and
+      you follow; on the last space a new one is made, unless it was alone there.
+      **Meh-h** on the leftmost brings it back. Checked 2026-11-08 by script and by a
+      synthesized Meh-l through skhd; the Moonlander's own thumb is still yours.
 - [ ] From Chrome, with no terminal in front, `Ctrl-Opt-/` shows the keys sheet in
       the middle of the screen, and `Esc` closes it (README decision 27). On
       2026-10-03 this passed through skhd with chords sent by `osascript` System

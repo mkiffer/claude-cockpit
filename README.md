@@ -371,6 +371,12 @@ window was closed afterwards.
       follows twice over (space focus, then the window by id) and logs every press
       to `~/.cache/cockpit-to-space.log`. **The next real press that fails to follow
       is the evidence; read that log before guessing.**
+    - **Meh-h / Meh-l carry a window across spaces** (`skhd/warp-or-space.sh`,
+      2026-11-08). They warp as before; with no window that way the window goes to
+      the space beside, and east of the last space a new one is made. A window alone
+      in the last space makes no new one, so a held key cannot pile up empty spaces.
+      West of the first does nothing. It reuses `to-space.sh`, so these presses are
+      in the same log.
     - **Ctrl-Opt-G flips the gaps between 10 and 5** (`skhd/gaps.sh`, 2026-10-05; Opt-Shift-G from 2026-10-11 to 10-27).
       10 suits the desk monitor and 5 suits the iPad. It was built as a key on the
       belief that the iPad was Jump Desktop streaming the one display. **It is not:**
