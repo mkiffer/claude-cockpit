@@ -11,10 +11,9 @@
 # below has been broken on purpose and watched to fail; tests/BROKEN-ON-PURPOSE.md
 # records what was changed and what the failure looked like.
 #
-# THE DESKTOP HAS ITS OWN since 2026-11-29: tests/desktop-preflight.sh holds the
-# window manager, the bar, the border and the desktop palette (4c-4f), with their
-# section numbers kept, and a copy of sections 1 and 2 scoped to the desktop's paths.
-# This file's section 2 lints everything else.
+# THE DESKTOP HAS ITS OWN since 2026-11-29: the window manager, the bar, the border
+# and the desktop palette (4c-4f) moved with their code to the mac-desktop-dotfiles
+# repo, whose tests/preflight.sh checks them. The gaps in the numbering are theirs.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -114,15 +113,12 @@ sect "2. every script parses"
 # a parse error there would be this check's fault rather than the script's.
 if [ -x "$BREW_BASH" ]; then PARSER="$BREW_BASH"; else PARSER=/bin/bash; fi
 
-# THE DESKTOP'S PATHS ARE NOT LINTED HERE. Since 2026-11-29 tests/desktop-preflight.sh
-# runs a copy of this section over yabai/ skhd/ sketchybar/ borders/ btop/ lib/ and
-# its own tests/desktop-* files, and every check below walks everything else. Each
-# find goes through this one function, so the two scopes cannot overlap or part.
-cockpit_find() {   # <find predicates and action> -> every matching file outside the desktop's paths
-    find "$REPO" \( -path "$REPO/.git" -o -path "$REPO/yabai" -o -path "$REPO/skhd" \
-                    -o -path "$REPO/sketchybar" -o -path "$REPO/borders" -o -path "$REPO/btop" \
-                    -o -path "$REPO/lib" -o -path "$REPO/tests/desktop-*" -o -path "$REPO/tests/DESKTOP-*" \) -prune \
-         -o \( "$@" \)
+# EVERY FILE IN THE REPO IS LINTED. Each find in this section goes through this one
+# function, which skips only .git, so the checks cannot disagree about what "every
+# file" means. (Until 2026-11-29 it also pruned the desktop's folders, which had a
+# preflight of their own; they are the mac-desktop-dotfiles repo now.)
+cockpit_find() {   # <find predicates and action> -> every matching file outside .git
+    find "$REPO" -path "$REPO/.git" -prune -o \( "$@" \)
 }
 n=0; bad_n=0
 for f in $(cockpit_find -name '*.sh' -not -path '*/.git/*' -print | sort); do
@@ -156,7 +152,8 @@ fi
 # machine's PATH resolves and the BSD grep a hook can get, and this file is the last
 # place that should depend on which one it got.
 TAB_CHAR=$(printf '\t')
-# Since the split grep gets a file list from cockpit_find rather than -r --include.
+# grep gets its file list from cockpit_find rather than -r --include, so this check
+# and the parse check above walk the same files.
 tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
          | xargs -0 grep -l -- "$TAB_CHAR" 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
@@ -273,8 +270,8 @@ fi
 # --- 4. the palette is one palette ----------------------------------------------
 # Several files carry these hexes and none can source another. claude-theme.sh is the
 # source of truth; every other carrier is checked against it. The desktop's carriers
-# (btop, sketchybar, borders, the keys sheet) answer to lib/desk-lib.sh, in
-# tests/desktop-preflight.sh's 4f.
+# (btop, sketchybar, borders, the keys sheet) are in the mac-desktop-dotfiles repo and
+# answer to its own lib/desk-lib.sh, in that repo's tests/preflight.sh, 4f.
 sect "4. theme"
 
 THEME="$REPO/claude/hooks/lib/claude-theme.sh"
@@ -394,8 +391,8 @@ else
     fi
 fi
 
-# --- 4c-4f moved to tests/desktop-preflight.sh on 2026-11-29 (the window manager, ---
-# the bar, the focus border, the desktop's palette), with their numbers kept.
+# --- 4c-4f moved to the mac-desktop-dotfiles repo on 2026-11-29 (the window ---------
+# manager, the bar, the focus border, the desktop's palette), with their numbers kept.
 
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"

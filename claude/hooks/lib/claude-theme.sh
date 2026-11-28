@@ -25,10 +25,11 @@
 #   * fleet bar          claude/hooks/fleet/claude-fleet-update.sh   (sources nothing)
 #   * review preview     claude/hooks/review/claude-diff-preview.sh   (delta flags)
 #   * Claude Code TUI    claude/themes/outback-dusk.json
-# THE DESKTOP KEEPS ITS OWN COPY. sketchybar, borders, btop and the keys sheet take
-# their colours from lib/desk-lib.sh, whose CT_ lines are a copy of the ones below, so
-# that the desktop works without the cockpit installed. Preflight 4f compares that
-# copy with the INSTALLED version of this file (~/.claude/hooks/lib/claude-theme.sh):
+# THE DESKTOP KEEPS ITS OWN COPY. sketchybar, borders, btop and the keys sheet live in
+# the mac-desktop-dotfiles repo and take their colours from its lib/desk-lib.sh, whose
+# CT_ lines are a copy of the ones below, so that the desktop works without the
+# cockpit installed. That repo's tests/preflight.sh (4f) compares that copy with the
+# INSTALLED version of this file (~/.claude/hooks/lib/claude-theme.sh):
 # change a hex here and change it there in the same commit.
 #
 # TWO ENTRIES CAME OFF THAT LIST IN PHASE 5, for opposite reasons.

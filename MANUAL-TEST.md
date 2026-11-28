@@ -52,8 +52,8 @@ to tell "this is broken" from "this state is stale".
       listing the repos you were working in. Enter on a RESUME row, then on a
       conversation, resumes it in a new window. Esc on the dashboard gives a `zsh`
       with brew on its PATH.
-- [ ] **The app keys** (Ctrl-Opt-B, C, S, V, W, Return, G) moved to
-      `DESKTOP-MANUAL-TEST.md`, Round 0.
+- [ ] **The app keys** (Ctrl-Opt-B, C, S, V, W, Return, G) moved to the
+      mac-desktop-dotfiles repo, `MANUAL-TEST.md`, Round 0.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
       Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
@@ -315,7 +315,7 @@ is exactly what it was.
 
 ## Rounds 6 and 6a — the window manager, and SIP
 
-Moved to `DESKTOP-MANUAL-TEST.md`.
+Moved to the mac-desktop-dotfiles repo, `MANUAL-TEST.md`, on 2026-11-29.
 
 ## Rolling back
 

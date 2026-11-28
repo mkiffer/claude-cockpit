@@ -8,12 +8,14 @@ rather than as instructions for yours.
 `~/.config/tmux/tmux.conf`, `~/.claude/hooks`, `~/.claude/settings.json`,
 `~/.claude/themes` and `~/.claude/statusline-command.sh`, so an edit here is live at
 once. It refuses to overwrite a real file or directory at any of those paths, and
-repoints a link that is not its own only with `--force`. The desktop half (yabai,
-skhd, sketchybar, borders, btop's theme) has its own installer, `install-desktop.sh`,
-and its own `DESKTOP-README.md`.
+repoints a link that is not its own only with `--force`.
 
 iTerm2 → tmux → Claude Code. A port of the Windows cockpit (Windows Terminal →
 Zellij → Claude Code) described in `MAC-HANDOFF.md`.
+
+The window manager, hotkeys, bar, borders and btop theme (yabai, skhd, sketchybar,
+borders, btop) moved to their own repo, mac-desktop-dotfiles, on 2026-11-29. Its
+`README.md` has their decisions and installer; the pointers below name files there.
 
 Reference: the Windows repo, read-only, at `~/Source/TerminalSetup-windows/` — that
 is `ed9a36d`, the tree `MAC-HANDOFF.md` describes. The current one (`51202a9`,
@@ -172,7 +174,7 @@ ordered is closed and removed from this file; git history has it.
 
 ### Settled 2026-09-27: the window manager
 
-Decisions 16–23 moved to `DESKTOP-README.md`.
+Decisions 16–23 moved to the mac-desktop-dotfiles repo, `README.md`.
 
 ### Settled 2026-09-29: the editor leaves tmux
 
@@ -236,7 +238,8 @@ window was closed afterwards.
 - **A space that is not on screen is not retiled,** so a window moved there reads back
   its old frame until someone looks. yabai's tree fields could not tell "beside tmux"
   from "nested under the VPN client", which was also tiled on space 1.
-- **With space 1 on screen, it all works.** The VPN client now floats by rule (`yabai/local.yabairc`, decision 28),
+- **With space 1 on screen, it all works.** The VPN client now floats by rule (decision 28; the
+  rule is the mac-desktop-dotfiles repo's `yabai/local.yabairc` since 2026-11-29),
   because yabai's ratio is between siblings only, and a third tile would change what
   the divider keys resize. A second run, with tmux alone on space 1 and focused: the
   window opened in **278ms** and landed **east of tmux unaided**, 1272 + 1272 points.
@@ -247,7 +250,7 @@ window was closed afterwards.
 
 ### Settled 2026-10-03: the keys sheet
 
-Decision 27 moved to `DESKTOP-README.md`.
+Decision 27 moved to the mac-desktop-dotfiles repo, `README.md`.
 
 ### Settled 2026-10-04: app keys and the second window
 
@@ -263,7 +266,7 @@ Decision 27 moved to `DESKTOP-README.md`.
       0. Read as "nobody attached", that would have given the mirror back.
       `=claude:` prints `1`. A scratch server confirmed the other two branches.
     - **The app keys, the local files, send-to-space, Meh-h/l, the gaps key and
-      Ctrl-Opt-H** moved to `DESKTOP-README.md`, decision 28.
+      Ctrl-Opt-H** moved to the mac-desktop-dotfiles repo, `README.md`, decision 28.
 
 ### Settled 2026-10-25: the hooks are sorted into folders
 
@@ -277,7 +280,8 @@ Decision 27 moved to `DESKTOP-README.md`.
     root without a `..`.
     - **`~/.claude/hooks` is still the one symlink**, so `install.sh` didn't
       change. Every outside caller now names the folder: `tmux.conf`,
-      `settings.json`, sketchybar, borders and `skhd/keys.sh`.
+      `settings.json`, sketchybar, borders and `skhd/keys.sh` (the last three
+      in the mac-desktop-dotfiles repo since 2026-11-29).
     - **The rigs copy the tree, not a glob.** `phase5-test.sh` copied
       `hooks/*.sh` flat, and that glob matches nothing now, so it uses `cp -R`.
     - **Running Claude sessions picked up the new hook paths without a
@@ -817,7 +821,8 @@ the palette under `lib/` and every editor was storm until 2026-11-09, when the o
 path in the user's file was corrected at their request.
 `CT_PINK` (keywords) and `CT_TEAL` (hints) were added to the palette for it.
 
-**btop** is the desktop's, and moved to `DESKTOP-README.md`'s Theme section.
+**btop** is the desktop's, and moved to the mac-desktop-dotfiles repo, `README.md`'s
+Theme section.
 
 The bright variants are the base colours lifted toward white. Black is darker than the
 background so that an ANSI-black cell still reads as a cell.
@@ -830,8 +835,8 @@ background so that an ANSI-black cell still reads as a cell.
 `~/projects/terminalSetup`'s wiring is removed and its repo untouched. `~/.config/nvim`
 is deliberately **not** linked — it is the user's own NvChad, `install.sh` refuses to
 clobber a real directory, and the editor does not need it linked (decision 6 above).
-The desktop links (decisions 16–23) are made by `install-desktop.sh`; see
-`DESKTOP-README.md`.
+The desktop links (decisions 16–23) are made by the mac-desktop-dotfiles repo's own
+`install.sh`, since 2026-11-29; see its `README.md`.
 
 Backup: `~/cockpit-cutover-backup-20260910-101625/`, plus `tmux.conf.pre-cockpit`,
 `settings.json.pre-cockpit` and `statusline-command.sh.pre-cockpit` beside their live
@@ -889,7 +894,8 @@ than all coming first (decision 15).
    the rest of 5b is still to be ticked. Round 5c asks a judgement only eyes can answer — whether 24
    characters of tab topic is the right width.
 
-The desktop layer's open threads moved to `DESKTOP-README.md`.
+The desktop layer's open threads moved to the mac-desktop-dotfiles repo, `README.md`
+Status.
 
 #### The editors, open as of 2026-11-08
 

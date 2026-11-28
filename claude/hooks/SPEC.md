@@ -33,9 +33,10 @@ Each script lives one folder below this directory, so:
 Both forms are relative to the script's own location, never to `$HOME`. That is
 what lets the test rigs copy this tree into a sandbox and run it there. The two
 exceptions are callers outside the tree: `tmux.conf` and `settings.json` name
-`~/.claude/hooks/...` absolutely. sketchybar and borders no longer call into this
-tree at all: they source `lib/desk-lib.sh`, the desktop's own copy of the palette
-and the lock (preflight 4f).
+`~/.claude/hooks/...` absolutely. The desktop (sketchybar, borders) no longer
+calls into this tree at all: it lives in the mac-desktop-dotfiles repo, whose
+`lib/desk-lib.sh` is its own copy of the palette and the lock (its
+`tests/preflight.sh`, 4f).
 
 ## Rules every script here keeps
 

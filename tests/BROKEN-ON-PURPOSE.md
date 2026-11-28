@@ -19,7 +19,7 @@ re-run, and its own breakages are at the end of this file.
 | the bar is a `cat` | `status-right` → `#(bash ~/x.sh)` | `status-right runs bash` |
 | Alt-arrows left free | append `bind -n M-Up select-pane -U` | `1 Alt-arrow bindings would be dead inside Claude Code` |
 | one palette | `#6f9ef2` → `#6f9ef3` in tmux.conf | `has #6f9ef3, which is not in claude-theme.sh` |
-| one palette, btop | *moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` with 4f* | |
+| one palette, btop | *moved to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md` with 4f* | |
 | the prefix is ours | `prefix M-Space` → `C-b` | `prefix is C-b, expected M-Space` |
 | every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/lib/claude-theme.sh` |
 | no Pre/PostToolUse | write a settings.json containing `PreToolUse` | `PreToolUse hook is registered` |
@@ -622,7 +622,7 @@ failed, but on the wrong evidence.
 All three mutations are rows in `tests/mutation-test.sh` (`hook-stdout`,
 `hook-stdout-ran`, `fleet-clip`) and all three are killed.
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: preflight 4c, the window manager, with its keys-sheet entry.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: preflight 4c, the window manager, with its keys-sheet entry.*
 
 ## 2026-10-04 — 1b, the iTerm2 profile, and the app keys
 
@@ -631,7 +631,7 @@ All three mutations are rows in `tests/mutation-test.sh` (`hook-stdout`,
 | the profile runs the window script | none needed: the live profile still ran `/opt/homebrew/bin/tmux new -A -s claude` | `iTerm2 profile 'Claude Copilot' runs '/opt/homebrew/bin/tmux new -A -s claude', not the cockpit's window script` |
 | ... and the script it names exists | a copy of the plist, `Command` → `/nope/iterm/cockpit-window.sh`, via `PREFLIGHT_ITERM_PLIST` | `... runs /nope/iterm/cockpit-window.sh, which is not an executable file` |
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: this entry's third row, the app keys (`keys-app`), which is 4c's.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: this entry's third row, the app keys (`keys-app`), which is 4c's.*
 
 The first row is the bug the check was written for, seen live before the fix. The same
 plist copy with `Command` set to the real script passed, so the check can pass. 1b reads
@@ -639,11 +639,11 @@ iTerm's plist, which the rig's scratch copy does not contain, so neither 1b row 
 `tests/mutation-test.sh`; the third is (`keys-app`). Until the profile is switched, 1b
 is red, and so is every preflight baseline in the rig.
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: 4c's entries of 2026-10-08, 10-11, 10-27 and 11-29.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: 4c's entries of 2026-10-08, 10-11, 10-27 and 11-29.*
 
 ---
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: preflight 4d, the bar.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: preflight 4d, the bar.*
 
 ---
 
@@ -683,7 +683,7 @@ if it ever returns.
 
 ---
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: preflight 4e, the focus border.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: preflight 4e, the focus border.*
 
 ---
 
@@ -887,7 +887,7 @@ The check now sends two.
 
 All six are in `tests/mutation-test.sh`, and all six were killed on a full run.
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: 4c, warp falls through to the space beside (2026-11-08).*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: 4c, warp falls through to the space beside (2026-11-08).*
 
 
 ## 2026-11-08 — every window owns its editor (README decision 30)
@@ -945,7 +945,7 @@ measured views of one server, which nothing makes any more.
 
 ---
 
-*Moved to `tests/DESKTOP-BROKEN-ON-PURPOSE.md` on 2026-11-29: preflight 4f, the desktop's own library.*
+*Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: preflight 4f, the desktop's own library.*
 
 ---
 
@@ -977,3 +977,22 @@ prose could name the key.
 the copy held before the mutation, and not with the working file. Against the live
 working file every settings row would differ before any mutation was applied, so the
 "applied and changed nothing" verdict could never fire for it.
+
+---
+
+## 2026-11-29 — section 2 lints the whole repo again (`cockpit_find`)
+
+The desktop left for the mac-desktop-dotfiles repo, so `cockpit_find` no longer
+prunes `yabai/ skhd/ sketchybar/ borders/ btop/ lib/` and `tests/desktop-*`; it
+skips `.git` only. The mutation puts a stray script back in one of the folders it
+used to prune, so the two scopes give different answers there. Both runs were made
+on an rsync copy of the worktree, with HEAD's `settings.json` in it.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| every script parses, in every folder | add `lib/stray.sh` holding `if then fi` (present in the copy, absent from the worktree) | `parse: lib/stray.sh` |
+| no literal tab, in every folder | the same file's second line carries a tab (`printf '\t'`, so none in the script that made it) | `literal tabs in: lib/stray.sh` |
+| ... and it is the new scope that catches it | the same copy, with the old prune of `$REPO/lib` put back in `cockpit_find` (`cmp` with the worktree: differs at line 121) | none: 50 passed, 0 failed. The old scope cannot see the file |
+
+The unbraced-glyph lint goes through the same function and was not mutated
+separately. Not a rig row: the rig changes one existing file and cannot add one.

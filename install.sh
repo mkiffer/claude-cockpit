@@ -94,6 +94,7 @@ link claude/statusline-command.sh  ~/.claude/statusline-command.sh
 link claude/themes                 ~/.claude/themes
 link claude/settings.json          ~/.claude/settings.json
 # The desktop half -- yabai, skhd, sketchybar, borders and btop's themes -- is
-# linked by install-desktop.sh, not here: it is to become a repo of its own.
+# linked by the mac-desktop-dotfiles repo's own install.sh, not here: it moved to that
+# repo on 2026-11-29.
 
 printf '\n  Then: bash tests/preflight.sh\n\n'

@@ -99,7 +99,8 @@ mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
     'an unsealed file was served as a complete render'
 
 # The desktop's rows (skhd-*, yabai-*, keys-*, sb-*, borders-*, desk-*, btop-hex) moved
-# to tests/desktop-mutation-test.sh on 2026-11-29, with preflight 4c-4f.
+# on 2026-11-29, with preflight 4c-4f, to the mac-desktop-dotfiles repo's
+# tests/mutation-test.sh.
 
 # The tracked settings.json carries no autoMode key (preflight 7). The copy has no
 # .git, so fresh_copy puts HEAD's settings.json in it and the check reads that file:
