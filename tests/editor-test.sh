@@ -82,8 +82,8 @@ printf '\n\033[1mB. against a recording stub\033[0m\n'
 # The canned world, every window 200 columns unless a test says otherwise:
 #
 #   @1 %1  main                  the launcher window
-#   @3 %3  devdash               a conversation
-#   @3 %4  devdash   editor      ITS editor, socket /tmp/stub-4.sock
+#   @3 %3  myapp                 a conversation
+#   @3 %4  myapp     editor      ITS editor, socket /tmp/stub-4.sock
 #   @4 %5  lonely                another conversation, with no editor of its own
 #   @4 %6  lonely    editor      only when STUB_ED6 is set; @4 is then 120 wide
 #

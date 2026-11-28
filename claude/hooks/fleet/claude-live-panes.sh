@@ -15,7 +15,7 @@
 #
 # The handoff also offers "the TUI's own title shape" as a signal. MEASURED HERE
 # 2026-09-10 AND IT DOES NOT EXIST: a live Claude pane's #{pane_title} stayed at the
-# shell's own "the Mac's own hostname" across a whole turn, before and after a
+# shell's own title, the Mac's own hostname, across a whole turn, before and after a
 # prompt, while #{pane_current_command} did change to "claude". Claude Code 2.1.236
 # sets no terminal title that reaches tmux -- the setting schema has
 # terminalTitleFromRename but the feature appears to postdate this build, and

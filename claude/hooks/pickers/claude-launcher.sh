@@ -124,7 +124,7 @@ build_rows() {
         # THE `--` IS NOT OPTIONAL HERE, AND IT IS A macOS-ONLY TRAP. Claude Code
         # encodes a cwd by replacing every non-alphanumeric character with a dash,
         # so on this machine EVERY project directory name starts with one:
-        # /Users/mk/projects/DevDash -> -Users-mk-projects-DevDash. `ls` reads that
+        # /Users/mk/projects/myapp -> -Users-mk-projects-myapp. `ls` reads that
         # first argument as an option bundle and dies with "unrecognized option",
         # straight into the 2>/dev/null -- so `all` came back empty and the whole
         # RESUME group silently did not exist. On the Windows machine the paths

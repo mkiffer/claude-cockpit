@@ -103,8 +103,8 @@ esac
 # THE ALIAS IS THE WINDOW'S EXISTING NAME, TRUNCATED AT THE FIRST COLON, and taking
 # it from there rather than from the cwd buys two things.
 #
-# It is IDEMPOTENT: relabelling "DevDash: fix the eslint run" yields "DevDash: ..."
-# again rather than "DevDash: fix the eslint run: ...", so this can run twice
+# It is IDEMPOTENT: relabelling "myapp: fix the eslint run" yields "myapp: ..."
+# again rather than "myapp: fix the eslint run: ...", so this can run twice
 # without accumulating.
 #
 # And it PRESERVES THE LAUNCHER'S DISAMBIGUATION. claude-launcher.sh appends `~2` to

@@ -93,15 +93,7 @@ link claude/hooks                  ~/.claude/hooks
 link claude/statusline-command.sh  ~/.claude/statusline-command.sh
 link claude/themes                 ~/.claude/themes
 link claude/settings.json          ~/.claude/settings.json
-# The window manager. Directories, not files: yabai and skhd each look for their
-# config inside ~/.config/<name>/, and neither existed before this repo.
-link yabai                         ~/.config/yabai
-link skhd                          ~/.config/skhd
-link sketchybar                    ~/.config/sketchybar
-link borders                       ~/.config/borders
-# btop: the THEMES directory only. btop.conf is btop's own file -- it rewrites it
-# on every exit, so a link would have btop writing into the repo.
-mkdir -p ~/.config/btop
-link btop/themes                    ~/.config/btop/themes
+# The desktop half -- yabai, skhd, sketchybar, borders and btop's themes -- is
+# linked by install-desktop.sh, not here: it is to become a repo of its own.
 
 printf '\n  Then: bash tests/preflight.sh\n\n'
