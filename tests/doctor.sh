@@ -50,41 +50,24 @@ run_once() {
     done
     [ "$found" -eq 1 ] || dim "  no state files"
 
-    hdr "the editor"
-    sock=""
-    [ -r "$CLAUDE_DIR/edit-sock" ] && IFS= read -r sock < "$CLAUDE_DIR/edit-sock"
-    if [ -n "$sock" ]; then
-        # LIVE OR STALE IS THE WHOLE QUESTION HERE, and the file cannot answer it: a
-        # killed editor leaves the socket behind and the next --listen then fails with
-        # "address already in use". The probe is the only thing that tells them apart.
-        if [ -S "$sock" ]; then
-            if "$CLAUDE_TIMEOUT" 5 /opt/homebrew/bin/nvim --headless --server "$sock" --remote-expr 1 >/dev/null 2>&1; then
-                printf '  socket  %s  %sanswering%s\n' "${sock/#$HOME/\~}" "$CT_SGR_GREEN" "$CT_RESET"
-            else
-                printf '  socket  %s  %sSTALE -- delete it and press Alt e%s\n' "${sock/#$HOME/\~}" "$CT_SGR_ORANGE" "$CT_RESET"
-            fi
+    hdr "the editors"
+    # ONE PER WINDOW (README decision 30), each a pane that carries its own socket.
+    # LIVE OR STALE IS THE QUESTION, and only the probe answers it.
+    found=0
+    while IFS=$'\t' read -r p wn sz sock role; do
+        [ "$role" = editor ] || continue
+        found=1
+        if "$CLAUDE_TIMEOUT" 5 /opt/homebrew/bin/nvim --headless --server "$sock" --remote-expr 1 >/dev/null 2>&1; then
+            st="${CT_SGR_GREEN}answering${CT_RESET}"
         else
-            printf '  socket  %s  %snot on disk%s\n' "${sock/#$HOME/\~}" "$CT_SGR_RED" "$CT_RESET"
+            st="${CT_SGR_ORANGE}NOT ANSWERING -- :qa it, or close the pane, and press Alt e${CT_RESET}"
         fi
-    else
-        dim "  no editor has run since the last reset"
-    fi
+        printf '  %-5s %-24s %-8s %s  %s\n' "$p" "${wn:0:24}" "$sz" "${sock/#$HOME/\~}" "$st"
+    done < <(ctmux list-panes -a -F "#{pane_id}"$'\t'"#{window_name}"$'\t'"#{pane_width}x#{pane_height}"$'\t'"#{?@claude-edit-sock,#{@claude-edit-sock},-}"$'\t'"#{@claude-role}" 2>/dev/null)
+    [ "$found" -eq 1 ] || dim "  no editor pane in any window"
     div=60   # claude-divider.sh's default; doctor does not source it
     [ -r "$CLAUDE_DIR/divider" ] && { IFS= read -r div < "$CLAUDE_DIR/divider" || :; }
     printf '  centre  Claude %s%%\n' "${div:-60}"
-    o=""; [ -r "$CLAUDE_DIR/edit-origin" ] && IFS= read -r o < "$CLAUDE_DIR/edit-origin"
-    [ -n "$o" ] && printf '  Alt e returns to  %s\n' "$o"
-    ctmux list-panes -a -F '  #{@claude-role}  #{pane_id}  #{window_name}  #{pane_width}x#{pane_height}' 2>/dev/null \
-        | grep -E '^  editor' || dim "  no editor pane"
-    # THE EDITOR'S WINDOW (README decision 24), found the way claude-edit-window.sh
-    # finds it: an iTerm2 window whose title starts with $CLAUDE_EDIT_TITLE.
-    "$CLAUDE_TIMEOUT" 3 "$CLAUDE_YABAI" -m query --windows 2>/dev/null \
-        | "$CLAUDE_TIMEOUT" 3 "$CLAUDE_JQ" -r --arg t "$CLAUDE_EDIT_TITLE" \
-            '.[] | select(.app == "iTerm2" and (.title | startswith($t)))
-             | "  window  \(.id)  space \(.space)  \(.frame.w | floor)x\(.frame.h | floor)pt"' 2>/dev/null \
-        | grep . || dim "  no editor window"
-    t=""; [ -r "$CLAUDE_DIR/edit-term" ] && IFS= read -r t < "$CLAUDE_DIR/edit-term"
-    [ -n "$t" ] && printf '  Alt e in the editor returns to window  %s\n' "$t"
 
     # The review panel's render cache. Files are prefixed with the picker's pid and
     # swept when it exits, so anything here belongs to a picker that is still open --

@@ -276,15 +276,21 @@ press 2 alt-d 3 alt-d 2 alt-d 3 esc
 # next cannot tell "Enter closed the popup" from "the popup closed because the test
 # went away". Measured the hard way: deleting `+abort` from the Enter binding left
 # this whole section green until the two halves were driven through one client.
+# THE EDITOR IS THE REVIEWED WINDOW'S OWN (README decision 30): a pane in that
+# window, found by role, reached through the socket that pane records.
+ed_sock() {   # <window> -> the socket of the editor pane in it, if any
+    "$TM" -L "$SOCK" list-panes -t "$1" -F '#{@claude-role} #{@claude-edit-sock}' 2>/dev/null \
+        | awk '$1=="editor"{print $2; exit}'
+}
 press 2 alt-d 3 tab 1 tab 1 tab 1 enter 6 alt-a 4 esc 1 esc
 wins=$("$TM" -L "$SOCK" list-windows -F '#{window_name}' | tr '\n' ' ')
-case "$wins" in
-    "main edit "*) ok "Enter built the editor and put it after main ($wins)" ;;
-    *) bad "the editor is in the wrong place or absent" "$wins" ;;
-esac
+ES=$(ed_sock repo1)
+[ "$wins" = "main repo1 " ] && [ -n "$ES" ] \
+  && ok "Enter built the editor as a pane in the reviewed window, and no new window" \
+  || bad "the editor is in the wrong place or absent" "windows [$wins], editor socket [$ES]"
 opened=""
 for i in 1 2 3 4 5 6 7 8; do
-    opened=$("$NVIM" --headless --server "$HOME/.claude/status/edit.sock" --remote-expr \
+    opened=$("$NVIM" --headless --server "${ES:-none}" --remote-expr \
         "join(map(filter(getbufinfo(), {_,b -> b.listed && b.name != ''}), {_,b -> fnamemodify(b.name, ':t')}), ',')" 2>/dev/null)
     [ -n "$opened" ] && break
     sleep 1
@@ -296,7 +302,7 @@ done
   || bad "the editor holds [$opened]"
 # ONLY THE FIRST GOES IN THE WINDOW. The rest are listed buffers you can reach with
 # the bufferline; loading all fifty would attach an LSP to each off one keypress.
-shown=$("$NVIM" --headless --server "$HOME/.claude/status/edit.sock" --remote-expr \
+shown=$("$NVIM" --headless --server "${ES:-none}" --remote-expr \
     "fnamemodify(bufname('%'), ':t')" 2>/dev/null)
 [ "$shown" = "long.txt" ] && ok "and the first one is the one on screen" \
                           || bad "the window shows [$shown], expected the first marked file"
@@ -326,12 +332,22 @@ NASTY="$TMP/we'ird (repo)"; mkdir -p "$NASTY"
   && printf 'b\n' > f.txt ) >/dev/null 2>&1
 "$TM" -L "$SOCK" new-window -n nasty -c "$NASTY"
 press 2 alt-d 3 enter 6 esc
-landed=$("$NVIM" --headless --server "$HOME/.claude/status/edit.sock" --remote-expr \
-    "getcwd(-1, tabpagenr()) . '|' . fnamemodify(bufname('%'), ':t')" 2>/dev/null)
+# A window of its own, so an editor of its own -- and repo1's is not the one used.
+NS=$(ed_sock nasty)
+landed=""
+for i in 1 2 3 4 5 6 7 8; do
+    landed=$("$NVIM" --headless --server "${NS:-none}" --remote-expr \
+        "getcwd() . '|' . fnamemodify(bufname('%'), ':t')" 2>/dev/null)
+    case "$landed" in *f.txt) break ;; esac
+    sleep 1
+done
 case "$landed" in
     *"we'ird (repo)|f.txt") ok "a repo path with a quote AND parentheses opens correctly" ;;
     *) bad "the editor landed on [$landed]" ;;
 esac
+[ -n "$NS" ] && [ "$NS" != "$ES" ] \
+  && ok "in that window's own editor, not the first window's" \
+  || bad "the nasty repo's Enter did not build its own editor" "[$NS] vs [$ES]"
 
 # --- 17. a clean repo gets the empty state, not an empty list ----------------------
 CLEAN="$TMP/clean"; mkdir -p "$CLEAN"

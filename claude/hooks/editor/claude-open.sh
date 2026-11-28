@@ -1,43 +1,39 @@
 #!/opt/homebrew/bin/bash
-# Bring the editor to the front, in a given repo, optionally on given files.
+# Bring a window's editor forward, optionally on given files -- building it first if
+# that window has none.
 #
 #   claude-open.sh [--origin %N] <repo> [file...]
 #   . claude-open.sh ; claude_open --origin %3 /path/to/repo   (library form)
 #
-# THE SINGLE ENTRY TO THE EDITOR. Everything that opens a file comes through here:
-# Alt e, the launcher's new window, and Alt d's Enter when Phase 4 lands.
+# THE SINGLE ENTRY TO THE EDITORS. Everything that opens a file comes through here:
+# Alt e (claude-edit-toggle.sh) and Alt d's Enter (review/claude-diff.sh).
 #
-# MORE THAN ONE FILE, AND STILL ONE PROCESS. The review picker will be --multi, so
-# Enter can arrive with fifty paths. They go into ONE --remote-expr as a Vimscript
-# list, never a call per file. The expression grows with the list; the process count
-# does not.
+# EVERY WINDOW OWNS ITS OWN EDITOR (README decision 30), and the ORIGIN PANE says
+# which window this is about: the editor used is the one in the origin's window,
+# never one elsewhere, and if that window has none a pane is split off the origin, on
+# its right. With no --origin the attached client's active pane is the origin.
 #
-# --origin is recorded in ~/.claude/status/edit-origin so Alt e pressed inside the
-# editor knows where to send you back to.
+# MORE THAN ONE FILE, AND STILL ONE PROCESS. The review picker is --multi, so Enter
+# can arrive with fifty paths. They go into ONE --remote-expr as a Vimscript list,
+# never a call per file.
 #
 # ---------------------------------------------------------------------------------
 # ORDER MATTERS: LOOK FOR THE PANE FIRST, AND ONLY THEN TOUCH THE SOCKET.
 #
-# The pane list is THE CREATION GATE -- the only thing that may decide to build a
-# second editor -- and no exit status from the client can answer that question:
+# The pane list is THE CREATION GATE -- the only thing that may decide to build an
+# editor -- and no exit status from the client can answer that question:
 # `--remote-expr` exits 2 both for a dead socket AND for an expression error
-# (measured here: rc 2 with `E247 ... connection refused` on stderr). If the pane is
-# there we focus it and never create a second one; a failed RPC just means the file
-# did not open -- nvim is still booting, most likely -- so press the key again.
+# (measured: rc 2 with `E247 ... connection refused` on stderr). If the pane is there
+# we focus it and never build a second one; a failed RPC just means the file did not
+# open -- nvim is still booting, most likely -- so press the key again.
 #
-# ---------------------------------------------------------------------------------
-# WHAT IS NOT HERE, AND WHY. The Windows version is 501 lines, most of them a cache
-# and its failure modes: a recorded editor pane id, a recorded per-tab view id, a
-# session tag on each so ids from a dead session could not be mistaken for live ones,
-# and a fall-back to the pane list whenever one of them turned out to be stale. All
-# of it existed because `list-panes --json` cost ~500ms there. It costs ~6ms here, so
-# this file asks every time and there is nothing to go stale, nothing to invalidate,
-# and no way for the fast path and the slow path to disagree about where Enter lands.
+# There is no cache of which pane is whose editor: `list-panes -a` costs ~6ms here,
+# so this asks every time and there is nothing to go stale.
 
 [ -n "${CLAUDE_OPEN_LOADED:-}" ] && return 0
 CLAUDE_OPEN_LOADED=1
 . "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
-. "${BASH_SOURCE[0]%/*}/claude-edit-window.sh"
+. "${BASH_SOURCE[0]%/*}/claude-divider.sh"
 CLAUDE_OPEN_HOOKS="${BASH_SOURCE[0]%/*/*}"
 
 NVIM=/opt/homebrew/bin/nvim
@@ -75,21 +71,17 @@ _open_expr() {
     OPEN_EXPR="v:lua.require('claude').open('$rq', $OPEN_VIMLIST, '$nq')"
 }
 
-# Push the repo and files into the running editor.
-_open_rpc() {
-    local sock=""
-    [ -n "$repo" ] || return 0
-    # The socket nvim ACTUALLY bound: claude-edit.sh takes a private name when the
-    # conventional one is held, and records what it took.
-    [ -r "$CLAUDE_DIR/edit-sock" ] && IFS= read -r sock < "$CLAUDE_DIR/edit-sock"
-    [ -n "$sock" ] || sock="$CLAUDE_DIR/edit.sock"
+# Push the files into a running editor, through the socket its pane records.
+_open_rpc() {   # <editor pane>
+    local sock
+    # Alt e on a window that already has an editor sends nothing: there is nothing
+    # to open, and the RPC would only be a process.
+    [ ${#files[@]} -gt 0 ] || [ -n "$note" ] || return 0
+    sock=$(ctmux display -p -t "$1" '#{@claude-edit-sock}')
+    [ -n "$sock" ] || return 0
     _open_expr
-    # --headless is kept for the STREAM, not for speed. On the Windows machine it was
-    # the single biggest saving on this path (1217ms -> 129ms) because the client
-    # booted a whole TUI first. Measured here, three ways over three calls each:
-    # headless 28ms, headless -u NONE 27ms, no flag at all 27ms -- the saving does not
-    # exist on this machine. What --headless still buys is that E247 goes to stderr,
-    # where the redirection below catches it instead of drawing it into the pane.
+    # --headless keeps E247 on stderr, where the redirection catches it, instead of
+    # drawing it into the pane that runs this.
     "$CLAUDE_TIMEOUT" 5 "$NVIM" --headless --server "$sock" --remote-expr "$OPEN_EXPR" >/dev/null 2>&1
     # Exit status deliberately ignored: 2 means dead socket OR expression error, and
     # the pane is real either way. See the header.
@@ -98,8 +90,7 @@ _open_rpc() {
 
 # claude_open [--origin %N] <repo> [file...]
 claude_open() {
-    local origin="" ed_pane="" origin_win="" repo note="" f total w p role name
-    local main_win=""
+    local origin="" origin_win="" ed_pane="" width="" repo note="" f total w p ww role
     local -a files=()
 
     if [ "${1:-}" = --origin ]; then origin="${2:-}"; shift 2; fi
@@ -111,8 +102,8 @@ claude_open() {
     # EVERY remaining argument is a file, in the order it arrived -- fzf hands over
     # marked rows top to bottom, and that order is what the editor puts on screen.
     # The picker hands over REPO-RELATIVE paths, because that is what git printed;
-    # they are made absolute HERE rather than left to the server's cwd, which with one
-    # editor and many repos is whichever repo was touched last.
+    # they are made absolute HERE, so the editor's own cwd never decides where a file
+    # is.
     for f in "$@"; do
         [ -n "$f" ] || continue
         case "$f" in /*) ;; *) f="$repo/$f" ;; esac
@@ -135,82 +126,83 @@ claude_open() {
         return 0
     fi
 
+    # BUT NOT IF NOBODY IS ATTACHED. Building a pane nobody is looking at is how the
+    # Windows machine banked three ghost tabs and an orphaned editor. Both callers
+    # are keypresses, so a client is the normal case; this also answers "which pane"
+    # when no origin was given.
+    [ -n "$(ctmux list-clients -F '#{client_tty}')" ] || return 0
+    [ -n "$origin" ] || origin=$(ctmux display -p '#{pane_id}')
+    case "$origin" in %[0-9]*) ;; *) return 1 ;; esac
+
     claude_dirs
-    # Two presses in flight at once must not both conclude "there is no editor" and
-    # both create a window. EXITS rather than queues, and therefore no `exec` below
-    # either -- exec skips the trap and leaks the lock.
+    # Two presses in flight at once must not both conclude "this window has no
+    # editor" and both split one off. EXITS rather than queues, and therefore no
+    # `exec` below either -- exec skips the trap and leaks the lock.
     claude_lock "$CLAUDE_LOCKS_DIR/open" || return 0
 
-    # ONE PASS for everything: the editor's host pane, the origin's window, and where
-    # `main` is for the placement below.
+    # ONE PASS: the origin's window and width, and every editor pane.
     #
     # ROLE LAST, ALWAYS. TAB is an IFS whitespace character, so bash collapses a run
     # of them: with the role in the middle, an ordinary pane's empty role vanishes and
     # every later field shifts left. That exact mistake threw away both live sessions
-    # in claude-live-panes.sh on 2026-09-10, and the rule is now the same everywhere --
-    # the only field that can be empty is the last one.
-    while IFS=$'\t' read -r w p name role; do
+    # in claude-live-panes.sh on 2026-09-10.
+    local -a eds=()
+    while IFS=$'\t' read -r w p ww role; do
         [ -n "$p" ] || continue
-        [ "$p" = "$origin" ] && origin_win="$w"
-        [ "$name" = main ] && [ -z "$main_win" ] && main_win="$w"
-        [ "$role" = editor ] && [ -z "$ed_pane" ] && ed_pane="$p"
-    done < <(ctmux list-panes -a -F "#{window_id}"$'\t'"#{pane_id}"$'\t'"#{window_name}"$'\t'"#{@claude-role}")
+        [ "$p" = "$origin" ] && { origin_win="$w"; width="$ww"; }
+        [ "$role" = editor ] && eds+=("$w $p")
+    done < <(ctmux list-panes -a -F "#{window_id}"$'\t'"#{pane_id}"$'\t'"#{window_width}"$'\t'"#{@claude-role}")
+    [ -n "$origin_win" ] || return 1
 
-    # Where Alt e sends you back to, written BEFORE the jump. No session tag: tmux
-    # pane ids are unique for the life of the server and are never reissued, so an id
-    # that no longer resolves is simply gone -- which is the only staleness there is.
-    [ -n "$origin" ] && printf '%s|%s' "$origin" "$origin_win" > "$CLAUDE_DIR/edit-origin" 2>/dev/null
+    # THIS WINDOW'S EDITOR, and only this window's. An editor in another window is a
+    # different conversation's, and opening into it is the bug decision 30 removes.
+    for f in "${eds[@]}"; do
+        [ "${f% *}" = "$origin_win" ] && { ed_pane="${f#* }"; break; }
+    done
 
     if [ -n "$ed_pane" ]; then
-        _open_rpc
-        # ON THE USER'S OWN SERVER THE EDITOR IS A WINDOW (README decision 24), and
-        # the keyboard goes there instead of into a pane. Everything below is the tmux
-        # path, for scratch servers: the `edit` window's pane is the editor there.
-        claude_edit_window && return 0
+        # Where Alt e in the editor sends you back to. A pane option on the editor,
+        # so it dies with it -- and never the editor itself, which is what an Alt e
+        # pressed IN the editor would otherwise record.
+        [ "$origin" != "$ed_pane" ] && ctmux set -p -t "$ed_pane" @claude-edit-origin "$origin"
+        _open_rpc "$ed_pane"
         # BOTH CALLS, AND IN THIS ORDER. Measured 2026-09-10: select-pane on a pane in
         # another window exits 0 and sets THAT window's active pane without bringing it
-        # forward, so select-pane alone silently does half the job; select-window takes
-        # a PANE id and resolves it to its window, so the pair needs no window lookup.
+        # forward. Here it is the origin's own window, which is normally the current
+        # one -- but Alt d's Enter runs from a popup, and the pair costs nothing.
         ctmux select-window -t "$ed_pane"
         ctmux select-pane -t "$ed_pane"
         return 0
     fi
 
-    # NO EDITOR AT ALL: create the window with the repo (and the files) already on
-    # nvim's own argument list, so the first open needs no RPC against a server that
-    # is still booting.
+    # NO EDITOR IN THIS WINDOW: split one off the origin, on its right, with the
+    # repo (and the files) already on nvim's own argument list, so the first open
+    # needs no RPC against a server that is still booting.
     #
-    # BUT NOT IF NOBODY IS ATTACHED. Building a window nobody is looking at is how the
-    # Windows machine banked three ghost tabs and an orphaned editor holding the pipe.
-    [ -n "$(ctmux list-clients -F '#{client_tty}')" ] || return 0
-
-    # printf %q, not the naive '%s' the Windows file used and documented as broken for
-    # a path containing a quote: tmux hands this string to /bin/sh, and %q produces
-    # something sh will take back apart exactly as it went in.
-    local cmd
+    # printf %q: tmux hands this string to /bin/sh, and %q produces something sh will
+    # take back apart exactly as it went in.
+    local cmd new
     printf -v cmd '%q %q' "$CLAUDE_OPEN_HOOKS/editor/claude-edit.sh" "$repo"
     for f in "${files[@]}"; do printf -v cmd '%s %q' "$cmd" "$f"; done
 
-    # The new window takes focus by itself, which IS "bring the editor forward" -- on
-    # the tmux path. On the desktop the pane draws nothing (it hosts a headless
-    # server), so it is built with -d, the conversation keeps the screen, and the
-    # editor's own window takes the keyboard below.
-    local new desk=""
-    ew_desktop && desk=-d
-    new=$(ctmux new-window $desk -n edit -c "${repo:-$HOME}" -P -F '#{window_id}' "$cmd")
-    case "$new" in @[0-9]*) ;; *) return 1 ;; esac
-
-    # THE EDITOR HAS ONE PLACE: immediately after `main`. new-window appends, so a
-    # window rebuilt after a `:qa` would otherwise land at the end of the row and every
-    # repo window opened afterwards would move it. ONE call -- `move-window -a` inserts
-    # after the target and renumbers the rest (measured: main/alpha/beta/edit became
-    # main/edit/alpha/beta). The Windows version walked it left one round trip at a
-    # time. With no `main` window there is nothing to sit after, and appending is
-    # already right.
-    [ -n "$main_win" ] && ctmux move-window -a -s "$new" -t "$main_win"
-    # The window's remote UI retries while the server boots (claude-edit-attach.sh),
-    # so it can be opened at once.
-    [ -n "$desk" ] && claude_edit_window
+    # AT THE STORED CENTRE LINE, so a new editor matches every other one and Alt .
+    # has nothing to correct. div_editor_cols is clamped against this window's width.
+    div_read
+    div_editor_cols "$DIV_PCT" "$width"
+    new=""
+    [ -n "$DIV_ED_COLS" ] && new=$(ctmux split-window -h -t "$origin" -l "$DIV_ED_COLS" \
+                                       -c "${repo:-$HOME}" -P -F '#{pane_id}' "$cmd")
+    # The origin may be narrower than the window, when the user has split it: then
+    # the stored width does not fit and tmux refuses. Half the pane, rather than none.
+    [ -n "$new" ] || new=$(ctmux split-window -h -t "$origin" \
+                               -c "${repo:-$HOME}" -P -F '#{pane_id}' "$cmd")
+    case "$new" in %[0-9]*) ;; *) return 1 ;; esac
+    # THE ROLE IS SET HERE, INSIDE THE LOCK, not left to claude-edit.sh: that runs
+    # in the new pane a moment later, and a second press in between would find no
+    # editor in this window and split another. claude-edit.sh sets it too, for a
+    # pane started any other way. The origin is recorded for Alt e's way back; the
+    # new pane already has the keyboard. One tmux call for both.
+    ctmux set -p -t "$new" @claude-role editor \; set -p -t "$new" @claude-edit-origin "$origin"
     return 0
 }
 

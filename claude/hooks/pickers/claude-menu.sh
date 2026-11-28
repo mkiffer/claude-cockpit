@@ -40,7 +40,7 @@ tmux|previous-window|NAVIGATION|Alt Space [|previous window (Alt h crosses only 
 tmux|last-pane|NAVIGATION|Alt Space ;|back to the previous pane
 tmux|last-window|NAVIGATION|Alt Space '|back to the previous window
 pick|review/claude-diff.sh|TOGGLES|Alt d|review changed files (press again to close)
-pick|editor/claude-edit-toggle.sh|TOGGLES|Alt e|editor: show it beside the conversation / hide it
+pick|editor/claude-edit-toggle.sh|TOGGLES|Alt e|editor: this window's own, beside the conversation / back
 hook|editor/claude-divider.sh right|TOGGLES|Alt .|centre line right -- Claude gains, the editor gives
 hook|editor/claude-divider.sh left|TOGGLES|Alt ,|centre line left -- the editor gains, Claude gives
 tmux|resize-pane -Z|TOGGLES|Alt Space z|zoom this pane

@@ -128,59 +128,54 @@ without a keyboard". Only the physical keyboard is left.
 
 ## Round 3b — the editor
 
-Since 2026-09-29 the editor is an iTerm2 window of its own, titled `cockpit-editor`,
-tiled by yabai beside the tmux window (README decisions 24–26). The Neovim behind it
-runs headless in tmux's `edit` window, which shows only a notice. Nothing creates
-that at session start yet (see README, "What still has no creator"), so the first
-press is also the test of the creation path.
+Since 2026-11-08 every tmux window owns its own editor: a Neovim in a pane on the
+right of the conversation, built by the first `Alt e` in that window and closed
+with it (README decision 30). It replaced the single iTerm2 `cockpit-editor`
+window. `tests/editor-test.sh` section D drives two windows' editors on a real
+server; what is left here is what needs your eye and hand.
 
-- [ ] In a repo window, **`Alt e`** → a window titled `cockpit-editor` opens **east of
-      tmux, on tmux's space**, on the stored split (not yabai's 50/50), showing that
-      repo, with the keyboard in it. tmux stays on the conversation; an `edit` window
-      appears immediately after `main`, holding the notice.
-- [ ] Inside the editor, **`Alt e`** → back to the tmux window.
-- [ ] Inside the editor, **`Alt h`** from the leftmost split → back to tmux. With a
-      `:vsplit` and the cursor in the right-hand split, `Alt h` moves to the left split
-      first and stays in nvim.
-- [ ] **`Alt e`** in tmux again → the same window comes forward. No second window.
-- [ ] Switch tmux to a window in **another repo** (`Alt Space Tab`, or a click on the
-      status bar) → the editor switches to that repo's tabpage, and the keyboard stays
-      in tmux. `:tabs` lists both repos.
-- [ ] **`Alt ,`** twice, in tmux or in the editor → the split between the two windows
-      moves left. `Alt .` walks it back.
+- [ ] In a repo window, **`Alt e`** → a pane opens **on the right of Claude** at
+      the stored split (60/40 by default), showing the repo's file explorer, with
+      the keyboard in it. No new tmux window and no iTerm2 window appears.
+- [ ] **`Alt e`** in the editor → back to Claude. **`Alt e`** again → back to the
+      same editor. No second pane.
+- [ ] **`Alt h`** in the editor → Claude. **`Alt l`** in Claude → the editor.
+- [ ] Switch to **another conversation's window** → it has no editor until you
+      press `Alt e` there, and that one opens in *its* repo. Switching back finds
+      the first editor exactly as you left it.
+- [ ] **Two conversations in the same repo**, a file open in both editors: let
+      Claude change it, then focus each editor → both show the new text. Neither
+      shows a swap-file `ATTENTION` prompt when the file is opened.
+- [ ] **`Alt ,`** twice, in either pane → the line moves left **in every window
+      that has an editor**. `Alt .` walks it back.
 - [ ] Keep pressing `Alt .`: it stops with Claude at 110 content columns. Keep
-      pressing `Alt ,`: it stops with the editor at 60. Neither key ever leaves the
-      terminal at a width that makes Claude Code's diff panel disappear.
-- [ ] **Close the editor window** (`⌘W`) → then `Alt e`: a fresh window, **same
-      buffers**. The window is only a screen; the server lives in tmux.
-- [ ] In the `edit` window, **`Alt e`** → back to the pane you last came from.
-- [ ] **`:qa` in the editor** → the window and the `edit` window both close. Then
-      `Alt e` in a repo window rebuilds both. *This is the case that was
-      unrecoverable on the Windows machine — if the second press does nothing, the
-      no-editor path in `claude-open.sh` has regressed.*
-- [ ] `bash tests/doctor.sh` → under **the editor**, the socket reads `answering`, the
-      centre percentage matches what you set, and a `window` line gives its id, space
-      and size.
-- [ ] Kill the editor rudely (`pkill -9 -f 'nvim --headless --listen'`), then `Alt e`.
-      Doctor should have said `STALE` in between, and the press should still bring an
-      editor back — the stale socket is cleared rather than worked around.
+      pressing `Alt ,`: it stops with the editor at 60.
+- [ ] **`Alt e`** in `main`, or in a plain shell window → it gets an editor of its
+      own as well.
+- [ ] **`:qa` in an editor** → only that pane closes. `Alt e` builds a new one.
+- [ ] **Close a conversation's window** → its editor goes with it.
+      `pgrep -fl 'nvim --listen'` lists one nvim per window that still has an
+      editor.
+- [ ] `bash tests/doctor.sh` → under **the editors**, one line per editor pane,
+      each `answering`, and the centre percentage matches what you set.
 
 ## Round 3c — the review panel
 
 - [ ] In a dirty repo, **`Alt d`** → a popup covering **Claude's pane exactly**; the
-      editor's window stays readable beside it.
+      window's editor pane stays readable beside it.
 - [ ] The list shows tracked changes first, then untracked, and the preview renders a
       delta diff of whichever row the cursor is on.
 - [ ] Move the cursor onto an **untracked** file → its whole contents render as an
       added diff. (`git diff HEAD` cannot see an untracked file at all; if this pane
       is blank, the status is not reaching the preview.)
 - [ ] **`Alt ,` twice, then `Alt d`** → the panel is narrower, because it is the pane,
-      and yabai's split sets the pane's width. Nothing in this repo stores the panel's
-      width.
+      and the centre line sets the pane's width. Nothing in this repo stores the
+      panel's width.
 - [ ] **`Alt d` again** closes it. So does **Esc**.
-- [ ] **Tab** three rows, **Enter** → the popup closes, the three files are in the
-      editor in the order you marked them, the first one on screen, and the keyboard
-      is in the editor's window.
+- [ ] **Tab** three rows, **Enter** → the popup closes, the three files are in
+      **this window's** editor (built if it had none) in the order you marked them,
+      the first one on screen, and the keyboard is in the editor pane. Another
+      window's editor is untouched.
 - [ ] **`Alt e`** in the editor → back to the conversation you started from.
 - [ ] **`ctrl-a`** marks the lot; **`ctrl-r`** re-reads the list after you change a
       file in another window.
@@ -204,7 +199,7 @@ press is also the test of the creation path.
       submits, and `Shift Enter` at a zsh prompt behaves like `Enter`. Try it from
       the iPad too, because Jump Desktop may not forward Shift on Return.
 - [ ] `Ctrl n` / `Ctrl p` move the cursor inside every picker.
-- [ ] **`Ctrl s` saves in Neovim**, in the editor's window — nothing on Ctrl is bound
+- [ ] **`Ctrl s` saves in Neovim**, in an editor pane — nothing on Ctrl is bound
       at the multiplexer, which is the whole reason for it.
 - [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt /`** menu, and running
       them from there does the same thing as the key.

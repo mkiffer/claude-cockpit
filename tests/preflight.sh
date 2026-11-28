@@ -208,13 +208,14 @@ EOF
     p=$("$TMUX_BIN" -L "$SOCK" show -gv prefix)
     [ "$p" = "M-Space" ] && ok "prefix is M-Space" || bad "prefix is $p, expected M-Space"
 
-    # THE EDITOR FOLLOWS THE CONVERSATION (README decision 25), and the session id
-    # reaches it QUOTED: it expands to `$0`, which a bare shell word would lose. Read
-    # back from the server, not grepped from the file, whose comments name the script.
+    # NO HOOK ON A WINDOW SWITCH. Until README decision 30 one shared editor followed
+    # the conversation through session-window-changed; every window has its own now,
+    # and a hook left behind would run a deleted script on every switch. Read back
+    # from the server, not grepped from the file, whose comments may name it.
     h=$("$TMUX_BIN" -L "$SOCK" show-hooks -g session-window-changed 2>/dev/null)
     case "$h" in
-        *"claude-edit-follow.sh '#{session_id}'"*) ok "a window switch runs the editor follower, with the session id quoted" ;;
-        *) bad "no follower on session-window-changed, or its session id is unquoted" "${h:-(no hook)}" ;;
+        *run-shell*) bad "a window switch runs something" "$h" ;;
+        *) ok "a window switch runs nothing (each window has its own editor)" ;;
     esac
 
     # NOTHING ON CTRL. Ctrl belongs to the applications: nvim's C-s/C-h/C-o/C-b and

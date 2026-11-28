@@ -997,3 +997,56 @@ iTerm windows on empty spaces, covering each of its branches: alone in the last 
 (nothing), east of the last (a new space), west into an existing one, a plain warp,
 and one real Meh-l through skhd.
 
+
+## 2026-11-08 — every window owns its editor (README decision 30)
+
+`tests/editor-test.sh` was rewritten with the change. Section B runs against a tmux
+and nvim stub, C against a live nvim, and D against a real server with two windows
+and two editors. Every row below is in `tests/mutation-test.sh`. Each was run against
+a scratch copy of its own and killed. `div-onecall` and `div-perwindow` share their
+expected text, and each fails it for its own reason.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| an open goes only to the origin window's editor (`route-window`) | match any editor, not the origin's window | `the open went to another window's editor` |
+| Alt d's Enter in a second window uses that window's editor (`route-review`, `review-test.sh` 16) | the same mutation | `the nasty repo's Enter did not build its own editor` |
+| the new pane is tagged inside the lock (`open-role`) | the `set -p ... @claude-role editor ; ...` call → `:` | `the new pane was not tagged by claude-open` |
+| a new editor is built at the stored line (`open-width`) | drop `-l "$DIV_ED_COLS"` | `no editor was split off the origin at 79 columns` |
+| a width tmux refuses falls back (`open-fallback`) | the second `split-window` → `:` | `a refused width left the window with no editor` |
+| a bare Alt e sends no RPC (`open-bare`) | delete the no-files early return in `_open_rpc` | `a bare focus spent a process on an empty RPC` |
+| the editor is never its own way back (`open-self`) | drop the `origin != ed_pane` guard | `the editor was recorded as its own way back` |
+| nothing is built with nobody attached (`open-client`) | delete the `list-clients` gate | `an editor was built or focused with no client attached` |
+| Alt e does not follow an origin into another window (`toggle-window`) | drop the same-window test | `Alt e followed an origin into another window` |
+| a vanished origin falls back to the window's conversation (`toggle-fallback`) | the fallback `select-pane` → `:` | `a vanished origin left the keyboard in the editor` |
+| each window is clamped to its own width (`div-perwindow`) | clamp every window against the pressed one's width | `the editors were not resized as one call to 69 and 65` |
+| every resize is one tmux call (`div-onecall`) | drop the `;` between chained commands | same text |
+| with no editor the stored line stays (`div-noeditor`) | delete the no-editor return | `the stored line moved to 65 with no editor to show it` |
+| the editor draws in its pane (`edit-headless`) | add `--headless` back | `the editor was not started as --listen <sock> --cmd ...` |
+| `setup()` runs before the files are read (`edit-setup`) | drop `--cmd "$SETUP"` | `setup() is not called with --cmd` |
+| no files opens the repo directory (`edit-dir`) | delete `files=(.)` | `with no files the editor was not pointed at .` |
+| the socket is recorded on the pane (`edit-sockopt`) | delete the `@claude-edit-sock` set | `@claude-edit-sock was not set` |
+| the socket is named for server and pane (`edit-sockname`) | drop the server pid from the name | `the editor did not bind edit-777-4.sock with the corpse cleared` |
+| a stale socket is cleared (`edit-stale`) | delete the `rm -f` in the stale branch | same text, `listen ... present` in the log |
+| a live socket is stepped around (`edit-live`) | the private name → `:` | `the live socket was not stepped around` |
+| a changed file is reloaded on focus (`lua-autoread`) | `pcall(vim.cmd.checktime)` → `local _ = 0` | `the editor still shows 'old' after FocusGained` |
+| a window switch runs nothing (`no-switch-hook`, preflight 3) | add a `session-window-changed` hook to `tmux.conf` | `a window switch runs something` |
+
+**Two checks would have been inert, and one was.**
+
+- **The autoread check runs on `--clean`, on purpose.** LazyVim runs `checktime` on
+  FocusGained by itself, so against the user's config, deleting ours changes
+  nothing. Measured first: bare nvim with `autoread` on did **not** reload on
+  `doautocmd FocusGained`, but did on an explicit `checktime`.
+- **The swap check (C 20) has no mutation.** Its subject is nvim's own `nvim.swapfile`
+  autocmd, which is not in this repo. It is a measurement, like C 23, kept so that a
+  config which clears it shows up as a red check.
+- **The old stale-socket measurement had stopped holding**, and that is the inert
+  check here. It was red in preflight's baseline because nvim 0.12.6 binds over a
+  stale file. It now measures what is true: a *live* socket fails `--listen`, which
+  is the case `claude-edit.sh` must handle, and the probe tells the two apart.
+
+**Removed with the code they covered**, not kept green: every `ewin-*`, `back-*`,
+`ratio-*` and `follow-*` row, `edit-title`, the old `edit-headless` (which asserted
+the opposite of the new one), the desktop disarm in `fresh_copy` (nothing in the
+hooks calls yabai or osascript now), and section C 14, the `min()` measurement. It
+measured views of one server, which nothing makes any more.

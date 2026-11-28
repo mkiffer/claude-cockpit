@@ -29,13 +29,13 @@ tools, lock and cleanup, so none of them works these out for itself.
   - prepend `/opt/homebrew/bin` to `PATH` only if it is missing. The tmux server
     starts from launchd with the bare system PATH, and popups inherit it;
   - prepend `~/.ghcup/bin` and `~/.cabal/bin` to `PATH`, each only if missing, in
-    `~/.ghcup/env`'s order. The editor's nvim server inherits the same bare PATH,
+    `~/.ghcup/env`'s order. Every editor's nvim inherits the same bare PATH,
     and haskell-language-server needs `ghc` and `cabal` on it
     (`tests/hooks-test.sh` sources the lib under a bare PATH and checks all three);
   - define the paths: `CLAUDE_DIR=~/.claude/status`, `CLAUDE_MARKERS`,
-    `CLAUDE_HB`, `CLAUDE_LOCKS_DIR`, and `CLAUDE_EDIT_TITLE=cockpit-editor`;
-  - define the absolute tool paths `CLAUDE_TIMEOUT` (gtimeout), `CLAUDE_TMUX`,
-    `CLAUDE_YABAI`, `CLAUDE_OSASCRIPT`, `CLAUDE_JQ` and `CLAUDE_HOOKS_BASH`.
+    `CLAUDE_HB` and `CLAUDE_LOCKS_DIR`;
+  - define the absolute tool paths `CLAUDE_TIMEOUT` (gtimeout), `CLAUDE_TMUX`
+    and `CLAUDE_HOOKS_BASH`.
     Each is one line of the form `NAME=/path`, because the test rigs stub a tool
     by rewriting that line in a copy.
 - **Defines:**

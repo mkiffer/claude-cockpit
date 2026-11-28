@@ -1,27 +1,21 @@
 #!/opt/homebrew/bin/bash
-# Alt e in tmux. Bring the editor forward, in this pane's repo.
+# Alt e in tmux. Move the keyboard between a window's conversation and its editor.
 #
 #   claude-edit-toggle.sh [pane_id]
 #
-#   anywhere but `edit`   -> the editor, switched to this pane's repo, with the
-#                            keyboard in it (claude-open.sh)
-#   in the `edit` window  -> go back to where you came from
+#   in an editor pane   -> back to the pane that last brought it forward, or failing
+#                          that, the first pane in the window that is not an editor
+#   anywhere else       -> this window's editor, built beside this pane if the window
+#                          has none (claude-open.sh)
 #
-# On the user's own server the editor is an iTerm2 window of its own (README decision
-# 24), and Alt e INSIDE it is nvim's, not tmux's: it goes back through
-# claude-edit-back.sh. On a scratch server claude-open.sh focuses the `edit` pane
-# instead, and the second branch here is the way back.
-#
-# "Where you came from" is whatever claude-open.sh recorded in
-# ~/.claude/status/edit-origin when it brought the editor forward.
+# EVERY WINDOW OWNS ITS EDITOR (README decision 30) -- conversations, `main`, plain
+# shells alike -- so there is no window this key refuses. Both panes stay on screen;
+# only the focus moves. Alt e is a root-table key, so tmux takes it before nvim does
+# and this script runs from the editor pane as well.
 #
 # ---------------------------------------------------------------------------------
-# RUN BY `run-shell -b`, NOT IN A POPUP. Alt a, Alt s and Alt / are popups because
-# they draw something; this draws nothing at all, so it needs no tty and takes no
-# layer. That also means it can never be the thing the resolver has to step past --
-# on the Windows machine this script ran in a floating PANE, which the pane list
-# reported as the focused pane, and a whole marker-file mechanism existed so the
-# resolver would answer with the working pane beside it instead.
+# RUN BY `run-shell -b`, NOT IN A POPUP. It draws nothing, so it needs no tty and
+# takes no layer, and `run-shell` expands #{pane_id}, so the pane arrives real.
 
 set -u
 . "${BASH_SOURCE[0]%/*/*}/lib/claude-resolve.sh"
@@ -30,37 +24,27 @@ set -u
 claude_resolve "${1:-}" || exit 0
 pane="$CR_PANE"
 
-wname=$(ctmux display -p -t "$pane" "#{window_name}")
+role=$(ctmux display -p -t "$pane" '#{@claude-role}')
 
-# --- in the `edit` window: go back ------------------------------------------------
-if [ "$wname" = edit ]; then
-    o_pane=""; o_win=""
-    # No `||` on the read: the body is written with printf '%s' and has no trailing
-    # newline, so read returns 1 having assigned perfectly good values.
-    [ -r "$CLAUDE_DIR/edit-origin" ] && IFS='|' read -r o_pane o_win < "$CLAUDE_DIR/edit-origin"
-
-    # ONE ROUND TRIP, NOT A LOOKUP AND THEN A ROUND TRIP: select-pane fails for a pane
-    # that is not there, so it is both the liveness test and the action. tmux never
-    # reissues a pane id, so "does not resolve" means "gone" and nothing else.
-    if [ -n "$o_pane" ] && ctmux select-window -t "$o_pane" && ctmux select-pane -t "$o_pane"; then
-        exit 0
+# --- in an editor: go back --------------------------------------------------------
+if [ "$role" = editor ]; then
+    o=$(ctmux display -p -t "$pane" '#{@claude-edit-origin}')
+    # The recorded pane, if it is still in THIS window. tmux never reissues a pane id
+    # within a server, so one that does not resolve is gone; one that resolves to
+    # another window was moved away (break-pane), and following it would leave the
+    # window you are looking at.
+    if [ -n "$o" ] && [ "$(ctmux display -p -t "$o" '#{window_id}')" = "$CR_WINDOW" ]; then
+        ctmux select-pane -t "$o" && exit 0
     fi
-    # The exact pane is gone -- the conversation was closed, say. Settle for its
-    # window, then for the launcher window, which is always there.
-    [ -n "$o_win" ] && ctmux select-window -t "$o_win" && exit 0
-    ctmux select-window -t main
+    # Settle for the first pane in the window that is not an editor. Role last.
+    while IFS=$'\t' read -r p r; do
+        [ -n "$p" ] && [ -z "$r" ] && { ctmux select-pane -t "$p"; exit 0; }
+    done < <(ctmux list-panes -t "$CR_WINDOW" -F "#{pane_id}"$'\t'"#{@claude-role}")
     exit 0
 fi
 
-# --- anywhere else: bring the editor here -----------------------------------------
-# THE EDITOR FOLLOWS THE REPO OF THE PANE YOU PRESSED FROM -- when that pane is in
-# one. claude_resolve reports the cwd itself when it is not a work tree, and pushing
-# ~/projects in as a "repo" would tcd the editor to the root of everything; so the
-# repo is passed only when there is a .git beside it. `-e`, not `-d`: a worktree's
-# .git is a FILE, and at least one worktree is live on this machine.
-repo="$CR_REPO"
-[ -n "$repo" ] && [ -e "$repo/.git" ] || repo=""
-
-# claude_open focuses the editor that is there, or builds it when there is none.
-claude_open --origin "$pane" "$repo"
+# --- anywhere else: this window's editor ------------------------------------------
+# claude_resolve gives the enclosing work tree, or the cwd itself when there is none,
+# and either is where the editor opens.
+claude_open --origin "$pane" "$CR_REPO"
 exit 0

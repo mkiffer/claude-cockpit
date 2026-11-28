@@ -16,7 +16,7 @@ Find out which before you fix either.
 | `fleet/`   | Claude Code's hooks: per-session state, the status bar, notices  |
 | `pickers/` | The fzf popups: Alt a, Alt s, Alt /                              |
 | `review/`  | Alt d: the read-only changed-files panel                         |
-| `editor/`  | Alt e, Alt . and Alt ,: the one Neovim and its iTerm2 window     |
+| `editor/`  | Alt e, Alt . and Alt ,: each window's own Neovim, in a pane      |
 
 ## How a script finds the others
 

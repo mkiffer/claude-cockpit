@@ -253,6 +253,10 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
 
 ### Settled 2026-09-29: the editor leaves tmux
 
+*Superseded 2026-11-08 by decision 30: every window owns its editor, in a tmux pane.
+Decisions 24–26 and their measurements stay below as the record of why the editor
+was a window for six weeks.*
+
 A third interview, prompted by yabai: the editor gets more room as a window of its
 own. **Built 2026-09-29, in six steps.** `claude-edit.sh` runs the server headless
 and sets the window title. `claude-edit-window.sh` finds, opens and focuses the
@@ -412,6 +416,58 @@ window was closed afterwards.
       file kept updating, and the old paths no longer exist. tmux was a different
       case: its bindings named the old paths until `tmux source-file
       ~/.config/tmux/tmux.conf`.
+
+### Settled 2026-11-08: every window owns its editor
+
+An interview, at the user's request ("I would like each session to own its own nvim
+editor rather than having one editor serve all sessions"). Every answer below is the
+user's choice; the reasons are the ones that were put to them.
+
+30. **One Neovim per tmux window, in a pane on the right of the conversation.** It
+    replaces decisions 24–26: no iTerm2 `cockpit-editor` window, no yabai tiling, no
+    headless server in an `edit` window, no tabpage per repo, and no
+    `session-window-changed` follower. `claude-edit-window.sh`, `-attach`, `-back`
+    and `-follow` are deleted, a straight cutover like decision 24, with `git
+    checkout` as the undo. The contract is `claude/hooks/editor/SPEC.md`.
+    - **Per window, not per repo.** Two conversations in one repo have two editors.
+      `main` and plain shell windows can have one too; `Alt e` refuses no window.
+    - **Built lazily, gone with the window.** The first `Alt e`, or `Alt d`'s Enter,
+      in a window splits the editor off the pane it was pressed in. Closing the
+      window hangs its nvim up. Nothing is started for a window you never edit in,
+      so the per-editor cost (each nvim starts its own language servers) was
+      accepted with no cap and no idle reaper. A reaper would be a timer, which is
+      a spawn rate.
+    - **Opens are routed by origin.** `claude-open.sh` uses the editor in the origin
+      pane's window and nothing else, and builds one there if there is none. That is
+      the behaviour the change was for.
+    - **`Alt e` moves the keyboard; both panes stay on screen.** `Alt h` and `Alt l`
+      already cross between them, as panes. No nvim keymaps are needed any more,
+      because tmux takes every root-table Alt key before nvim sees it.
+    - **The centre line is still one stored percentage**, applied with one chained
+      `resize-pane` call to every window's editor, each clamped to its own window's
+      width. It is set when an editor is built and when the key is pressed, **not on
+      a window resize**: tmux keeps a split roughly in proportion, and putting it
+      back exactly would cost a spawn per resize event.
+    - **Two editors on one file.** The swap prompt was already handled: nvim 0.10+
+      skips it when the swapfile's owner is a running nvim, measured on 0.12.6 here
+      and asserted with the user's config loaded. A crash's swapfile still prompts,
+      which is the one time recovery is wanted. Reloading was not handled: bare nvim
+      does not run `checktime` on FocusGained (measured), so `setup()` in the
+      injected module runs it on FocusGained, BufEnter and CursorHold. A buffer with
+      unsaved edits is never reloaded.
+    - **The `min()` grid does not come back.** The side views that decision 24
+      removed were several UIs of *one* nvim, drawn at the smallest. These are
+      separate nvims, one UI each, so nothing drags one window's editor down to
+      another's size. Do not "fix" this by sharing a server again.
+    - **The socket is a pane option.** `@claude-edit-sock`, named
+      `edit-<tmux server pid>-<pane>.sock`, lives and dies with the pane, as do
+      `@claude-role editor` and `@claude-edit-origin` (`Alt e`'s way back). The
+      global `edit-sock`, `edit-origin` and `edit-term` files are no longer written.
+    - **One fact changed under it.** nvim 0.12.6 now binds over a *stale* socket
+      file, where on 2026-09-10 it failed with `address already in use`. A *live*
+      socket still fails, so the private-name branch stays. `editor-test.sh`
+      section C 23 measures both, and the check that had been red in preflight's
+      baseline since nvim moved on is green again.
 
 ## Conflicts with the handoff, found on this machine
 
@@ -621,6 +677,11 @@ Four things fell out of it immediately, all measured 2026-09-10 against tmux 3.5
 
 ## The editor is one Neovim, and the centre line is global
 
+*History since 2026-11-08 (decision 30).* There is one Neovim **per window** now,
+each with one UI, so the `min()` below cannot arise. It is kept because it is why
+decision 30 uses separate nvims rather than views of a shared one. The test that
+measured it went with the headless server.
+
 *History since 2026-09-29 (decision 24).* There are no views now: the host is headless
 and the editor's own iTerm2 window is its one UI, so the `min()` below no longer
 arises. The measurement stays because it is the reason for that shape, and
@@ -662,6 +723,10 @@ All measured 2026-09-10.
    away. `claude-edit.sh` takes a private name instead, records it, and removes its
    own socket on the way out so the stale path stays rare.
 
+   *Re-measured 2026-11-08 on nvim 0.12.6:* a **stale** file no longer fails, and is
+   bound over. A **live** one still fails exactly as above, so the probe and the
+   private name stay (decision 30).
+
 2. **The path is truncated at 104 bytes, silently.** `sun_path` is 104 on macOS and
    nvim does not check: given a 115-byte path it bound a socket at the first 104
    characters — a stray socket named after a *truncated parent directory* — and said
@@ -687,6 +752,10 @@ All measured 2026-09-10.
 
 ## The symlink trap, found by its own test
 
+*History since 2026-11-08 (decision 30).* There is no tabpage per repo any more, but
+`open()` still resolves before comparing a repo with the editor's cwd, for the same
+reason.
+
 `:tcd` stores the **resolved** path. A repo named `/var/folders/.../one` comes back
 from `getcwd()` as `/private/var/folders/.../one`, so the module's own tabpage lookup
 could not match the tabpage it had just set, and every open on that repo made another
@@ -696,10 +765,10 @@ second open of the same repo does **not** add a tabpage.
 
 ## What Phase 3 does not need, and the numbers that are why
 
-*History since 2026-09-29 (decision 24).* The divider rows describe the tmux views,
-which are gone; the divider is now yabai's ratio (`ew_ratio` in
-`claude-edit-window.sh`). So is the zoom that put a view away. The pane-list and
-`@claude-role` rows still hold.
+*History since 2026-09-29 (decision 24), and again since 2026-11-08 (decision 30).*
+The divider rows describe the tmux views. Those went, and the divider became yabai's
+ratio; it is a tmux `resize-pane` again now, one call for every window's editor.
+The pane-list and `@claude-role` rows still hold.
 
 **362 lines of code against 674** for the same six scripts, and none of the
 difference is cleverness:
@@ -721,10 +790,9 @@ zoom instead of a close.
 
 ## The review panel is the pane, which is how it follows the centre line
 
-*Since 2026-09-29 (decision 24)* the conversation pane is the whole terminal window,
-and yabai sets that window's width. The popup still asks the pane, so it still
-follows without storing anything; "the editor stays readable beside it" is now true
-of a separate window.
+*Since 2026-11-08 (decision 30)* this is true as written again: the editor is a pane
+beside the conversation, and the centre line sets the conversation pane's width.
+(From 2026-09-29 to then, the editor was a separate window.)
 
 `Alt d` puts a popup over Claude's pane and stops there, so the editor stays readable
 beside it. The handoff's recipe for that is
@@ -802,11 +870,11 @@ the rows it would show.
 
 ## What still has no creator
 
-**Nothing builds `edit` at session start.** iTerm2 runs `iterm/cockpit-window.sh`,
-which creates `claude` with `tmux new -A` and makes window 1 `main`, running the
-launcher's `CLAUDE_LAUNCHER_STARTUP=1` dashboard (since 2026-11-06). Every path through
-the editor creates the `edit` window on demand and places it after `main`, so this
-costs one extra `Alt e` on a fresh session rather than a missing feature.
+**No editor is built at session start, by design.** iTerm2 runs
+`iterm/cockpit-window.sh`, which creates `claude` with `tmux new -A` and makes window 1
+`main`, running the launcher's `CLAUDE_LAUNCHER_STARTUP=1` dashboard (since
+2026-11-06). Since decision 30 each window builds its own editor on its first `Alt e`,
+so there is no shared `edit` window left to create.
 
 **A reboot is not restored.** Claude processes die with the tmux server and nothing
 saves the layout. The dashboard is the way back: Enter on a RESUME row runs
@@ -873,7 +941,11 @@ durable form of it:
 `claude-theme.sh` at startup, parses the `CT_NAME='#hex'` lines, and registers them
 as a tokyonight style called `outback`, so every plugin's highlights are derived from
 this palette. The file is theirs and nothing in the repo installs it. Keep those
-assignments one per line, or nvim quietly falls back to tokyonight storm.
+assignments one per line, or nvim quietly falls back to tokyonight storm. It reads
+the file **by path**, `~/.claude/hooks/lib/claude-theme.sh`, and a missing path
+falls back to storm just as quietly: the reorganisation into folders (e6aa700) moved
+the palette under `lib/` and every editor was storm until 2026-11-09, when the one
+path in the user's file was corrected at their request.
 `CT_PINK` (keywords) and `CT_TEAL` (hints) were added to the palette for it.
 
 **btop** has `btop/themes/outback-dusk.theme`, which uses only palette hexes, so preflight
@@ -982,151 +1054,17 @@ and running. The threads left open, in the order they matter:
    and a click on a space in the bar, both need a real key and a real click.
    Screenshots work: `screencapture -x` after the user granted Screen Recording on
    2026-09-28.
-7. **The editor's window (decisions 24–26), open threads.**
-   - **The Alt keys work**, reported by the user on 2026-09-30. **Still unreported:**
-     a real tmux window switch moving the editor's tabpage (`claude-edit-follow.sh`),
-     which is checked only against a real nvim and a stubbed tmux.
-   - **MANUAL-TEST Round 3b was rewritten for the window on 2026-09-30**, at the
-     user's request ("update docs as required"), and Round 3c's four lines that
-     assumed the editor beside Claude in tmux were adjusted. The rude-kill step now
-     reads `pkill -9 -f 'nvim --headless --listen'`: the old pattern stopped matching
-     when the server went headless. No box was ticked; that is the user's.
-   - **The window uses iTerm2's default profile** with its command replaced. A
-     dedicated profile, with its own title bar and colours, was mentioned and not made.
-   - **The column total is read before the window opens**, because tmux is half as
-     wide a moment later. The rig cannot see that race; `BROKEN-ON-PURPOSE.md` says so.
-
-#### Catching up with Windows
-
-**Where this came from.** `MAC-HANDOFF.md` and `~/Source/TerminalSetup-windows/` are
-the Windows repo at `ed9a36d` (2026-09-10). The user supplied the current tree on
-2026-09-26; it is `51202a9` (2026-09-24), kept at
-`~/Source/TerminalSetup-windows-current/TerminalSetup/`. The older copy is its direct
-ancestor, so the 38 commits between them are the whole difference. Each item below
-was checked against *this* repo's code before it was listed — none is here on the
-strength of the Windows docs alone. The Windows record for each is named so the
-reasoning is read there rather than restated here.
-
-In the order settled 2026-09-27 (decisions 8–15 above). The Windows item each came
-from is kept in brackets, because the Windows records are cited by it.
-
-1. **`tests/mutation-test.sh`** (was 10; decision 14). **Built 2026-09-27.** On
-   Windows it keeps every deliberate breakage as a runnable script, where
-   `BROKEN-ON-PURPOSE.md` here keeps it as prose. It is seeded from the entries the
-   items below will touch. **Each item below adds its check's mutation to it, and is
-   not done until `bash tests/mutation-test.sh` shows that mutation `killed`.** It is
-   not part of preflight: its baselines alone run four suites. How the rig was itself
-   broken is at the end of `BROKEN-ON-PURPOSE.md`. The rest of Windows' suite
-   tooling — preflight split one file per section with `preflight.sh N...`,
-   `--strict` counting skips, `docs-check.sh`, an `INDEX.md` — was built at 2,700
-   lines of preflight, and this one is 438. Not yet.
-2. **The fleet bar's markup goes into every conversation** (was 1). Found on Windows in
-   the Claude Code binary (`history/2026-09-23-phase-2.md`, *What Claude Code actually
-   does with a hook*): **a `SessionStart` or `UserPromptSubmit` hook's stdout is added
-   to the conversation.** `claude-fleet-update.sh --refresh` prints the bar, and it is
-   in both here — so every prompt carries `#[fg=#7aa2f7,bold]●1#[default]` into the
-   model's context, visible in any session as `UserPromptSubmit hook success: …`. The
-   bar itself is drawn from `~/.claude/status/.rendered` by the status line's `#()`,
-   so that stdout feeds nothing. **Built 2026-09-27**, at the source rather than in
-   `settings.json`: the updater prints nothing on any path. `hooks-test.sh` section 9
-   runs the two events' commands out of `settings.json` and fails on any stdout.
-   **Still to do: run `MANUAL-TEST` Round 5b** (decision 15).
-3. **The launcher's groups run LIVE, NEW, RESUME on Windows** (was 2; `97bf4e9`,
-   2026-09-13; Windows `README.md`, the `Alt s` row). Here they run LIVE, RESUME, NEW.
-   NEW is one row per repo and a fixed length, RESUME grows with every repo ever
-   opened, so NEW first keeps the row you press to start work at the same offset.
-   `claude-launcher.sh` builds the groups in three blocks; the change is their order.
-   **Since 2026-10-11 `Alt s` shows NEW alone** (the user's request); the three
-   groups survive only on the startup dashboard, which `iterm/cockpit-window.sh` has
-   opened since 2026-11-06.
-4. **Bound every preview call** (was 3; Windows phase 1, item 4). Same shape here as
-   there before the fix: the switcher's `--preview` runs `capture-pane` with no timeout
-   on every cursor move, and `claude-launcher-preview.sh` and `claude-diff-preview.sh`
-   run `git` with none. fzf's kill misses a preview's children. On Windows the diff
-   preview also refuses to *seal* a render cut short (status 124) into its cache —
-   `claude-diff-preview.sh` has the same cache and needs the same rule.
-5. **The stale-lock reap races** (was 4; Windows phase 1, item 3). `claude_lock` in
-   `claude-lib.sh` is the Windows code before the fix: it checks the age and then
-   removes the lock in two steps, so B sees it stale, A reaps it and takes a fresh
-   one, and B's `rmdir` removes A's. The fix is a reaper lock, `<lock>.reap`, with the
-   age asked again inside it. Reaping by rename does **not** close it — measured
-   there.
-6. **The state record carries no session** (was 5; Windows phase 1, item 2). A state
-   file here is `running|epoch|%0|cwd`, the Windows format before the fix. tmux pane
-   ids restart at `%0` with every server, so a killed server's leftover row can lend a
-   live pane its state or cwd — the same aliasing that made `tests/pickers-test.sh`
-   list its own scratch pane as a live Claude on 2026-09-26. Windows added the session
-   as field five, readers skip a foreign row and trust an untagged one, and the full
-   refresh prunes rows untouched for 7 days, once a day. **Deploy the readers before
-   the writer** — an old reader folds a fifth field into the cwd. **The tag is
-   `#{pid}.#{start_time}`** (decision 10): the server, never the session name, because
-   item 7's grouped sessions share one server under two names.
-   **Then run `MANUAL-TEST` Round 2, and 5a, 5c and 5d** (decision 15).
-7. **Every session boots the system, and a second window is a grouped session** (was
-   7; Windows `c389c91`, *Every zellij session boots an editor*; decision 9). The
-   iTerm2 profile command becomes one script that boots `main` and `edit` only when it
-   creates `claude`, attaches when nobody is attached, and otherwise makes a grouped
-   session with `destroy-unattached on`. Windows paid for booting from the wrong place:
-   its modal rig's throwaway session booted a second editor into the **live** status
-   directory and took over the user's editor record
-   (`history/2026-09-11-shared-pipe-record.md`). That is why the creator is the
-   profile command and not a `session-created` hook, and why item 6 comes first.
-   Closes **What still has no creator**; `MANUAL-TEST` Round 0's command line changes
-   with it. **Half done 2026-10-04 (decision 28):** the profile command is
-   `iterm/cockpit-window.sh`, and a second window is a plain shell, not a grouped
-   session. `main` boots on create since 2026-11-06; `edit` is still to do.
-8. **The pickers are modal** (was 6; `7912260`; Windows `README.md`, *The pickers are
-   modal*; decision 11). A picker opens in NORMAL mode: `hjkl` move and open, `i` or
-   `/` start filtering, `g`/`G`, `d`/`u`, `q` closes, `space` marks in the review
-   picker, and the prompt reads `claude ● ` in normal and `claude > ` in insert. Two
-   things to carry over rather than rediscover: **`unbind(esc)` leaves the key inert
-   rather than restoring abort**, so a two-meaning `Esc` needs `transform`, which is
-   one process per `Esc`; and `h` at the launcher's top level is deliberately inert,
-   because `Esc` there can drop to a bare shell. It meets `ct_fzf_close_bind` here,
-   which is already a `transform` on the picker's own key.
-9. **Every permission prompt notifies** (not from Windows; decision 13). Markers are per
-   session per state, so today a second permission prompt in one turn is silent. Keep
-   the bar's marker once per state and the foreground gate as they are; only the
-   banner fires every time.
-10. **Measure the per-prompt cost, then decide on one process per hook event** (was 8;
-    Windows phases 1 and 2: `claude-hook.sh <event>`, `--prompt`). There it was 1943ms
-    → 357ms per prompt. The same `--refresh` costs **~76ms** here (five runs,
-    2026-09-26), and each event starts two or three brew bash processes. Take the
-    number after items 2–6 have changed the hook paths; port only if it justifies it.
-    The rule in `CLAUDE.md` applies — most of the Windows caching is absent here on
-    purpose.
-11. **The ref jumper** (was 9; Windows `NEXT-SESSION.md` item 6): scrape `path:line` out
-    of the Claude pane, list them in fzf, open the editor on the line. Every piece
-    exists here already — `capture-pane`, the pickers, `claude-open.sh`.
-12. **Ideas from Claude Code's own `/diff` panel** (was 9; Windows `NEXT-SESSION.md` item
-    4): a test-and-generated-file noise filter in `claude-changed-files.sh` behind an
-    fzf toggle; diff bases (uncommitted, branch via `git merge-base`, session) cycled
-    with `ctrl-b`, where only the session base is real work because it needs a
-    baseline commit written at `SessionStart`; and the pre-session split, near-free
-    once that baseline exists.
-
-**Not ported, and why** — so nobody ports them by accident:
-
-- **The grid, the divider's clamp repair and `claude-regrid.sh`'s rebuild** — zellij
-  and conhost resizing one Neovim grid to the smallest UI. The Mac's views have
-  their own measured behaviour (*The editor is one Neovim* above).
-- **`Alt d` as a panel that hides and comes back with its diff intact.** A tmux popup
-  is modal and can only be closed (decision 5).
-- **`Alt ?` floating**, **`Alt f`**, and **the status bar's per-tab poll** — zellij
-  layouts and zjstatus. Here every picker is already a popup, and the bar is one
-  `#()` for the whole server.
-- **The toast relay, `claude-notify.ps1`, the P/Invoke foreground check, the
-  credential scripts, `sync-configs.ps1`** — Windows and two-user specifics. The Mac
-  equivalents are `claude-notify.sh` and `claude-is-foreground.sh`.
-- **Build and run from the editor, C# highlighting, `:CsSolution`** — decision 4.
-- **`.pane_command` flicker, orphaned shells after a pane closes** — zellij on
-  Windows. Neither has been seen here, and neither has been looked for; if a closed
-  pane is ever found to leave its shell, Windows' `GOTCHAS.md` has the account.
-
-#### Waiting on the user, not on anyone's keyboard
-
-Nothing, since 2026-09-27. The two questions that were here — `tab-aliases` and
-repeated permission prompts — are decisions 12 and 13 above.
+7. **The editors (decision 30), open threads.** The iTerm2 window of decisions
+   24–26 and all of its threads are gone with it.
+   - **Round 3b of MANUAL-TEST was rewritten for the panes on 2026-11-08**, as part
+     of the change, and Round 3c's lines that named the window were adjusted. No
+     box was ticked; that is the user's.
+   - **The swap and reload behaviour between two editors on one file** is checked
+     against a real nvim (`editor-test.sh` C 20 and 22), but only with one editor at
+     a time. Two real editors with Claude writing between them is Round 3b.
+   - **Stale files from the old design** may still sit in `~/.claude/status`
+     (`edit-origin`, `edit-term`). Nothing reads them, and the resolver skips
+     `edit-*`.
 
 #### Closed — do not reopen without asking
 
