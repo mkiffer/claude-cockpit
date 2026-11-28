@@ -6,8 +6,8 @@ Zellij → Claude Code) described in `MAC-HANDOFF.md`.
 Reference: the Windows repo, read-only, at `~/Source/TerminalSetup-windows/` — that
 is `ed9a36d`, the tree `MAC-HANDOFF.md` describes. The current one (`51202a9`,
 2026-09-24) arrived on 2026-09-26 and is at
-`~/Source/TerminalSetup-windows-current/TerminalSetup/`; what it added is
-**Catching up with Windows**, under Status.
+`~/Source/TerminalSetup-windows-current/TerminalSetup/`. What it added became a
+port backlog, since closed and removed from this file; git history has it.
 
 Not to be confused with `~/projects/terminalSetup`, which is a smaller,
 independently-built status indicator still installed and running on this
@@ -120,12 +120,12 @@ Beyond the handoff's own "do not re-litigate" list.
 
 ### Settled 2026-09-27
 
-An interview on the direction after the Windows tree moved on. **Catching up with
-Windows**, under Status, is ordered to match.
+An interview on the direction after the Windows tree moved on. The port backlog it
+ordered is closed and removed from this file; git history has it.
 
 8. **Converge on Windows' behaviour, not its mechanisms.** A key or a picker should
    behave the same on both machines; how it is built stays tmux-native. The **Not
-   ported** list under Catching up with Windows stands as written.
+   ported** list from that backlog stands as written; it is in git history.
 9. **Every session boots the system, and a second iTerm2 window is a plain shell.**
    The profile command becomes one script, `iterm/cockpit-window.sh`. With no `claude`
    session it creates one. With a `claude` that nobody is attached to it attaches.
@@ -978,8 +978,8 @@ paths. Rollback is in `MANUAL-TEST.md`.
 Phases 0–6 are built and committed. What is left is **verification by a human**, two
 questions that are the user's to answer, and — since 2026-09-26 — **a port backlog**:
 the Windows tree moved on by 38 commits after `MAC-HANDOFF.md` was written, and this
-repo was specified from the older copy. That backlog is **Catching up with Windows**
-below; nothing in it is blocked.
+repo was specified from the older copy. That backlog has
+since been closed and removed from this file; git history has it.
 
 Read this list before writing anything new. The verification debts are older than any
 feature idea and far more likely to find something — Round 2 has now proved that
@@ -988,8 +988,8 @@ not reach.
 
 #### Do these, in this order
 
-Since 2026-09-27 the manual rounds below interleave with **Catching up with
-Windows** rather than all coming first (decision 15); that list says where each goes.
+Until the port backlog closed, the manual rounds below interleaved with it rather
+than all coming first (decision 15).
 
 1. **`bash tests/preflight.sh`.** It runs its own checks plus the five suites —
    several minutes, because two of those suites drive a real keyboard. It prints its
