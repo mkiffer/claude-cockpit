@@ -83,11 +83,16 @@ $Y -m rule --add app='^Archive Utility$'      manage=off
 $Y -m rule --add app='^Installer$'            manage=off
 $Y -m rule --add app='^Jump Desktop Connect$' manage=off
 $Y -m rule --add app='^Raycast$'              manage=off
-# The VPN client: a fixed-size status window, and it shared space 1 with the terminal,
-# where the editor is to tile (README decision 25).
 $Y -m rule --add app='^Finder$' title='^(Copy|Move|Delete|Connect|Info)' manage=off
 $Y -m rule --add app='^iTerm2$' title='^Settings'                   manage=off
 $Y -m rule --add app='^Google Chrome$' title='^Picture in Picture$' manage=off
+
+# This Mac's own rules (here a VPN client's status window, decision 25) are in
+# local.yabairc beside this file, which git ignores; local.yabairc.example shows the
+# form. Found by this script's own path, not $HOME: yabai runs it as
+# `sh -c ~/.config/yabai/yabairc`, so that directory is the link into this repo.
+# Sourced, not run, so it has $Y; absent, it is skipped. Preflight 4c parses it.
+[ -r "${BASH_SOURCE[0]%/*}/local.yabairc" ] && source "${BASH_SOURCE[0]%/*}/local.yabairc"
 
 # Rules only bind windows opened after them; this applies them to what is already up.
 $Y -m rule --apply

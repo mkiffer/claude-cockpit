@@ -1,0 +1,4 @@
+# This Mac's own app keys and window rules (README decision 28). skhdrc loads the
+# one and yabairc sources the other; each has a committed .example beside it.
+/skhd/local.skhdrc
+/yabai/local.yabairc

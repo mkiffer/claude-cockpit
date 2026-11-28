@@ -1,0 +1,13 @@
+# skhd: THIS MAC'S OWN CHORDS. Copy to local.skhdrc beside this file and edit; git
+# ignores local.skhdrc, so what is in it stays on this machine. skhdrc loads it, in
+# its apps section, and the keys sheet (Ctrl-Opt-/) lists its chords there.
+#
+# Missing, it costs skhd one warning and nothing else. But a line skhd cannot parse
+# takes EVERY chord with it, skhdrc's included (skhdrc says why), so keep to plain
+# `mods - key : command` lines. Preflight 4c checks this file and the real one by
+# skhdrc's rules: no chord of only alt and shift (those are the terminal's), every
+# yabai by absolute path, and every command one the keys sheet can describe.
+#
+# The apps below are placeholders: `open -a` takes the .app bundle's name.
+ctrl + alt - v : /usr/bin/open -a "Example VPN"
+ctrl + alt - w : /usr/bin/open -a "Example Remote Desktop"

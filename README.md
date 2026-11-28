@@ -178,7 +178,8 @@ linked into `~/.config` by `install.sh`; preflight 4c holds the lines below.
     thumb is Alt and drives tmux alone, adding the left green thumb (Ctrl) makes it
     the desktop, and Meh (the left red thumb) and Hyper (Esc/Hyper) are each one key,
     so the right hand stays on hjkl. Cmd-Opt was considered and refused: it takes
-    as the Windows key. A Ctrl-Shift hold on the space bar was refused for the tmux
+    Chrome's DevTools, Finder's move and Hide Others, and Cmd reaches a remote-desktop
+    app as the Windows key. A Ctrl-Shift hold on the space bar was refused for the tmux
     prefix, Alt-Space, that it would share a key with. History: Ctrl-Opt until
     2026-10-11, then Opt-Shift, which was easier on the Keychron but cost
     Option-Shift+letter in every app; that types again.
@@ -305,12 +306,15 @@ window was closed afterwards.
 - **The grid is the window's size:** `&columns x &lines` read 140x38, the size of the
   tile it opened into. There is no other UI to take a min() with.
 - **macOS, not yabai, picks the space, and it picked the wrong one.** The tmux window
+  was on space 1 and the focused space was 3 (a full-screen remote-desktop app). The editor
   window opened on **space 2**, splitting Chrome's tile. **So placement is explicit:**
   `yabai -m window <tmux> --insert east` and then `yabai -m window <editor> --space
   <tmux's space>`. Both returned 0 **without the scripting addition** (decision 19),
   and the window was on space 1 afterwards.
 - **A space that is not on screen is not retiled,** so a window moved there reads back
   its old frame until someone looks. yabai's tree fields could not tell "beside tmux"
+  from "nested under the VPN client", which was also tiled on space 1.
+- **With space 1 on screen, it all works.** The VPN client now floats by rule (`yabai/local.yabairc`, decision 28),
   because yabai's ratio is between siblings only, and a third tile would change what
   the divider keys resize. A second run, with tmux alone on space 1 and focused: the
   window opened in **278ms** and landed **east of tmux unaided**, 1272 + 1272 points.
@@ -362,11 +366,26 @@ window was closed afterwards.
       Measured on 3.5a with `claude` attached, it printed an empty line and exited
       0. Read as "nobody attached", that would have given the mirror back.
       `=claude:` prints `1`. A scratch server confirmed the other two branches.
+    - **Keys (skhdrc, *apps*):** `b` Chrome, `c` Claude desktop, `v` a VPN client,
+      `w` a remote-desktop app, `s` System Settings, each `/usr/bin/open -a`: it focuses the
       app or launches it, and goes to its space if it is elsewhere. No yabai rule
       pins any of them. `Return` opens a plain iTerm window from any app
       (`skhd/plain-window.sh`), and never the cockpit, even when the cockpit has no
       window. It took 0.3s here, and a `mkdir` lock that exits keeps a held chord to
       one window.
+    - **This Mac's own app keys live in gitignored local files** (2026-11-29, so the
+      repo can be public without naming the apps this Mac runs). `v` and `w` are in
+      `skhd/local.skhdrc`, which skhdrc pulls in with `.load "local.skhdrc"` in its
+      *apps* section; the VPN client's float rule is in `yabai/local.yabairc`, which
+      yabairc sources if it is readable. Each has a committed `.example` with
+      placeholder apps. From skhd 0.3.9's `parse.c`: a relative `.load` is read from
+      the directory of the path skhd opened skhdrc by, `~/.config/skhd`, the link
+      into this repo; a **missing** file costs one warning in skhd's log and nothing
+      else, so a fresh clone needs no empty one; but a loaded file that does **not
+      parse** frees the whole mode map, every chord in skhdrc with it. So preflight
+      4c holds the local files, when they exist, to skhdrc's rules plus one more:
+      every line is a comment or a plain chord. The keys sheet reads the local file
+      at the `.load`, so its chords stay in the *apps* section.
     - **Send-to-space is two modifiers and N, not three,** (Ctrl-Opt-N; Opt-Shift-N from 2026-10-11 to 10-27), because the user found
       three modifiers and a number too far a reach. They also reported that the old
       binding moved the window and did not follow it. That could not be reproduced:

@@ -52,7 +52,10 @@ to tell "this is broken" from "this state is stale".
       listing the repos you were working in. Enter on a RESUME row, then on a
       conversation, resumes it in a new window. Esc on the dashboard gives a `zsh`
       with brew on its PATH.
-      and System Settings forward, launching any that are not running.
+- [ ] **Ctrl-Opt-B / C / S** bring Chrome, Claude and System Settings forward, and
+      **Ctrl-Opt-V / W** the VPN client and the remote-desktop app named in
+      `skhd/local.skhdrc` (gitignored; README decision 28), launching any that are not
+      running. All five are on the keys sheet, Ctrl-Opt-/, in its *apps* section.
       **Ctrl-Opt-Return** opens a plain terminal from any app.
       **Ctrl-Opt-G** flips the window gaps between large and small, and back.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
@@ -339,6 +342,13 @@ worth opening for a test. So this one is by hand.
       2026-10-03 this passed through skhd with chords sent by `osascript` System
       Events from a Claude Code pane, so on this Mac that route does reach skhd.
       This step is for a real keyboard, and for the iPad.
+- [ ] **The local files took** (README decision 28), after `skhd --restart-service`
+      and `yabai --restart-service`: `Ctrl-Opt-V` and `Ctrl-Opt-W` open the two apps
+      in `skhd/local.skhdrc`; `grep 'load directive' /tmp/skhd_$USER.err.log` finds
+      no "could not open file" line from this restart; and the VPN client's window
+      floats (`yabai -m query --windows --window` on it reads `"is-floating":true`).
+      Then move `skhd/local.skhdrc` aside, restart skhd, and `Ctrl-Opt-h` still
+      moves focus: a missing file must cost only those two keys. Put it back.
 
 To undo it: `rm ~/.config/yabai ~/.config/skhd`, then `skhd --stop-service` and
 `yabai --restart-service`, which leaves yabai floating everything, as before.

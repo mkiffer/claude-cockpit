@@ -386,36 +386,52 @@ fi
 #
 # Comment lines are dropped BEFORE anything is matched: skhdrc explains alt at length,
 # and a check that matches prose is inert.
+#
+# THIS MAC'S OWN APP KEYS AND RULES are in local files git ignores (README decision
+# 28): skhdrc `.load`s skhd/local.skhdrc and yabairc sources yabai/local.yabairc.
+# Every rule here covers the local file when it exists, and its committed .example
+# always, so tests/mutation-test.sh can break that path without a private file.
 sect "4c. window manager"
 SKHD="$REPO/skhd/skhdrc"
 YRC="$REPO/yabai/yabairc"
+SKHD_LOCAL="$REPO/skhd/local.skhdrc"
+SKHD_EXAMPLE="$REPO/skhd/local.skhdrc.example"
+YRC_LOCAL="$REPO/yabai/local.yabairc"
+YRC_EXAMPLE="$REPO/yabai/local.yabairc.example"
+skhd_binds() { grep -vE '^[[:space:]]*#' "$1" | grep -E ' : '; }
 if [ ! -r "$SKHD" ] || [ ! -r "$YRC" ]; then
     skip "skhd/skhdrc or yabai/yabairc not built yet"
 else
-    binds=$(grep -vE '^[[:space:]]*#' "$SKHD" | grep -E ' : ')
+    # What skhd binds: skhdrc and, when there is one, the local file it loads.
+    binds=$(skhd_binds "$SKHD"; [ -r "$SKHD_LOCAL" ] && skhd_binds "$SKHD_LOCAL")
     nb=$(printf '%s\n' "$binds" | grep -c .)
     # The left side is "mods - key", or a bare key with no " - ". An empty modifier
     # list splits into nothing and so counts as terminal-owned too. skhd's own `meh`
     # and `hyper` both include ctrl, so any name but alt or shift takes a chord off.
-    meta=$(printf '%s\n' "$binds" | awk '{
+    # Each offender is named with its file.
+    meta=$(for f in "$SKHD" "$SKHD_LOCAL" "$SKHD_EXAMPLE"; do
+        [ -r "$f" ] || continue
+        skhd_binds "$f" | awk -v f="${f##*/}" '{
         lhs = $0; sub(/ : .*/, "", lhs); mods = ""
         if (index(lhs, " - ")) { mods = lhs; sub(/ - .*/, "", mods) }
         gsub(/[[:space:]]/, "", mods)
         n = split(mods, m, "+"); term = 1
         for (i = 1; i <= n; i++) if (m[i] !~ /^[lr]?(alt|shift)$/) term = 0
-        if (term) print lhs }')
+        if (term) print lhs " (" f ")" }'
+    done)
     if [ "$nb" -eq 0 ]; then
         bad "skhdrc: parsed no bindings at all"
     elif [ -n "$meta" ]; then
-        bad "skhdrc binds the terminal's Meta layer: $(printf '%s' "$meta" | tr '\n' ',' | sed 's/,$//')" \
+        bad "skhd binds the terminal's Meta layer: $(printf '%s' "$meta" | tr '\n' ',' | sed 's/,$//')" \
             "alt and alt+shift are tmux's (4b). Add ctrl or cmd."
     else
-        ok "skhdrc: none of $nb bindings is only alt and shift"
+        ok "skhd: none of $nb bindings, nor the example's, is only alt and shift"
     fi
 
     # skhd runs under launchd, whose PATH has no /opt/homebrew/bin: a bare `yabai`
     # works when tried from a shell and does nothing from a key.
-    rel=$(printf '%s\n' "$binds" | sed 's/^[^:]* : //' | grep -E '(^|[;&|[:space:]])yabai[[:space:]]')
+    rel=$({ printf '%s\n' "$binds"; [ -r "$SKHD_EXAMPLE" ] && skhd_binds "$SKHD_EXAMPLE"; } \
+          | sed 's/^[^:]* : //' | grep -E '(^|[;&|[:space:]])yabai[[:space:]]')
     [ -z "$rel" ] && ok "skhdrc: every yabai call names its absolute path" \
                   || bad "skhdrc calls yabai relative to PATH: $(printf '%s' "$rel" | head -1)"
 
@@ -424,6 +440,36 @@ else
     if [ ! -x "$YRC" ]; then bad "yabai/yabairc is not executable" "chmod +x yabai/yabairc"
     elif ! err=$("$PARSER" -n "$YRC" 2>&1); then bad "parse: yabai/yabairc" "$err"
     else ok "yabai/yabairc is executable and parses"; fi
+    # The local rules are SOURCED, so they need no bit, but a syntax error in one
+    # stops its source line cold, and every rule in it with it.
+    for f in "$YRC_LOCAL" "$YRC_EXAMPLE"; do
+        [ -r "$f" ] || continue
+        if err=$("$PARSER" -n "$f" 2>&1); then ok "${f#$REPO/} parses"
+        else bad "parse: ${f#$REPO/}" "$err"; fi
+    done
+
+    # THE LOCAL FILES ARE WIRED IN, read off code lines only. Without the .load the
+    # local chords are dead and the sheet (below) stops listing them, so nothing
+    # anywhere says they went; without the source line the local rules are dead too.
+    # skhd's line must be the relative form: skhd reads it from ~/.config/skhd.
+    if ! grep -vE '^[[:space:]]*#' "$SKHD" | grep -qE '^[[:space:]]*\.load[[:space:]]+"local\.skhdrc"'; then
+        bad "skhdrc does not .load \"local.skhdrc\": this Mac's own app keys are dead" "skhd/local.skhdrc.example"
+    elif ! grep -vE '^[[:space:]]*#' "$YRC" | grep -qE '(^|[;&|[:space:]])(source|\.)[[:space:]]+"[^"]*/local\.yabairc"'; then
+        bad "yabairc does not source local.yabairc: this Mac's own window rules are dead" "yabai/local.yabairc.example"
+    else
+        ok "skhdrc loads local.skhdrc and yabairc sources local.yabairc"
+    fi
+
+    # skhd PARSES the loaded file, and one line it cannot parse frees every chord,
+    # skhdrc's too (skhdrc, at the .load). So a local file holds comments, blank
+    # lines and plain chords, nothing else.
+    for f in "$SKHD_LOCAL" "$SKHD_EXAMPLE"; do
+        [ -r "$f" ] || continue
+        junk=$(grep -vE '^[[:space:]]*(#|$)' "$f" | grep -vE ' : ' | head -1)
+        [ -z "$junk" ] && ok "${f#$REPO/}: every line is a comment or a chord" \
+            || bad "${f#$REPO/} has a line that is not a chord: $junk" \
+                   "skhd would reject the file and drop every chord with it"
+    done
 
     # alt-click and alt-drag are iTerm's (cursor move, block select); cmd-click is the
     # browser's and iTerm's URL opener. yabai takes modifier+click for itself.
@@ -458,18 +504,26 @@ else
     # The keys sheet (Ctrl-Opt-/, skhd/keys.sh) is read FROM skhdrc, so it cannot list
     # a chord that is gone. What it can do is drop one, or show one as a raw command
     # because keys-sheet.sh's table has no English for it ("? " rows). Only skhdrc's
-    # rows are counted: the macOS and mouse sections are pointed at nothing.
-    sheet=$(KEYS_HOTKEYS=/nonexistent KEYS_YABAIRC=/nonexistent \
-            gtimeout 5 "$REPO/skhd/keys-sheet.sh" 2>&1)
-    shown=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" { n += split($3, k, " ") } END { print n + 0 }')
-    raw=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" && $4 ~ /^\? / { print $4 }' | head -1)
-    if [ "$shown" -ne "$nb" ]; then
-        bad "keys sheet shows $shown of skhdrc's $nb chords" "skhd/keys-sheet.sh"
-    elif [ -n "$raw" ]; then
-        bad "keys sheet has no English for: ${raw#\? }" "add it to describe() in skhd/keys-sheet.sh"
-    else
-        ok "keys sheet: all $nb skhd chords, each described"
-    fi
+    # rows are counted: the macOS and mouse sections are pointed at nothing. The
+    # count includes the local file's chords, so a sheet that stops following the
+    # .load comes up short here. The example goes through the sheet as if it were
+    # skhdrc, so a placeholder the table cannot describe fails too.
+    sheet_check() {   # <file the sheet reads as skhdrc> <chords it binds> <its name>
+        sheet=$(KEYS_SKHDRC="$1" KEYS_HOTKEYS=/nonexistent KEYS_YABAIRC=/nonexistent \
+                gtimeout 5 "$REPO/skhd/keys-sheet.sh" 2>&1)
+        shown=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" { n += split($3, k, " ") } END { print n + 0 }')
+        raw=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" && $4 ~ /^\? / { print $4 }' | head -1)
+        if [ "$shown" -ne "$2" ]; then
+            bad "keys sheet shows $shown of $3's $2 chords" "skhd/keys-sheet.sh"
+        elif [ -n "$raw" ]; then
+            bad "keys sheet has no English for: ${raw#\? } ($3)" "add it to describe() in skhd/keys-sheet.sh"
+        else
+            ok "keys sheet: all $2 of $3's chords, each described"
+        fi
+    }
+    sheet_check "$SKHD" "$nb" "skhd"
+    [ -r "$SKHD_EXAMPLE" ] && sheet_check "$SKHD_EXAMPLE" \
+        "$(skhd_binds "$SKHD_EXAMPLE" | grep -c .)" "local.skhdrc.example"
 fi
 
 # --- 4d. the bar is event-driven ----------------------------------------------------

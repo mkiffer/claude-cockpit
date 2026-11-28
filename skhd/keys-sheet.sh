@@ -3,7 +3,8 @@
 #
 #   keys-sheet.sh            prints the sheet, one record per line
 #
-# NOTHING HERE IS A LIST OF KEYS. The chords come from skhdrc, the mouse from
+# NOTHING HERE IS A LIST OF KEYS. The chords come from skhdrc (and the local file it
+# .loads, skhd_lines below), the mouse from
 # yabairc, and the space switching from macOS's own preferences, every time the
 # panel opens. So an edit to skhdrc is on the sheet at the next press, and the sheet
 # cannot describe a binding that no longer exists.
@@ -77,6 +78,26 @@ describe() {
     esac
 }
 
+# skhd_lines <file> [depth] -> the file's lines, each `.load "<file>"` replaced by that
+# file's, in place: that is how skhdrc brings in this Mac's own app keys (local.skhdrc,
+# gitignored), and in place keeps them in the section the .load sits in. Resolved as
+# skhd 0.3.9 does (parse.c): a path not starting with / is relative to the directory
+# of the file that names it. Unreadable is skipped, as skhd only warns. The depth
+# bound is ours; skhd has none, and a file that loads itself would never finish here.
+skhd_lines() {
+    local file="$1" depth="${2:-0}" line target dir=.
+    [[ "$file" == */* ]] && dir="${file%/*}"
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [[ "$line" =~ ^[[:space:]]*\.load[[:space:]]+\"([^\"]*)\" ]]; then
+            target="${BASH_REMATCH[1]}"
+            [[ "$target" == /* ]] || target="$dir/$target"
+            [ "$depth" -lt 4 ] && [ -r "$target" ] && skhd_lines "$target" $((depth + 1))
+            continue
+        fi
+        printf '%s\n' "$line"
+    done < "$file"
+}
+
 # Rows with the same modifiers and description become one row, keys side by side:
 # the four focus chords are "⌥⇧ h j k l", not four lines. In skhdrc's order.
 emit_skhd() {
@@ -104,7 +125,7 @@ emit_skhd() {
         id="$(mods_glyphs "$mods")|$desc"
         if [ -z "${keys[$id]+set}" ]; then order+=("$id"); keys[$id]=""; fi
         keys[$id]+="${keys[$id]:+ }$(key_glyph "$key")"
-    done < "$SKHDRC"
+    done < <(skhd_lines "$SKHDRC")
     flush_skhd
 }
 

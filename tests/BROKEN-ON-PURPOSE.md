@@ -715,6 +715,49 @@ rule that read them as alt-only would refuse a valid file. The first two are row
 `tests/mutation-test.sh` (`skhd-meta`, `skhd-shifted`). Preflight's baseline is red
 on 6c, the editor's stale-socket test, which fails the same with this change stashed.
 
+### 2026-11-29 — 4c, this Mac's own app keys go local
+
+The app keys and the window rule that name this Mac's own apps moved to
+`skhd/local.skhdrc` and `yabai/local.yabairc`, which git ignores. skhdrc `.load`s the
+first and yabairc sources the second (README decision 28). 4c now holds the local
+files, and their committed `.example`s, to skhdrc's rules. A rig row cannot name a
+file a clone lacks, or the apps it holds, so the rows break the examples. The rule
+code is the same loop either way:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| no Meta-layer chord, in the example | `ctrl + alt - v : ` → `alt - v : ` | `skhd binds the terminal's Meta layer: alt - v (local.skhdrc.example)` |
+| yabai by absolute path, in the example | the VPN placeholder's command → `yabai -m window --focus west` | `skhdrc calls yabai relative to PATH: yabai -m window --focus west` |
+| every line a comment or a chord | the `w` line loses its ` : ` | `skhd/local.skhdrc.example has a line that is not a chord: ...` |
+| the example's chords have English | the VPN placeholder's command → `.../yabai -m space --mirror y-axis` | `keys sheet has no English for: yabai -m space --mirror y-axis (local.skhdrc.example)` |
+| the local rules parse | yabai example `manage=off` → `manage=off )` | `parse: yabai/local.yabairc.example` |
+| skhdrc loads the local file | skhdrc `.load "local.skhdrc"` line deleted | `skhdrc does not .load "local.skhdrc": ...` |
+| yabairc sources it | `&& source "...local.yabairc"` → `&& : "..."` | `yabairc does not source local.yabairc: ...` |
+| the sheet follows the `.load` | keys-sheet.sh depth bound `-lt 4` → `-lt 0` | `keys sheet shows 34 of skhd's 36 chords` |
+| ... relative to skhdrc's directory | keys-sheet.sh `target="$dir/$target"` → `:` | `keys sheet shows 34 of skhd's 36 chords` |
+
+All nine are rows in `tests/mutation-test.sh` (`skhd-local-meta`,
+`skhd-local-relpath`, `skhd-local-junk`, `keys-local-raw`, `yabai-local-parse`,
+`skhd-load`, `yabai-source`, `keys-follow`, `keys-relative`). The last two need
+`skhd/local.skhdrc` to exist: without it there is nothing for the sheet to drop, and
+the rig reports SURVIVED. The rig copies the working tree, so on this Mac it has one.
+
+The real local files were broken once by hand, all four at once in an `rsync -a`
+scratch copy, confirmed with `diff`, with preflight run there. Each failure line
+below names a different check, and each appeared:
+
+| Check | Mutation in the real local file | Failure seen |
+|---|---|---|
+| no Meta-layer chord | `ctrl + alt - v : ` → `alt - v : ` | `skhd binds the terminal's Meta layer: alt - v (local.skhdrc)` |
+| every chord has English | the `w` command → `.../yabai -m space --mirror y-axis` | `keys sheet has no English for: yabai -m space --mirror y-axis (skhd)` |
+| every line a comment or a chord | a line `this is not a chord` appended | `skhd/local.skhdrc has a line that is not a chord: this is not a chord` |
+| the local rules parse | yabai `manage=off` → `manage=off )` | `parse: yabai/local.yabairc` |
+
+The last check is new for a reason found in skhd's source: a loaded file that does
+not parse frees the whole mode map, so one bad line there costs every chord in
+skhdrc, Hyper-R included. A MISSING file only warns, which is why nothing requires
+one to exist.
+
 ---
 
 ## 2026-09-27 — preflight 4d, the bar

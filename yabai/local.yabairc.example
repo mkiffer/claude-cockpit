@@ -1,0 +1,9 @@
+#!/opt/homebrew/bin/bash
+# yabai: THIS MAC'S OWN RULES. Copy to local.yabairc beside this file and edit; git
+# ignores local.yabairc, so what is in it stays on this machine. yabairc sources it,
+# if it is readable, just before `rule --apply`, so $Y is set and these rules bind
+# the windows already open as well as new ones. Preflight 4c parses it.
+#
+# The app below is a placeholder: the name is the one `yabai -m query --windows`
+# reports as "app".
+$Y -m rule --add app='^Example VPN$'          manage=off

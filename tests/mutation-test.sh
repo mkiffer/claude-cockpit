@@ -130,6 +130,40 @@ mut keys-app preflight.sh skhd/keys-sheet.sh \
     '*"/usr/bin/open -a "*)' '*"/usr/bin/open -a XX"*)' \
     'keys sheet has no English for'
 
+# This Mac's own app keys and rules, in local files git ignores (decision 28, amended
+# 2026-11-29). The rows break the committed .example, which 4c checks by the same
+# rules as the real file, because a row cannot name a file that a clone lacks.
+mut skhd-local-meta preflight.sh skhd/local.skhdrc.example \
+    'ctrl + alt - v : ' 'alt - v : ' \
+    "binds the terminal's Meta layer: alt - v (local.skhdrc.example)"
+mut skhd-local-relpath preflight.sh skhd/local.skhdrc.example \
+    '/usr/bin/open -a "Example VPN"' 'yabai -m window --focus west' \
+    'calls yabai relative to PATH'
+mut skhd-local-junk preflight.sh skhd/local.skhdrc.example \
+    'ctrl + alt - w : /usr/bin/open' 'ctrl + alt - w /usr/bin/open' \
+    'local.skhdrc.example has a line that is not a chord'
+mut keys-local-raw preflight.sh skhd/local.skhdrc.example \
+    '/usr/bin/open -a "Example VPN"' '/opt/homebrew/bin/yabai -m space --mirror y-axis' \
+    '(local.skhdrc.example)'
+mut yabai-local-parse preflight.sh yabai/local.yabairc.example \
+    "app='^Example VPN\$'          manage=off" "app='^Example VPN\$'          manage=off )" \
+    'parse: yabai/local.yabairc.example'
+mut skhd-load preflight.sh skhd/skhdrc \
+    $'.load "local.skhdrc"\n' '' \
+    'skhdrc does not .load'
+mut yabai-source preflight.sh yabai/yabairc \
+    '&& source "${BASH_SOURCE[0]%/*}/local.yabairc"' '&& : "${BASH_SOURCE[0]%/*}/local.yabairc"' \
+    'yabairc does not source local.yabairc'
+# The sheet following the .load. These two need skhd/local.skhdrc to EXIST, as
+# yabai-layout needs yabai running: without one there is nothing to drop, and the rig
+# rightly reports SURVIVED. The rig's copy is of the working tree, so it has one here.
+mut keys-follow preflight.sh skhd/keys-sheet.sh \
+    '[ "$depth" -lt 4 ] && [ -r "$target" ]' '[ "$depth" -lt 0 ] && [ -r "$target" ]' \
+    'keys sheet shows'
+mut keys-relative preflight.sh skhd/keys-sheet.sh \
+    '[[ "$target" == /* ]] || target="$dir/$target"' ':' \
+    'keys sheet shows'
+
 # The bar (preflight 4d). The baseline needs sketchybar running.
 # The clock's timer, by its item: the CPU figure has an update_freq=30 of its own, so
 # the bare 'update_freq=30' this row first anchored on came to match twice.

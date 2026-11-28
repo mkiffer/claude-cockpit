@@ -88,11 +88,23 @@ ctrl + alt - 5 : $HOME/.config/skhd/to-space.sh 5
 # --- apps --------------------------------------------------------------------------
 # `open -a` focuses the app if it is running and launches it if not, so a second press
 # does nothing new. If its window is on another space, macOS goes to that space.
-# b browser, c Claude, v VPN, w Windows, s settings, i iTerm (whose first window is
-# the cockpit: iterm/cockpit-window.sh). The names are the .app bundles' in
-# /Applications; a wrong one makes `open` fail with nothing on screen.
+# b browser, c Claude, s settings, i iTerm (whose first window is the cockpit:
+# iterm/cockpit-window.sh). The names are the .app bundles' in /Applications; a
+# wrong one makes `open` fail with nothing on screen.
 ctrl + alt - b : /usr/bin/open -a "Google Chrome"
 ctrl + alt - c : /usr/bin/open -a "Claude"
+
+# This Mac's own app keys (here a VPN client and a remote-desktop app) are in
+# local.skhdrc beside this file, which git ignores; local.skhdrc.example shows the
+# form. A relative .load is read from the directory of the path skhd opened this file
+# by, ~/.config/skhd, the link into this repo. skhd 0.3.9's parse.c, read for this:
+#   - a MISSING file costs only a warning in the log; everything here still binds;
+#   - a file that does not PARSE frees the whole mode map, so every chord here goes
+#     with it, Hyper-R included. Restart from a shell: skhd --restart-service.
+# Preflight 4c holds the local file to the same rules as this one. keys-sheet.sh
+# reads it at this line, so its chords stay in this section of the sheet.
+.load "local.skhdrc"
+
 ctrl + alt - s : /usr/bin/open -a "System Settings"
 ctrl + alt - i : /usr/bin/open -a "iTerm"
 
