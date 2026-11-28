@@ -131,11 +131,13 @@ mut keys-app preflight.sh skhd/keys-sheet.sh \
     'keys sheet has no English for'
 
 # The bar (preflight 4d). The baseline needs sketchybar running.
+# The clock's timer, by its item: the CPU figure has an update_freq=30 of its own, so
+# the bare 'update_freq=30' this row first anchored on came to match twice.
 mut sb-poll preflight.sh sketchybar/sketchybarrc \
-    'update_freq=30' 'update_freq=5' \
+    '--set clock update_freq=30' '--set clock update_freq=5' \
     'sketchybar polls faster than every 30s'
 mut sb-relpath preflight.sh sketchybar/plugins/update.sh \
-    '"$CLAUDE_TIMEOUT" 2 "$SB" "${args[@]}"' '"$CLAUDE_TIMEOUT" 2 sketchybar "${args[@]}"' \
+    '"$DESK_TIMEOUT" 2 "$SB" "${args[@]}"' '"$DESK_TIMEOUT" 2 sketchybar "${args[@]}"' \
     'sketchybar calls a binary relative to PATH'
 mut sb-height preflight.sh yabai/yabairc \
     'external_bar           all:28:0' 'external_bar           all:24:0' \
@@ -145,9 +147,38 @@ mut sb-height preflight.sh yabai/yabairc \
 mut borders-relpath preflight.sh borders/bordersrc \
     '/opt/homebrew/bin/borders style=round' 'borders style=round' \
     'calls borders relative to PATH'
+# The focused colour, which has been CT_ORANGE since the Outback Dusk palette; the row
+# was written against CT_BLUE and found nothing.
 mut borders-hex preflight.sh borders/bordersrc \
-    'active_color="$(argb "$CT_BLUE")"' 'active_color=0xff6f9ef2' \
-    'literal colours; take them from claude-theme.sh'
+    'active_color="$(argb "$CT_ORANGE")"' 'active_color=0xfff5993f' \
+    'literal colours; take them from lib/desk-lib.sh'
+
+# The desktop's own library (preflight 4f). desk-cross reads the LIVE
+# ~/.claude/hooks/lib/claude-theme.sh, so its baseline needs the cockpit installed.
+mut desk-cross preflight.sh lib/desk-lib.sh \
+    "CT_ORANGE='#f5993f'" "CT_ORANGE='#f5993e'" \
+    'desk-lib.sh and claude-theme.sh disagree'
+mut desk-depth preflight.sh sketchybar/plugins/cpu.sh \
+    '. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"' '. "${BASH_SOURCE[0]%/*}/../lib/desk-lib.sh"' \
+    'which is not lib/desk-lib.sh from there'
+mut desk-unsourced preflight.sh sketchybar/plugins/wifi.sh \
+    $'. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"\n' '' \
+    'does not source lib/desk-lib.sh'
+mut desk-name preflight.sh sketchybar/sketchybarrc \
+    'color="$(argb "$CT_BG_DARK")"' 'color="$(argb "$CT_BG_DRK")"' \
+    'uses CT_BG_DRK, which lib/desk-lib.sh does not define'
+mut sb-hex preflight.sh sketchybar/sketchybarrc \
+    'label.color="$(argb "$CT_BLUE")"' 'label.color=0xff6f9ef2' \
+    'sketchybar has 1 literal colours'
+mut btop-hex preflight.sh btop/themes/outback-dusk.theme \
+    'theme[main_bg]="#211f30"' 'theme[main_bg]="#211f31"' \
+    'has #211f31, which is not in lib/desk-lib.sh'
+mut keys-theme preflight.sh skhd/keys.sh \
+    '$DIR/../lib/desk-lib.sh}' '$DIR/../claude/hooks/lib/claude-theme.sh}' \
+    "skhd/keys.sh reads its palette from '../claude/hooks/lib/claude-theme.sh'"
+mut desk-reach preflight.sh sketchybar/plugins/update.sh \
+    'lock="$DESK_LOCKS_DIR/sketchybar"' 'lock="$HOME/.claude/status/locks/sketchybar"' \
+    'desktop code reaches into the cockpit'
 
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
 mut notify-sanitize phase5-test.sh claude/hooks/fleet/claude-notify.sh \

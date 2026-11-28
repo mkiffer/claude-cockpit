@@ -32,8 +32,10 @@ Each script lives one folder below this directory, so:
 
 Both forms are relative to the script's own location, never to `$HOME`. That is
 what lets the test rigs copy this tree into a sandbox and run it there. The two
-exceptions are callers outside the tree: `tmux.conf`, `settings.json`,
-sketchybar and borders all name `~/.claude/hooks/...` absolutely.
+exceptions are callers outside the tree: `tmux.conf` and `settings.json` name
+`~/.claude/hooks/...` absolutely. sketchybar and borders no longer call into this
+tree at all: they source `lib/desk-lib.sh`, the desktop's own copy of the palette
+and the lock (preflight 4f).
 
 ## Rules every script here keeps
 

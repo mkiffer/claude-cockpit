@@ -12,7 +12,7 @@
 # holder goes round once more if one did. So a burst costs at most two queries, and the
 # last event is never the one that got dropped.
 
-. "$HOME/.claude/hooks/lib/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"
 SB=/opt/homebrew/bin/sketchybar
 Y=/opt/homebrew/bin/yabai
 
@@ -20,15 +20,15 @@ front_app() {
     local app=$1
     if [ -z "$app" ]; then
         local w
-        w=$("$CLAUDE_TIMEOUT" 2 "$Y" -m query --windows --window 2>/dev/null)
+        w=$("$DESK_TIMEOUT" 2 "$Y" -m query --windows --window 2>/dev/null)
         [[ $w =~ \"app\":\"([^\"]*)\" ]] && app=${BASH_REMATCH[1]}
     fi
-    "$CLAUDE_TIMEOUT" 2 "$SB" --set front_app label="$app"
+    "$DESK_TIMEOUT" 2 "$SB" --set front_app label="$app"
 }
 
 spaces() {
     local json chunk idx focus busy args=() seen=()
-    json=$("$CLAUDE_TIMEOUT" 2 "$Y" -m query --spaces 2>/dev/null) || return
+    json=$("$DESK_TIMEOUT" 2 "$Y" -m query --spaces 2>/dev/null) || return
     json=${json//$'\n'/}
     # Split on the closing brace: nothing inside a space object is itself an object.
     while [[ $json =~ \{([^}]*)\} ]]; do
@@ -46,17 +46,17 @@ spaces() {
     for idx in 1 2 3 4 5 6 7 8 9; do
         [ -n "${seen[idx]:-}" ] || args+=(--set "space.$idx" drawing=off)
     done
-    "$CLAUDE_TIMEOUT" 2 "$SB" "${args[@]}"
+    "$DESK_TIMEOUT" 2 "$SB" "${args[@]}"
 }
 
 case "${SENDER:-}" in
     front_app_switched) front_app "${INFO:-}"; exit 0 ;;
 esac
 
-mkdir -p "$CLAUDE_LOCKS_DIR"
-lock="$CLAUDE_LOCKS_DIR/sketchybar"
+mkdir -p "$DESK_LOCKS_DIR"
+lock="$DESK_LOCKS_DIR/sketchybar"
 dirty="$lock.dirty"
-if ! claude_lock "$lock" 10; then
+if ! desk_lock "$lock" 10; then
     : > "$dirty"
     exit 0
 fi

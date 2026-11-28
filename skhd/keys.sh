@@ -15,7 +15,7 @@
 
 DIR="${BASH_SOURCE[0]%/*}"
 STATE="$HOME/.cache/cockpit-keys"
-THEME="${KEYS_THEME:-$DIR/../claude/hooks/lib/claude-theme.sh}"
+THEME="${KEYS_THEME:-$DIR/../lib/desk-lib.sh}"
 TIMEOUT=/opt/homebrew/bin/gtimeout
 
 /bin/mkdir -p "$STATE" || exit 1
@@ -36,9 +36,9 @@ fi
 
 "$TIMEOUT" 5 "$DIR/keys-sheet.sh" > "$STATE/sheet" 2>/dev/null || exit 1
 
-# The palette, parsed rather than restated: the CT_NAME='#hex' lines that
-# claude-theme.sh's header says other readers parse. Sourcing it would run its SGR
-# setup for a window that draws no escape codes.
+# The palette, parsed rather than restated: the CT_NAME='#hex' lines of
+# lib/desk-lib.sh, which keeps them one per line in that shape for this sed. Parsed
+# rather than sourced, because this is all the panel needs from it.
 /usr/bin/sed -nE "s/^(CT_[A-Z_]+)='(#[0-9a-fA-F]{6})'.*/\1=\2/p" "$THEME" > "$STATE/palette" 2>/dev/null
 
 # 130s: past the panel's own 120, so this is the backstop, not the usual way out.

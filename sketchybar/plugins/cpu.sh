@@ -7,11 +7,11 @@
 # would hold a process open for a second each time to measure the same thing. Summed
 # over every process it is a share of ONE core, hence the divide.
 
-. "$HOME/.claude/hooks/lib/claude-lib.sh"
+. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"
 argb() { printf '0x%s%s' "${2:-ff}" "${1#\#}"; }
 
 cores=${1:-1}
-pct=$("$CLAUDE_TIMEOUT" 2 /bin/ps -A -o %cpu= | awk -v n="$cores" '{s += $1} END {printf "%d", s / n + 0.5}')
+pct=$("$DESK_TIMEOUT" 2 /bin/ps -A -o %cpu= | awk -v n="$cores" '{s += $1} END {printf "%d", s / n + 0.5}')
 [ -n "$pct" ] || exit 0
 [ "$pct" -gt 100 ] && pct=100
 
@@ -19,4 +19,4 @@ if   [ "$pct" -ge 80 ]; then colour=$CT_RED
 elif [ "$pct" -ge 50 ]; then colour=$CT_YELLOW
 else                         colour=$CT_FG
 fi
-"$CLAUDE_TIMEOUT" 2 /opt/homebrew/bin/sketchybar --set "$NAME" label="$pct%" icon.color="$(argb "$colour")"
+"$DESK_TIMEOUT" 2 /opt/homebrew/bin/sketchybar --set "$NAME" label="$pct%" icon.color="$(argb "$colour")"

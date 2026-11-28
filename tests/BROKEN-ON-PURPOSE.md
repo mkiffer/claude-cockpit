@@ -19,7 +19,7 @@ re-run, and its own breakages are at the end of this file.
 | the bar is a `cat` | `status-right` → `#(bash ~/x.sh)` | `status-right runs bash` |
 | Alt-arrows left free | append `bind -n M-Up select-pane -U` | `1 Alt-arrow bindings would be dead inside Claude Code` |
 | one palette | `#6f9ef2` → `#6f9ef3` in tmux.conf | `has #6f9ef3, which is not in claude-theme.sh` |
-| one palette, btop | `cpu_box` `#4a4566` → `#4a4567` in btop/themes/outback-dusk.theme | `has #4a4567, which is not in claude-theme.sh` |
+| one palette, btop (4f since 2026-11-29, against `lib/desk-lib.sh`) | `cpu_box` `#4a4566` → `#4a4567` in btop/themes/outback-dusk.theme | `has #4a4567, which is not in claude-theme.sh` (now `... not in lib/desk-lib.sh`) |
 | the prefix is ours | `prefix M-Space` → `C-b` | `prefix is C-b, expected M-Space` |
 | every script parses | append `if then fi` to claude-theme.sh | `parse: claude/hooks/lib/claude-theme.sh` |
 | no Pre/PostToolUse | write a settings.json containing `PreToolUse` | `PreToolUse hook is registered` |
@@ -773,7 +773,7 @@ if it ever returns.
 | Check | Mutation | Failure seen |
 |---|---|---|
 | borders by absolute path | `/opt/homebrew/bin/borders style=round` → `borders style=round` | `borders/bordersrc calls borders relative to PATH` |
-| colours from the palette | `active_color="$(argb "$CT_ORANGE")"` → `active_color=0xfff5993f` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` |
+| colours from the palette | `active_color="$(argb "$CT_ORANGE")"` → `active_color=0xfff5993f` | `borders/bordersrc has 1 literal colours; take them from claude-theme.sh` (`lib/desk-lib.sh` since 2026-11-29) |
 
 Rows in `tests/mutation-test.sh` (`borders-relpath`, `borders-hex`). The baseline needs
 borders running.
@@ -1050,3 +1050,49 @@ expected text, and each fails it for its own reason.
 the opposite of the new one), the desktop disarm in `fresh_copy` (nothing in the
 hooks calls yabai or osascript now), and section C 14, the `min()` measurement. It
 measured views of one server, which nothing makes any more.
+
+---
+
+## 2026-11-29 — preflight 4f, the desktop's own library
+
+sketchybar, borders and the keys sheet stopped reaching into the cockpit. They source
+`lib/desk-lib.sh` (sketchybar's plugins, `bordersrc`) or parse it (`skhd/keys.sh`)
+instead of `~/.claude/hooks/lib/claude-lib.sh` and `claude-theme.sh`. The btop row
+moved out of section 4 into 4f with them. Every row below is in
+`tests/mutation-test.sh`. Each was first applied to a scratch copy and its diff
+read, to confirm it landed, and was then run through the rig and killed.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| the copy matches the installed cockpit palette (`desk-cross`) | `CT_ORANGE='#f5993f'` → `'#f5993e'` in `lib/desk-lib.sh` | `desk-lib.sh and claude-theme.sh disagree (< desk-lib, > cockpit): < CT_ORANGE=#f5993e > CT_ORANGE=#f5993f` |
+| the source path really is desk-lib.sh from there (`desk-depth`) | cpu.sh's `../../lib/desk-lib.sh` → `../lib/desk-lib.sh` | `sketchybar/plugins/cpu.sh sources ../lib/desk-lib.sh, which is not lib/desk-lib.sh from there` |
+| a script using its names sources it (`desk-unsourced`) | delete wifi.sh's source line | `sketchybar/plugins/wifi.sh uses the desktop palette or lock but does not source lib/desk-lib.sh` |
+| every name used is defined (`desk-name`) | sketchybarrc `$CT_BG_DARK` → `$CT_BG_DRK` | `desktop: sketchybar/sketchybarrc uses CT_BG_DRK, which lib/desk-lib.sh does not define` |
+| the bar restates no colour (`sb-hex`) | sketchybarrc front_app `label.color="$(argb "$CT_BLUE")"` → `label.color=0xff6f9ef2` | `sketchybar has 1 literal colours; take them from lib/desk-lib.sh` |
+| btop's hexes are desk-lib.sh's (`btop-hex`) | `theme[main_bg]="#211f30"` → `"#211f31"` | `theme: btop/themes/outback-dusk.theme has #211f31, which is not in lib/desk-lib.sh` |
+| the keys sheet parses desk-lib.sh (`keys-theme`) | keys.sh's THEME default back to `$DIR/../claude/hooks/lib/claude-theme.sh` | `skhd/keys.sh reads its palette from '../claude/hooks/lib/claude-theme.sh', not lib/desk-lib.sh` |
+| no desktop code line reaches into the cockpit (`desk-reach`) | update.sh's lock → `$HOME/.claude/status/locks/sketchybar` | `desktop code reaches into the cockpit (.claude/ or claude/hooks/):` |
+
+**The cross-check reads the LIVE `~/.claude/hooks/lib/claude-theme.sh`**, on purpose:
+the desktop repo will have no `claude/` of its own. So `desk-cross` needs the cockpit
+installed for its baseline, and it compares a scratch copy's `desk-lib.sh` with the
+real install, which is the main checkout's file, not the copy's.
+`PREFLIGHT_CLAUDE_THEME=/nonexistent` shows the skip. With that one exception, the
+4f checks read only `$REPO`.
+
+**`desk-cross` also fails the btop row**, because btop carries `#f5993f`. That is
+correct: the mutated copy no longer has btop's colour. The expected text is the
+cross-check's own.
+
+**Every check that loops over files fails when it finds nothing.** The source check,
+the name check and the reach check each count what they looked at, and fail on zero
+rather than passing, so a `find` that stopped matching cannot pass them.
+
+**Two rows had gone INERT and were re-anchored** (the "mutation did not apply" mode):
+
+- `sb-poll` anchored on the bare `update_freq=30`. When the CPU item got a timer of
+  its own the anchor started matching twice, and the rig refused to apply it. It now
+  anchors on `--set clock update_freq=30`.
+- `borders-hex` anchored on `active_color="$(argb "$CT_BLUE")"`. The focused colour has
+  been `CT_ORANGE` since the Outback Dusk palette, so the anchor matched nothing. The
+  table above already said `CT_ORANGE`, so the prose had moved on and the rig had not.

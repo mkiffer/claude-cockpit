@@ -19,8 +19,9 @@ tools, lock and cleanup, so none of them works these out for itself.
   (except `claude-heartbeat.sh`, `claude-changed-files.sh`,
   `claude-diff-preview.sh`, `claude-launcher-preview.sh` and `claude-repos.sh`,
   which are kept dependency-free on purpose). Also by
-  `claude/statusline-command.sh`, `sketchybar/` and `borders/bordersrc`, through
-  `~/.claude/hooks/lib/claude-lib.sh`.
+  `claude/statusline-command.sh`. Not by `sketchybar/` or `borders/bordersrc` any
+  more: they source `lib/desk-lib.sh` at the repo root, which copies `claude_lock`
+  and its cleanup functions as `desk_*`.
 - **Sources:** `claude-theme.sh`.
 - **On source it must:**
   - set `CLAUDE_HOOKS` to the hooks root, worked out from its own path;
@@ -56,8 +57,9 @@ tools, lock and cleanup, so none of them works these out for itself.
 **Supposed to:** be the **one** palette and the one set of fzf options for
 everything drawn in a terminal.
 
-- **Sourced by:** `claude-lib.sh`. Also *parsed*, not sourced, by `skhd/keys.sh`
-  and by the user's own `~/.config/nvim/lua/plugins/colorscheme.lua`.
+- **Sourced by:** `claude-lib.sh`. Also *parsed*, not sourced, by the user's own
+  `~/.config/nvim/lua/plugins/colorscheme.lua`. `skhd/keys.sh` parses
+  `lib/desk-lib.sh` instead, whose `CT_*` lines are a copy of this file's.
 - **Defines:**
   - `CT_*` hex colours, **one `CT_NAME='#rrggbb'` per line**. nvim parses that
     exact shape, so don't reformat it;
@@ -74,7 +76,9 @@ everything drawn in a terminal.
   - `CLAUDE_FZF_PREVIEW` and `CLAUDE_FZF_KEYHINT`, shared by every picker.
 - **Must:** stay the source of truth for every hex. The carriers that can't
   source bash restate the hexes, and preflight section 4 checks each one against
-  this file. The header lists them.
+  this file. The header lists them. The desktop's copy, `lib/desk-lib.sh`, is
+  compared with the installed version of this file in preflight 4f, so a hex
+  changed here is changed there in the same commit.
 
 ---
 

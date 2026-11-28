@@ -253,8 +253,9 @@ EOF
 fi
 
 # --- 4. the palette is one palette ----------------------------------------------
-# Nine files carry these hexes and none can source another. claude-theme.sh is the
-# source of truth; every other carrier is checked against it.
+# Several files carry these hexes and none can source another. claude-theme.sh is the
+# source of truth; every other carrier is checked against it. The desktop's carriers
+# (btop, sketchybar, borders, the keys sheet) answer to lib/desk-lib.sh, in 4f.
 sect "4. theme"
 
 THEME="$REPO/claude/hooks/lib/claude-theme.sh"
@@ -273,8 +274,7 @@ else
     # hexes is a check that cannot fail.
     for carrier in tmux/tmux.conf \
                    claude/hooks/fleet/claude-fleet-update.sh \
-                   claude/hooks/review/claude-diff-preview.sh \
-                   btop/themes/outback-dusk.theme; do
+                   claude/hooks/review/claude-diff-preview.sh; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
         stray=0
@@ -535,7 +535,7 @@ else
                   || bad "borders/bordersrc calls borders relative to PATH: $(printf '%s' "$rel" | head -1)"
     n=$(printf '%s\n' "$bcode" | grep -cE '(#|0x)[0-9a-fA-F]{6}')
     [ "${n:-0}" -eq 0 ] && ok "borders/bordersrc sources its colours rather than restating them" \
-                        || bad "borders/bordersrc has $n literal colours; take them from claude-theme.sh"
+                        || bad "borders/bordersrc has $n literal colours; take them from lib/desk-lib.sh"
 
     if [ ! -x /opt/homebrew/bin/borders ]; then
         skip "borders not installed, cannot see it running"
@@ -544,6 +544,119 @@ else
                           || bad "borders is not running" "brew services start borders"
     fi
 fi
+
+# --- 4f. the desktop's palette and library -------------------------------------------
+# The desktop (sketchybar, borders, btop, the keys sheet) takes its palette, timeout
+# and lock from lib/desk-lib.sh, not from the cockpit: it has to keep working with no
+# ~/.claude at all. desk-lib.sh's CT_ lines are a COPY of claude-theme.sh's, so the
+# copy is compared with the installed cockpit's when there is one, and skipped when
+# there is not. Comment lines are dropped before every scan: desk-lib.sh's own header
+# names ~/.claude/hooks/lib/claude-theme.sh, and so does this paragraph.
+sect "4f. desktop palette"
+DLIB="$REPO/lib/desk-lib.sh"
+DESK_DIRS="yabai skhd sketchybar borders btop lib"
+# NAME=#hex, hex lowercased, sorted: the shape skhd/keys.sh's sed and nvim both read.
+ct_pairs() { sed -nE "s/^(CT_[A-Z_]+)='(#[0-9a-fA-F]{6})'.*/\1=\2/p" "$1" | awk -F= '{print $1 "=" tolower($2)}' | sort; }
+# Code lines only: drop shell and JS comment lines.
+code_only() { grep -vE '^[[:space:]]*(#|//)' "$@"; }
+if [ ! -r "$DLIB" ]; then
+    bad "lib/desk-lib.sh missing"
+else
+    DPAIRS=$(ct_pairs "$DLIB")
+    nd=$(printf '%s\n' "$DPAIRS" | grep -c '=')
+
+    # The copy against the original. The LIVE file, through the install's symlink,
+    # because that is the cockpit actually on this machine -- and the desktop repo
+    # will have no claude/ of its own to look in.
+    LIVE_THEME="${PREFLIGHT_CLAUDE_THEME:-$HOME/.claude/hooks/lib/claude-theme.sh}"
+    if [ "$nd" -eq 0 ]; then
+        bad "lib/desk-lib.sh has no CT_NAME='#hex' line" "keys.sh parses that exact shape"
+    elif [ ! -r "$LIVE_THEME" ]; then
+        skip "desk-lib.sh: no cockpit palette at $LIVE_THEME to compare with"
+    else
+        d=$(diff <(printf '%s\n' "$DPAIRS") <(ct_pairs "$LIVE_THEME") | grep -E '^[<>]' | tr '\n' ' ')
+        [ -z "$d" ] && ok "desk-lib.sh's $nd colours match $LIVE_THEME" \
+                    || bad "desk-lib.sh and claude-theme.sh disagree (< desk-lib, > cockpit): $d" \
+                           "a colour change goes into both in the same commit"
+    fi
+
+    # Every desktop script that uses a CT_, DESK_ or desk_ name sources desk-lib.sh by
+    # a path relative to itself, and that path really is desk-lib.sh from there. -ef
+    # compares the files, so a `..` too few or too many fails here rather than as a
+    # bar drawn in no colour.
+    users=0; unsourced=0
+    for f in $(cd "$REPO" && find yabai skhd sketchybar borders -type f 2>/dev/null | sort); do
+        head -1 "$REPO/$f" | grep -q '^#!.*bash' || continue
+        code_only "$REPO/$f" | perl -ne '$h=1 if /\b(?:CT|DESK)_[A-Z]|\bdesk_[a-z]/; END{exit !$h}' || continue
+        users=$((users+1))
+        rel=$(code_only "$REPO/$f" | sed -nE 's/^\. "\$\{BASH_SOURCE\[0\]%\/\*\}\/(.*lib\/desk-lib\.sh)"$/\1/p' | head -1)
+        if [ -z "$rel" ]; then
+            unsourced=$((unsourced+1)); bad "$f uses the desktop palette or lock but does not source lib/desk-lib.sh" \
+                                            '. "${BASH_SOURCE[0]%/*}/<..>/lib/desk-lib.sh"'
+        elif [ ! "$(dirname "$REPO/$f")/$rel" -ef "$DLIB" ]; then
+            unsourced=$((unsourced+1)); bad "$f sources $rel, which is not lib/desk-lib.sh from there"
+        fi
+    done
+    if [ "$users" -eq 0 ]; then bad "desktop: found no script using desk-lib.sh at all, so this check saw nothing"
+    elif [ "$unsourced" -eq 0 ]; then ok "desktop: all $users scripts that use desk-lib.sh source it from their own path"; fi
+
+    # Every name the desktop uses from it is defined in it -- a misspelt CT_ name is
+    # an empty string, and sketchybar draws an empty colour as nothing, silently. The
+    # keys panel's pal.CT_* in keys-panel.js count: that palette is desk-lib.sh's too.
+    defined=$(perl -ne 'print "$1\n" if /^((?:CT|DESK)_\w+)=/ || /^(desk_\w+)\s*\(\)/' "$DLIB")
+    used=0; undef=0
+    for f in $(cd "$REPO" && find yabai skhd sketchybar borders -type f 2>/dev/null | sort); do
+        for name in $(code_only "$REPO/$f" | perl -ne 'print "$1\n" while /\b((?:CT|DESK)_[A-Z][A-Z0-9_]*|desk_[a-z][a-z0-9_]*)\b/g' | sort -u); do
+            used=$((used+1))
+            printf '%s\n' "$defined" | grep -qx -- "$name" \
+                || { undef=$((undef+1)); bad "desktop: $f uses $name, which lib/desk-lib.sh does not define"; }
+        done
+    done
+    if [ "$used" -eq 0 ]; then bad "desktop: found no CT_, DESK_ or desk_ name in use, so this check saw nothing"
+    elif [ "$undef" -eq 0 ]; then ok "desktop: every CT_, DESK_ and desk_ name in use ($used, per file) is defined in desk-lib.sh"; fi
+
+    # The bar SOURCES its colours, so a literal one is a second palette starting. (The
+    # border's own version of this is in 4e.)
+    n=$(code_only "$REPO"/sketchybar/sketchybarrc "$REPO"/sketchybar/plugins/*.sh | grep -cE '(#|0x)[0-9a-fA-F]{6}')
+    [ "${n:-0}" -eq 0 ] && ok "sketchybar sources its colours rather than restating them" \
+                        || bad "sketchybar has $n literal colours; take them from lib/desk-lib.sh"
+
+    # btop cannot source bash, so it restates hexes; each must be one of desk-lib.sh's.
+    # Moved here from section 4 with the split: btop is the desktop's.
+    BT=btop/themes/outback-dusk.theme
+    if [ ! -r "$REPO/$BT" ]; then
+        skip "theme: $BT not built yet"
+    else
+        stray=0
+        for hex in $(grep -o -E '#[0-9a-fA-F]{6}' "$REPO/$BT" | tr 'A-F' 'a-f' | sort -u); do
+            printf '%s\n' "$DPAIRS" | grep -q -- "=$hex\$" \
+                || { stray=$((stray+1)); bad "theme: $BT has $hex, which is not in lib/desk-lib.sh"; }
+        done
+        [ "$stray" -eq 0 ] && ok "theme: $BT agrees with lib/desk-lib.sh"
+    fi
+
+    # The keys sheet PARSES the palette rather than sourcing it, from the file named by
+    # keys.sh's THEME default. That file must be desk-lib.sh, by -ef again.
+    krel=$(sed -nE 's/^THEME="\$\{KEYS_THEME:-\$DIR\/(.*)\}"$/\1/p' "$REPO/skhd/keys.sh" | head -1)
+    if [ -n "$krel" ] && [ "$REPO/skhd/$krel" -ef "$DLIB" ]; then
+        ok "skhd/keys.sh reads its palette from lib/desk-lib.sh"
+    else
+        bad "skhd/keys.sh reads its palette from '${krel:-nothing}', not lib/desk-lib.sh"
+    fi
+fi
+
+# No desktop CODE line reaches into the cockpit: not the install (.claude/), not the
+# repo path (claude/hooks/). After the split there is no claude/ beside these folders,
+# and a machine with the desktop alone has no ~/.claude.
+nfiles=0; reach=""
+for f in $(cd "$REPO" && find $DESK_DIRS -type f 2>/dev/null | sort); do
+    nfiles=$((nfiles+1))
+    hit=$(code_only "$REPO/$f" | grep -E '\.claude/|claude/hooks/' | head -1)
+    [ -n "$hit" ] && reach="$reach$f: $hit"$'\n'
+done
+if [ "$nfiles" -eq 0 ]; then bad "desktop: found no files in $DESK_DIRS"
+elif [ -z "$reach" ]; then ok "desktop: no code line in $nfiles files reaches into the cockpit"
+else bad "desktop code reaches into the cockpit (.claude/ or claude/hooks/):" "$reach"; fi
 
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"

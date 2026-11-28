@@ -4,7 +4,7 @@
 //   osascript -l JavaScript keys-panel.js <sheet file> <palette file>
 //
 // The sheet is keys-sheet.sh's records; the palette is NAME=#hex lines from
-// claude-theme.sh. Both arrive as files, not arguments, so nothing is quoted twice.
+// lib/desk-lib.sh. Both arrive as files, not arguments, so nothing is quoted twice.
 //
 // JXA, NOT A TERMINAL WINDOW: the sheet is for the moment the terminal is not open.
 // osascript ships with macOS and the Cocoa bridge draws a real window, so this needs
