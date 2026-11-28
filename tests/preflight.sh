@@ -10,6 +10,11 @@
 # A check that cannot fail reads as coverage and is worse than none. Every section
 # below has been broken on purpose and watched to fail; tests/BROKEN-ON-PURPOSE.md
 # records what was changed and what the failure looked like.
+#
+# THE DESKTOP HAS ITS OWN since 2026-11-29: tests/desktop-preflight.sh holds the
+# window manager, the bar, the border and the desktop palette (4c-4f), with their
+# section numbers kept, and a copy of sections 1 and 2 scoped to the desktop's paths.
+# This file's section 2 lints everything else.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -108,8 +113,19 @@ sect "2. every script parses"
 # Prefer brew bash: a script using bash 5 syntax may not even PARSE under 3.2, and
 # a parse error there would be this check's fault rather than the script's.
 if [ -x "$BREW_BASH" ]; then PARSER="$BREW_BASH"; else PARSER=/bin/bash; fi
+
+# THE DESKTOP'S PATHS ARE NOT LINTED HERE. Since 2026-11-29 tests/desktop-preflight.sh
+# runs a copy of this section over yabai/ skhd/ sketchybar/ borders/ btop/ lib/ and
+# its own tests/desktop-* files, and every check below walks everything else. Each
+# find goes through this one function, so the two scopes cannot overlap or part.
+cockpit_find() {   # <find predicates and action> -> every matching file outside the desktop's paths
+    find "$REPO" \( -path "$REPO/.git" -o -path "$REPO/yabai" -o -path "$REPO/skhd" \
+                    -o -path "$REPO/sketchybar" -o -path "$REPO/borders" -o -path "$REPO/btop" \
+                    -o -path "$REPO/lib" -o -path "$REPO/tests/desktop-*" -o -path "$REPO/tests/DESKTOP-*" \) -prune \
+         -o \( "$@" \)
+}
 n=0; bad_n=0
-for f in $(find "$REPO" -name '*.sh' -not -path '*/.git/*' | sort); do
+for f in $(cockpit_find -name '*.sh' -not -path '*/.git/*' -print | sort); do
     n=$((n+1))
     if ! err=$("$PARSER" -n "$f" 2>&1); then bad_n=$((bad_n+1)); bad "parse: ${f#$REPO/}" "$err"; fi
 done
@@ -140,7 +156,9 @@ fi
 # machine's PATH resolves and the BSD grep a hook can get, and this file is the last
 # place that should depend on which one it got.
 TAB_CHAR=$(printf '\t')
-tabbed=$(grep -rl "$TAB_CHAR" "$REPO" --include='*.sh' --include='*.conf' --include='*.lua' 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
+# Since the split grep gets a file list from cockpit_find rather than -r --include.
+tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
+         | xargs -0 grep -l -- "$TAB_CHAR" 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
                  || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
 
@@ -165,7 +183,7 @@ tabbed=$(grep -rl "$TAB_CHAR" "$REPO" --include='*.sh' --include='*.conf' --incl
 # fires on the prose explaining it is the fourth inert-check mode in CLAUDE.md
 # wearing a different hat. Code is what is linted.
 GLYPH_LINT='print "$ARGV:$.: $_" if /^\s*#/ ? 0 : /\$[A-Za-z_]\w*[\x80-\xff]/; close ARGV if eof'
-glyphed=$(find "$REPO" \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
+glyphed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
           | xargs -0 perl -ne "$GLYPH_LINT" | sed "s|^$REPO/||")
 [ -z "$glyphed" ] && ok "no unbraced expansion runs into a multi-byte glyph" \
                   || bad "unbraced expansion before a glyph:" "$glyphed"$'\n'"       write \${NAME} -- bash absorbs the glyph's first byte into the variable name"
@@ -255,7 +273,8 @@ fi
 # --- 4. the palette is one palette ----------------------------------------------
 # Several files carry these hexes and none can source another. claude-theme.sh is the
 # source of truth; every other carrier is checked against it. The desktop's carriers
-# (btop, sketchybar, borders, the keys sheet) answer to lib/desk-lib.sh, in 4f.
+# (btop, sketchybar, borders, the keys sheet) answer to lib/desk-lib.sh, in
+# tests/desktop-preflight.sh's 4f.
 sect "4. theme"
 
 THEME="$REPO/claude/hooks/lib/claude-theme.sh"
@@ -375,342 +394,8 @@ else
     fi
 fi
 
-# --- 4c. the window manager keeps off the terminal's keys ---------------------------
-#
-# skhd grabs a chord for the whole system, before iTerm sees it. iTerm sends Option
-# as Esc+, so Alt and Alt-Shift are the terminal's Meta layer, and 4b is the list of
-# what tmux does with it. The yabai wiki's example binds alt-hjkl; pasted in, it takes
-# pane navigation away from tmux with no error anywhere. So no skhd binding may be
-# made of only alt and shift. That also keeps Option-Shift typing its characters in
-# every app, which the Opt-Shift layer (2026-10-11 to 10-27) cost.
-#
-# Comment lines are dropped BEFORE anything is matched: skhdrc explains alt at length,
-# and a check that matches prose is inert.
-#
-# THIS MAC'S OWN APP KEYS AND RULES are in local files git ignores (README decision
-# 28): skhdrc `.load`s skhd/local.skhdrc and yabairc sources yabai/local.yabairc.
-# Every rule here covers the local file when it exists, and its committed .example
-# always, so tests/mutation-test.sh can break that path without a private file.
-sect "4c. window manager"
-SKHD="$REPO/skhd/skhdrc"
-YRC="$REPO/yabai/yabairc"
-SKHD_LOCAL="$REPO/skhd/local.skhdrc"
-SKHD_EXAMPLE="$REPO/skhd/local.skhdrc.example"
-YRC_LOCAL="$REPO/yabai/local.yabairc"
-YRC_EXAMPLE="$REPO/yabai/local.yabairc.example"
-skhd_binds() { grep -vE '^[[:space:]]*#' "$1" | grep -E ' : '; }
-if [ ! -r "$SKHD" ] || [ ! -r "$YRC" ]; then
-    skip "skhd/skhdrc or yabai/yabairc not built yet"
-else
-    # What skhd binds: skhdrc and, when there is one, the local file it loads.
-    binds=$(skhd_binds "$SKHD"; [ -r "$SKHD_LOCAL" ] && skhd_binds "$SKHD_LOCAL")
-    nb=$(printf '%s\n' "$binds" | grep -c .)
-    # The left side is "mods - key", or a bare key with no " - ". An empty modifier
-    # list splits into nothing and so counts as terminal-owned too. skhd's own `meh`
-    # and `hyper` both include ctrl, so any name but alt or shift takes a chord off.
-    # Each offender is named with its file.
-    meta=$(for f in "$SKHD" "$SKHD_LOCAL" "$SKHD_EXAMPLE"; do
-        [ -r "$f" ] || continue
-        skhd_binds "$f" | awk -v f="${f##*/}" '{
-        lhs = $0; sub(/ : .*/, "", lhs); mods = ""
-        if (index(lhs, " - ")) { mods = lhs; sub(/ - .*/, "", mods) }
-        gsub(/[[:space:]]/, "", mods)
-        n = split(mods, m, "+"); term = 1
-        for (i = 1; i <= n; i++) if (m[i] !~ /^[lr]?(alt|shift)$/) term = 0
-        if (term) print lhs " (" f ")" }'
-    done)
-    if [ "$nb" -eq 0 ]; then
-        bad "skhdrc: parsed no bindings at all"
-    elif [ -n "$meta" ]; then
-        bad "skhd binds the terminal's Meta layer: $(printf '%s' "$meta" | tr '\n' ',' | sed 's/,$//')" \
-            "alt and alt+shift are tmux's (4b). Add ctrl or cmd."
-    else
-        ok "skhd: none of $nb bindings, nor the example's, is only alt and shift"
-    fi
-
-    # skhd runs under launchd, whose PATH has no /opt/homebrew/bin: a bare `yabai`
-    # works when tried from a shell and does nothing from a key.
-    rel=$({ printf '%s\n' "$binds"; [ -r "$SKHD_EXAMPLE" ] && skhd_binds "$SKHD_EXAMPLE"; } \
-          | sed 's/^[^:]* : //' | grep -E '(^|[;&|[:space:]])yabai[[:space:]]')
-    [ -z "$rel" ] && ok "skhdrc: every yabai call names its absolute path" \
-                  || bad "skhdrc calls yabai relative to PATH: $(printf '%s' "$rel" | head -1)"
-
-    # yabai RUNS yabairc; without the bit it logs one line and leaves every space
-    # floating, which looks exactly like yabai being off.
-    if [ ! -x "$YRC" ]; then bad "yabai/yabairc is not executable" "chmod +x yabai/yabairc"
-    elif ! err=$("$PARSER" -n "$YRC" 2>&1); then bad "parse: yabai/yabairc" "$err"
-    else ok "yabai/yabairc is executable and parses"; fi
-    # The local rules are SOURCED, so they need no bit, but a syntax error in one
-    # stops its source line cold, and every rule in it with it.
-    for f in "$YRC_LOCAL" "$YRC_EXAMPLE"; do
-        [ -r "$f" ] || continue
-        if err=$("$PARSER" -n "$f" 2>&1); then ok "${f#$REPO/} parses"
-        else bad "parse: ${f#$REPO/}" "$err"; fi
-    done
-
-    # THE LOCAL FILES ARE WIRED IN, read off code lines only. Without the .load the
-    # local chords are dead and the sheet (below) stops listing them, so nothing
-    # anywhere says they went; without the source line the local rules are dead too.
-    # skhd's line must be the relative form: skhd reads it from ~/.config/skhd.
-    if ! grep -vE '^[[:space:]]*#' "$SKHD" | grep -qE '^[[:space:]]*\.load[[:space:]]+"local\.skhdrc"'; then
-        bad "skhdrc does not .load \"local.skhdrc\": this Mac's own app keys are dead" "skhd/local.skhdrc.example"
-    elif ! grep -vE '^[[:space:]]*#' "$YRC" | grep -qE '(^|[;&|[:space:]])(source|\.)[[:space:]]+"[^"]*/local\.yabairc"'; then
-        bad "yabairc does not source local.yabairc: this Mac's own window rules are dead" "yabai/local.yabairc.example"
-    else
-        ok "skhdrc loads local.skhdrc and yabairc sources local.yabairc"
-    fi
-
-    # skhd PARSES the loaded file, and one line it cannot parse frees every chord,
-    # skhdrc's too (skhdrc, at the .load). So a local file holds comments, blank
-    # lines and plain chords, nothing else.
-    for f in "$SKHD_LOCAL" "$SKHD_EXAMPLE"; do
-        [ -r "$f" ] || continue
-        junk=$(grep -vE '^[[:space:]]*(#|$)' "$f" | grep -vE ' : ' | head -1)
-        [ -z "$junk" ] && ok "${f#$REPO/}: every line is a comment or a chord" \
-            || bad "${f#$REPO/} has a line that is not a chord: $junk" \
-                   "skhd would reject the file and drop every chord with it"
-    done
-
-    # alt-click and alt-drag are iTerm's (cursor move, block select); cmd-click is the
-    # browser's and iTerm's URL opener. yabai takes modifier+click for itself.
-    mm=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -E 'config[[:space:]]+mouse_modifier' | awk '{print $NF}')
-    case "$mm" in
-        alt|cmd) bad "yabairc: mouse_modifier $mm takes a click the terminal or browser uses" ;;
-        "")      bad "yabairc: no mouse_modifier found" ;;
-        *)       ok "yabairc: mouse_modifier is $mm" ;;
-    esac
-
-    # "The config loads" is not "the config took" (see 3). When yabai is running,
-    # what it reports must be what yabairc says.
-    want=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -E 'config[[:space:]]+layout' | awk '{print $NF}')
-    if ! pgrep -xq yabai; then
-        skip "yabai not running, cannot read its live layout"
-    elif got=$(gtimeout 3 yabai -m config layout 2>&1) && [ "$got" = "$want" ]; then
-        ok "yabai's live layout is $got, as yabairc sets it"
-    else
-        bad "yabai's live layout is '$got', yabairc sets '$want'" "yabai --restart-service"
-    fi
-    # A focus key that lands on a display with no window yabai can use (the Sidecar
-    # iPad, 2026-10-08) focuses the display itself, and the wallpaper takes that as a
-    # click. With "Click wallpaper to reveal desktop" at its default, Always, every
-    # window then swept aside. Unset means the default, so only an explicit 0 passes.
-    wmc=$(defaults read "${PREFLIGHT_WM_PLIST:-com.apple.WindowManager}" EnableStandardClickToShowDesktop 2>/dev/null)
-    [ "$wmc" = 0 ] && ok "a click on the wallpaper does not reveal the desktop" \
-        || bad "macOS reveals the desktop on a wallpaper click (${wmc:-unset, so Always}), and a yabai focus can be one" \
-               "System Settings > Desktop & Dock > Click wallpaper to reveal desktop: Only in Stage Manager"
-    pgrep -xq skhd && ok "skhd is running" \
-                   || bad "skhd is not running" "skhd --start-service, then allow it under Privacy & Security > Accessibility"
-
-    # The keys sheet (Ctrl-Opt-/, skhd/keys.sh) is read FROM skhdrc, so it cannot list
-    # a chord that is gone. What it can do is drop one, or show one as a raw command
-    # because keys-sheet.sh's table has no English for it ("? " rows). Only skhdrc's
-    # rows are counted: the macOS and mouse sections are pointed at nothing. The
-    # count includes the local file's chords, so a sheet that stops following the
-    # .load comes up short here. The example goes through the sheet as if it were
-    # skhdrc, so a placeholder the table cannot describe fails too.
-    sheet_check() {   # <file the sheet reads as skhdrc> <chords it binds> <its name>
-        sheet=$(KEYS_SKHDRC="$1" KEYS_HOTKEYS=/nonexistent KEYS_YABAIRC=/nonexistent \
-                gtimeout 5 "$REPO/skhd/keys-sheet.sh" 2>&1)
-        shown=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" { n += split($3, k, " ") } END { print n + 0 }')
-        raw=$(printf '%s\n' "$sheet" | awk -F'|' '$1 == "K" && $4 ~ /^\? / { print $4 }' | head -1)
-        if [ "$shown" -ne "$2" ]; then
-            bad "keys sheet shows $shown of $3's $2 chords" "skhd/keys-sheet.sh"
-        elif [ -n "$raw" ]; then
-            bad "keys sheet has no English for: ${raw#\? } ($3)" "add it to describe() in skhd/keys-sheet.sh"
-        else
-            ok "keys sheet: all $2 of $3's chords, each described"
-        fi
-    }
-    sheet_check "$SKHD" "$nb" "skhd"
-    [ -r "$SKHD_EXAMPLE" ] && sheet_check "$SKHD_EXAMPLE" \
-        "$(skhd_binds "$SKHD_EXAMPLE" | grep -c .)" "local.skhdrc.example"
-fi
-
-# --- 4d. the bar is event-driven ----------------------------------------------------
-#
-# sketchybar runs a script per item per update_freq seconds, forever: a timer in a
-# long-lived process is a spawn rate (CLAUDE.md). Only the clock has one, and nothing
-# may be faster than it. Comments are dropped first: sketchybarrc explains update_freq.
-sect "4d. sketchybar"
-SBD="$REPO/sketchybar"
-SBRC="$SBD/sketchybarrc"
-if [ ! -r "$SBRC" ] || [ ! -r "$YRC" ]; then
-    skip "sketchybar/sketchybarrc or yabai/yabairc not built yet"
-else
-    if [ ! -x "$SBRC" ]; then bad "sketchybar/sketchybarrc is not executable" "chmod +x sketchybar/sketchybarrc"
-    elif ! err=$("$PARSER" -n "$SBRC" 2>&1); then bad "parse: sketchybar/sketchybarrc" "$err"
-    else ok "sketchybar/sketchybarrc is executable and parses"; fi
-
-    code=$(cat "$SBRC" "$SBD"/plugins/*.sh | grep -vE '^[[:space:]]*#')
-    fast=$(printf '%s\n' "$code" | grep -oE 'update_freq=[0-9]+' | awk -F= '$2 < 30')
-    nf=$(printf '%s\n' "$code" | grep -oE 'update_freq=[0-9]+' | grep -c .)
-    if [ "$nf" -eq 0 ]; then bad "sketchybar: found no update_freq at all, not even the clock's"
-    elif [ -n "$fast" ]; then bad "sketchybar polls faster than every 30s: $(printf '%s' "$fast" | tr '\n' ' ')" \
-                                  "subscribe to an event instead (sketchybarrc header)"
-    else ok "sketchybar: $nf timer(s), none faster than 30s"; fi
-
-    # launchd's PATH again: a bare `sketchybar` or `yabai` in a plugin works from a
-    # shell and does nothing from the bar. Absolute paths are assigned to SB= and Y=,
-    # so what must not appear is either name as a command word of its own.
-    rel=$(printf '%s\n' "$code" | grep -E '(^|[;&|(]|[[:space:]])(sketchybar|yabai)[[:space:]]')
-    [ -z "$rel" ] && ok "sketchybar: every sketchybar and yabai call names its absolute path" \
-                  || bad "sketchybar calls a binary relative to PATH: $(printf '%s' "$rel" | head -1)"
-
-    # Stated twice, and if they part, tiled windows slide under the bar or leave a gap.
-    h_sb=$(grep -E '^HEIGHT=[0-9]+' "$SBRC" | head -1 | cut -d= -f2)
-    h_y=$(grep -vE '^[[:space:]]*#' "$YRC" | grep -oE 'external_bar[[:space:]]+all:[0-9]+' | grep -oE '[0-9]+$')
-    if [ -z "$h_sb" ] || [ -z "$h_y" ]; then bad "bar height: sketchybarrc HEIGHT='$h_sb', yabairc external_bar top='$h_y'"
-    elif [ "$h_sb" != "$h_y" ]; then bad "bar height: sketchybar is $h_sb, yabai reserves $h_y"
-    else ok "bar height: sketchybar is $h_sb and yabai reserves the same"; fi
-
-    if [ ! -x /opt/homebrew/bin/sketchybar ]; then
-        skip "sketchybar not installed, cannot see it running"
-    else
-        pgrep -xq sketchybar && ok "sketchybar is running" \
-                             || bad "sketchybar is not running" "brew services start sketchybar"
-    fi
-fi
-
-# --- 4e. the focus border -------------------------------------------------------------
-# borders runs bordersrc under launchd too, so the same PATH trap; and its colours are
-# sourced from the palette, so a hex of its own is a second palette starting.
-sect "4e. borders"
-BRC="$REPO/borders/bordersrc"
-if [ ! -r "$BRC" ]; then
-    skip "borders/bordersrc not built yet"
-else
-    if [ ! -x "$BRC" ]; then bad "borders/bordersrc is not executable" "chmod +x borders/bordersrc"
-    elif ! err=$("$PARSER" -n "$BRC" 2>&1); then bad "parse: borders/bordersrc" "$err"
-    else ok "borders/bordersrc is executable and parses"; fi
-
-    bcode=$(grep -vE '^[[:space:]]*#' "$BRC")
-    rel=$(printf '%s\n' "$bcode" | grep -E '(^|[;&|(]|[[:space:]])borders[[:space:]]')
-    [ -z "$rel" ] && ok "borders/bordersrc calls borders by its absolute path" \
-                  || bad "borders/bordersrc calls borders relative to PATH: $(printf '%s' "$rel" | head -1)"
-    n=$(printf '%s\n' "$bcode" | grep -cE '(#|0x)[0-9a-fA-F]{6}')
-    [ "${n:-0}" -eq 0 ] && ok "borders/bordersrc sources its colours rather than restating them" \
-                        || bad "borders/bordersrc has $n literal colours; take them from lib/desk-lib.sh"
-
-    if [ ! -x /opt/homebrew/bin/borders ]; then
-        skip "borders not installed, cannot see it running"
-    else
-        pgrep -xq borders && ok "borders is running" \
-                          || bad "borders is not running" "brew services start borders"
-    fi
-fi
-
-# --- 4f. the desktop's palette and library -------------------------------------------
-# The desktop (sketchybar, borders, btop, the keys sheet) takes its palette, timeout
-# and lock from lib/desk-lib.sh, not from the cockpit: it has to keep working with no
-# ~/.claude at all. desk-lib.sh's CT_ lines are a COPY of claude-theme.sh's, so the
-# copy is compared with the installed cockpit's when there is one, and skipped when
-# there is not. Comment lines are dropped before every scan: desk-lib.sh's own header
-# names ~/.claude/hooks/lib/claude-theme.sh, and so does this paragraph.
-sect "4f. desktop palette"
-DLIB="$REPO/lib/desk-lib.sh"
-DESK_DIRS="yabai skhd sketchybar borders btop lib"
-# NAME=#hex, hex lowercased, sorted: the shape skhd/keys.sh's sed and nvim both read.
-ct_pairs() { sed -nE "s/^(CT_[A-Z_]+)='(#[0-9a-fA-F]{6})'.*/\1=\2/p" "$1" | awk -F= '{print $1 "=" tolower($2)}' | sort; }
-# Code lines only: drop shell and JS comment lines.
-code_only() { grep -vE '^[[:space:]]*(#|//)' "$@"; }
-if [ ! -r "$DLIB" ]; then
-    bad "lib/desk-lib.sh missing"
-else
-    DPAIRS=$(ct_pairs "$DLIB")
-    nd=$(printf '%s\n' "$DPAIRS" | grep -c '=')
-
-    # The copy against the original. The LIVE file, through the install's symlink,
-    # because that is the cockpit actually on this machine -- and the desktop repo
-    # will have no claude/ of its own to look in.
-    LIVE_THEME="${PREFLIGHT_CLAUDE_THEME:-$HOME/.claude/hooks/lib/claude-theme.sh}"
-    if [ "$nd" -eq 0 ]; then
-        bad "lib/desk-lib.sh has no CT_NAME='#hex' line" "keys.sh parses that exact shape"
-    elif [ ! -r "$LIVE_THEME" ]; then
-        skip "desk-lib.sh: no cockpit palette at $LIVE_THEME to compare with"
-    else
-        d=$(diff <(printf '%s\n' "$DPAIRS") <(ct_pairs "$LIVE_THEME") | grep -E '^[<>]' | tr '\n' ' ')
-        [ -z "$d" ] && ok "desk-lib.sh's $nd colours match $LIVE_THEME" \
-                    || bad "desk-lib.sh and claude-theme.sh disagree (< desk-lib, > cockpit): $d" \
-                           "a colour change goes into both in the same commit"
-    fi
-
-    # Every desktop script that uses a CT_, DESK_ or desk_ name sources desk-lib.sh by
-    # a path relative to itself, and that path really is desk-lib.sh from there. -ef
-    # compares the files, so a `..` too few or too many fails here rather than as a
-    # bar drawn in no colour.
-    users=0; unsourced=0
-    for f in $(cd "$REPO" && find yabai skhd sketchybar borders -type f 2>/dev/null | sort); do
-        head -1 "$REPO/$f" | grep -q '^#!.*bash' || continue
-        code_only "$REPO/$f" | perl -ne '$h=1 if /\b(?:CT|DESK)_[A-Z]|\bdesk_[a-z]/; END{exit !$h}' || continue
-        users=$((users+1))
-        rel=$(code_only "$REPO/$f" | sed -nE 's/^\. "\$\{BASH_SOURCE\[0\]%\/\*\}\/(.*lib\/desk-lib\.sh)"$/\1/p' | head -1)
-        if [ -z "$rel" ]; then
-            unsourced=$((unsourced+1)); bad "$f uses the desktop palette or lock but does not source lib/desk-lib.sh" \
-                                            '. "${BASH_SOURCE[0]%/*}/<..>/lib/desk-lib.sh"'
-        elif [ ! "$(dirname "$REPO/$f")/$rel" -ef "$DLIB" ]; then
-            unsourced=$((unsourced+1)); bad "$f sources $rel, which is not lib/desk-lib.sh from there"
-        fi
-    done
-    if [ "$users" -eq 0 ]; then bad "desktop: found no script using desk-lib.sh at all, so this check saw nothing"
-    elif [ "$unsourced" -eq 0 ]; then ok "desktop: all $users scripts that use desk-lib.sh source it from their own path"; fi
-
-    # Every name the desktop uses from it is defined in it -- a misspelt CT_ name is
-    # an empty string, and sketchybar draws an empty colour as nothing, silently. The
-    # keys panel's pal.CT_* in keys-panel.js count: that palette is desk-lib.sh's too.
-    defined=$(perl -ne 'print "$1\n" if /^((?:CT|DESK)_\w+)=/ || /^(desk_\w+)\s*\(\)/' "$DLIB")
-    used=0; undef=0
-    for f in $(cd "$REPO" && find yabai skhd sketchybar borders -type f 2>/dev/null | sort); do
-        for name in $(code_only "$REPO/$f" | perl -ne 'print "$1\n" while /\b((?:CT|DESK)_[A-Z][A-Z0-9_]*|desk_[a-z][a-z0-9_]*)\b/g' | sort -u); do
-            used=$((used+1))
-            printf '%s\n' "$defined" | grep -qx -- "$name" \
-                || { undef=$((undef+1)); bad "desktop: $f uses $name, which lib/desk-lib.sh does not define"; }
-        done
-    done
-    if [ "$used" -eq 0 ]; then bad "desktop: found no CT_, DESK_ or desk_ name in use, so this check saw nothing"
-    elif [ "$undef" -eq 0 ]; then ok "desktop: every CT_, DESK_ and desk_ name in use ($used, per file) is defined in desk-lib.sh"; fi
-
-    # The bar SOURCES its colours, so a literal one is a second palette starting. (The
-    # border's own version of this is in 4e.)
-    n=$(code_only "$REPO"/sketchybar/sketchybarrc "$REPO"/sketchybar/plugins/*.sh | grep -cE '(#|0x)[0-9a-fA-F]{6}')
-    [ "${n:-0}" -eq 0 ] && ok "sketchybar sources its colours rather than restating them" \
-                        || bad "sketchybar has $n literal colours; take them from lib/desk-lib.sh"
-
-    # btop cannot source bash, so it restates hexes; each must be one of desk-lib.sh's.
-    # Moved here from section 4 with the split: btop is the desktop's.
-    BT=btop/themes/outback-dusk.theme
-    if [ ! -r "$REPO/$BT" ]; then
-        skip "theme: $BT not built yet"
-    else
-        stray=0
-        for hex in $(grep -o -E '#[0-9a-fA-F]{6}' "$REPO/$BT" | tr 'A-F' 'a-f' | sort -u); do
-            printf '%s\n' "$DPAIRS" | grep -q -- "=$hex\$" \
-                || { stray=$((stray+1)); bad "theme: $BT has $hex, which is not in lib/desk-lib.sh"; }
-        done
-        [ "$stray" -eq 0 ] && ok "theme: $BT agrees with lib/desk-lib.sh"
-    fi
-
-    # The keys sheet PARSES the palette rather than sourcing it, from the file named by
-    # keys.sh's THEME default. That file must be desk-lib.sh, by -ef again.
-    krel=$(sed -nE 's/^THEME="\$\{KEYS_THEME:-\$DIR\/(.*)\}"$/\1/p' "$REPO/skhd/keys.sh" | head -1)
-    if [ -n "$krel" ] && [ "$REPO/skhd/$krel" -ef "$DLIB" ]; then
-        ok "skhd/keys.sh reads its palette from lib/desk-lib.sh"
-    else
-        bad "skhd/keys.sh reads its palette from '${krel:-nothing}', not lib/desk-lib.sh"
-    fi
-fi
-
-# No desktop CODE line reaches into the cockpit: not the install (.claude/), not the
-# repo path (claude/hooks/). After the split there is no claude/ beside these folders,
-# and a machine with the desktop alone has no ~/.claude.
-nfiles=0; reach=""
-for f in $(cd "$REPO" && find $DESK_DIRS -type f 2>/dev/null | sort); do
-    nfiles=$((nfiles+1))
-    hit=$(code_only "$REPO/$f" | grep -E '\.claude/|claude/hooks/' | head -1)
-    [ -n "$hit" ] && reach="$reach$f: $hit"$'\n'
-done
-if [ "$nfiles" -eq 0 ]; then bad "desktop: found no files in $DESK_DIRS"
-elif [ -z "$reach" ]; then ok "desktop: no code line in $nfiles files reaches into the cockpit"
-else bad "desktop code reaches into the cockpit (.claude/ or claude/hooks/):" "$reach"; fi
+# --- 4c-4f moved to tests/desktop-preflight.sh on 2026-11-29 (the window manager, ---
+# the bar, the focus border, the desktop's palette), with their numbers kept.
 
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"
@@ -845,6 +530,31 @@ else
         "$BREW_BASH "*) ok "the statusLine command names brew bash absolutely" ;;
         *) bad "statusLine runs '$sl_cmd', which does not start with $BREW_BASH" ;;
     esac
+
+    # THE TRACKED FILE HAS NO autoMode KEY, and it is the TRACKED file that is read,
+    # not the working one. This file is ~/.claude/settings.json through the install's
+    # symlink, so Claude Code rewrites it in place, and on 2026-11-28 it wrote an
+    # autoMode block naming a private repo. The working file may carry that, and is
+    # left uncommitted on purpose; what must never happen is that it is committed into
+    # a public tree. So the check reads HEAD. The mutation rig's scratch copy has no
+    # .git and so no HEAD: there the file stands in for it, and tests/mutation-test.sh
+    # puts HEAD's version of the file into every copy for exactly that reason.
+    if [ -e "$REPO/.git" ]; then
+        am_from="HEAD:claude/settings.json"
+        am_json=$(git -C "$REPO" show "$am_from" 2>&1) || am_json=""
+    else
+        am_from="claude/settings.json (no .git, so the file stands in for HEAD)"
+        am_json=$(cat "$S")
+    fi
+    if [ -z "$am_json" ]; then
+        bad "cannot read $am_from, so cannot tell whether it has an autoMode key"
+    elif ! am=$(printf '%s' "$am_json" | jq 'has("autoMode")' 2>&1); then
+        bad "$am_from does not parse as JSON" "$am"
+    elif [ "$am" = true ]; then
+        bad "$am_from has an autoMode key" "Claude Code writes it into the live file; it must not be committed. Drop the key from the commit."
+    else
+        ok "$am_from carries no autoMode key"
+    fi
 fi
 
 # --- report ---------------------------------------------------------------------

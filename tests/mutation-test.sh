@@ -98,121 +98,15 @@ mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
     $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
     'an unsealed file was served as a complete render'
 
-# The window manager (preflight 4c). The yabai-layout one needs yabai RUNNING: with
-# it stopped the check skips, and the rig rightly reports that as WRONG.
-mut skhd-meta preflight.sh skhd/skhdrc \
-    'ctrl + alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
-    'alt - h : /opt/homebrew/bin/yabai -m window --focus west' \
-    "binds the terminal's Meta layer"
-# alt+shift is the Meta layer too, and Option-Shift typing: no longer skhd's.
-mut skhd-shifted preflight.sh skhd/skhdrc \
-    'ctrl + alt - b : ' 'alt + shift - b : ' \
-    "binds the terminal's Meta layer: alt + shift - b"
-mut skhd-relpath preflight.sh skhd/skhdrc \
-    ': /opt/homebrew/bin/yabai --restart-service' ': yabai --restart-service' \
-    'calls yabai relative to PATH'
-mut yabai-mouse preflight.sh yabai/yabairc \
-    'config mouse_modifier         ctrl' 'config mouse_modifier         cmd' \
-    'takes a click the terminal or browser uses'
-mut yabai-layout preflight.sh yabai/yabairc \
-    'config layout                 bsp' 'config layout                 float' \
-    "yabai's live layout is"
-# The keys sheet: a chord whose command has no English, and one chord dropped (its
-# key glyph lost, so one row is a key short).
-mut keys-raw preflight.sh skhd/skhdrc \
-    '-m space --rotate 90' '-m space --mirror y-axis' \
-    'keys sheet has no English for'
-mut keys-drop preflight.sh skhd/keys-sheet.sh \
-    "0x2C) printf '/' ;;" '0x2C) ;;' \
-    'keys sheet shows'
-# The app keys (decision 28): every `open -a` chord is named by the app it opens.
-mut keys-app preflight.sh skhd/keys-sheet.sh \
-    '*"/usr/bin/open -a "*)' '*"/usr/bin/open -a XX"*)' \
-    'keys sheet has no English for'
+# The desktop's rows (skhd-*, yabai-*, keys-*, sb-*, borders-*, desk-*, btop-hex) moved
+# to tests/desktop-mutation-test.sh on 2026-11-29, with preflight 4c-4f.
 
-# This Mac's own app keys and rules, in local files git ignores (decision 28, amended
-# 2026-11-29). The rows break the committed .example, which 4c checks by the same
-# rules as the real file, because a row cannot name a file that a clone lacks.
-mut skhd-local-meta preflight.sh skhd/local.skhdrc.example \
-    'ctrl + alt - v : ' 'alt - v : ' \
-    "binds the terminal's Meta layer: alt - v (local.skhdrc.example)"
-mut skhd-local-relpath preflight.sh skhd/local.skhdrc.example \
-    '/usr/bin/open -a "Example VPN"' 'yabai -m window --focus west' \
-    'calls yabai relative to PATH'
-mut skhd-local-junk preflight.sh skhd/local.skhdrc.example \
-    'ctrl + alt - w : /usr/bin/open' 'ctrl + alt - w /usr/bin/open' \
-    'local.skhdrc.example has a line that is not a chord'
-mut keys-local-raw preflight.sh skhd/local.skhdrc.example \
-    '/usr/bin/open -a "Example VPN"' '/opt/homebrew/bin/yabai -m space --mirror y-axis' \
-    '(local.skhdrc.example)'
-mut yabai-local-parse preflight.sh yabai/local.yabairc.example \
-    "app='^Example VPN\$'          manage=off" "app='^Example VPN\$'          manage=off )" \
-    'parse: yabai/local.yabairc.example'
-mut skhd-load preflight.sh skhd/skhdrc \
-    $'.load "local.skhdrc"\n' '' \
-    'skhdrc does not .load'
-mut yabai-source preflight.sh yabai/yabairc \
-    '&& source "${BASH_SOURCE[0]%/*}/local.yabairc"' '&& : "${BASH_SOURCE[0]%/*}/local.yabairc"' \
-    'yabairc does not source local.yabairc'
-# The sheet following the .load. These two need skhd/local.skhdrc to EXIST, as
-# yabai-layout needs yabai running: without one there is nothing to drop, and the rig
-# rightly reports SURVIVED. The rig's copy is of the working tree, so it has one here.
-mut keys-follow preflight.sh skhd/keys-sheet.sh \
-    '[ "$depth" -lt 4 ] && [ -r "$target" ]' '[ "$depth" -lt 0 ] && [ -r "$target" ]' \
-    'keys sheet shows'
-mut keys-relative preflight.sh skhd/keys-sheet.sh \
-    '[[ "$target" == /* ]] || target="$dir/$target"' ':' \
-    'keys sheet shows'
-
-# The bar (preflight 4d). The baseline needs sketchybar running.
-# The clock's timer, by its item: the CPU figure has an update_freq=30 of its own, so
-# the bare 'update_freq=30' this row first anchored on came to match twice.
-mut sb-poll preflight.sh sketchybar/sketchybarrc \
-    '--set clock update_freq=30' '--set clock update_freq=5' \
-    'sketchybar polls faster than every 30s'
-mut sb-relpath preflight.sh sketchybar/plugins/update.sh \
-    '"$DESK_TIMEOUT" 2 "$SB" "${args[@]}"' '"$DESK_TIMEOUT" 2 sketchybar "${args[@]}"' \
-    'sketchybar calls a binary relative to PATH'
-mut sb-height preflight.sh yabai/yabairc \
-    'external_bar           all:28:0' 'external_bar           all:24:0' \
-    'bar height: sketchybar is 28, yabai reserves 24'
-
-# The focus border (preflight 4e). The baseline needs borders running.
-mut borders-relpath preflight.sh borders/bordersrc \
-    '/opt/homebrew/bin/borders style=round' 'borders style=round' \
-    'calls borders relative to PATH'
-# The focused colour, which has been CT_ORANGE since the Outback Dusk palette; the row
-# was written against CT_BLUE and found nothing.
-mut borders-hex preflight.sh borders/bordersrc \
-    'active_color="$(argb "$CT_ORANGE")"' 'active_color=0xfff5993f' \
-    'literal colours; take them from lib/desk-lib.sh'
-
-# The desktop's own library (preflight 4f). desk-cross reads the LIVE
-# ~/.claude/hooks/lib/claude-theme.sh, so its baseline needs the cockpit installed.
-mut desk-cross preflight.sh lib/desk-lib.sh \
-    "CT_ORANGE='#f5993f'" "CT_ORANGE='#f5993e'" \
-    'desk-lib.sh and claude-theme.sh disagree'
-mut desk-depth preflight.sh sketchybar/plugins/cpu.sh \
-    '. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"' '. "${BASH_SOURCE[0]%/*}/../lib/desk-lib.sh"' \
-    'which is not lib/desk-lib.sh from there'
-mut desk-unsourced preflight.sh sketchybar/plugins/wifi.sh \
-    $'. "${BASH_SOURCE[0]%/*}/../../lib/desk-lib.sh"\n' '' \
-    'does not source lib/desk-lib.sh'
-mut desk-name preflight.sh sketchybar/sketchybarrc \
-    'color="$(argb "$CT_BG_DARK")"' 'color="$(argb "$CT_BG_DRK")"' \
-    'uses CT_BG_DRK, which lib/desk-lib.sh does not define'
-mut sb-hex preflight.sh sketchybar/sketchybarrc \
-    'label.color="$(argb "$CT_BLUE")"' 'label.color=0xff6f9ef2' \
-    'sketchybar has 1 literal colours'
-mut btop-hex preflight.sh btop/themes/outback-dusk.theme \
-    'theme[main_bg]="#211f30"' 'theme[main_bg]="#211f31"' \
-    'has #211f31, which is not in lib/desk-lib.sh'
-mut keys-theme preflight.sh skhd/keys.sh \
-    '$DIR/../lib/desk-lib.sh}' '$DIR/../claude/hooks/lib/claude-theme.sh}' \
-    "skhd/keys.sh reads its palette from '../claude/hooks/lib/claude-theme.sh'"
-mut desk-reach preflight.sh sketchybar/plugins/update.sh \
-    'lock="$DESK_LOCKS_DIR/sketchybar"' 'lock="$HOME/.claude/status/locks/sketchybar"' \
-    'desktop code reaches into the cockpit'
+# The tracked settings.json carries no autoMode key (preflight 7). The copy has no
+# .git, so fresh_copy puts HEAD's settings.json in it and the check reads that file:
+# this row is a commit that brought the key in.
+mut settings-automode preflight.sh claude/settings.json \
+    $'  "autoUpdatesChannel": "latest",\n' $'  "autoUpdatesChannel": "latest",\n  "autoMode": { "environment": [] },\n' \
+    'has an autoMode key'
 
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
 mut notify-sanitize phase5-test.sh claude/hooks/fleet/claude-notify.sh \
@@ -322,12 +216,31 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+if git cat-file -e HEAD:claude/settings.json 2>/dev/null; then
+    SETTINGS_HEAD="$TMP/settings.head.json"
+    git show HEAD:claude/settings.json > "$SETTINGS_HEAD" || exit 1
+    cmp -s "$SETTINGS_HEAD" claude/settings.json \
+        || echo "note: claude/settings.json differs from HEAD; every copy gets HEAD's (see fresh_copy)"
+fi
+
 # A copy of the WORKING TREE, uncommitted edits included -- the thing under test is
 # what is live, and what is live is the working tree. .git stays behind: no suite
 # reads the repo's history, and it is most of the bytes.
+#
+# ONE FILE IS HEAD'S, NOT THE WORKING TREE'S: claude/settings.json. Claude Code
+# rewrites the live one in place (it is ~/.claude/settings.json through the symlink),
+# so its working copy is Claude Code's and is left uncommitted on purpose, autoMode
+# block and all. Preflight 7 reads HEAD's for that reason, and a copy without .git has
+# no HEAD, so here the file has to BE HEAD's: copied as it is, every preflight row
+# would be BASELINE in the live checkout. Written once into $SETTINGS_HEAD below.
+SETTINGS_HEAD=""
 fresh_copy() {   # <dir>
     rm -rf "$1"; mkdir -p "$1"
     rsync -a --exclude .git "$REPO/" "$1/"
+    if [ -n "$SETTINGS_HEAD" ]; then
+        cp "$SETTINGS_HEAD" "$1/claude/settings.json" \
+            || { echo "fresh_copy: could not put HEAD's settings.json into $1" >&2; exit 1; }
+    fi
 }
 
 # Colour is stripped before matching, so the check is on the words a person reads.
@@ -377,7 +290,11 @@ PY
     ); then
         printf '  INERT    %-16s %s: %s\n' "$name" "$f" "$msg"; other=$((other+1)); rm -rf "$w"; continue
     fi
-    if cmp -s "$REPO/$f" "$w/$f"; then
+    # Compared with what the copy held BEFORE the mutation, which for settings.json is
+    # HEAD's (fresh_copy), not the working file.
+    before="$REPO/$f"
+    [ "$f" = claude/settings.json ] && [ -n "$SETTINGS_HEAD" ] && before="$SETTINGS_HEAD"
+    if cmp -s "$before" "$w/$f"; then
         printf '  INERT    %-16s %s is byte-identical after the mutation\n' "$name" "$f"
         other=$((other+1)); rm -rf "$w"; continue
     fi
