@@ -217,6 +217,7 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+SETTINGS_HEAD=""   # set BEFORE the test below, never after it: fresh_copy reads it
 if git cat-file -e HEAD:claude/settings.json 2>/dev/null; then
     SETTINGS_HEAD="$TMP/settings.head.json"
     git show HEAD:claude/settings.json > "$SETTINGS_HEAD" || exit 1
@@ -233,8 +234,7 @@ fi
 # so its working copy is Claude Code's and is left uncommitted on purpose, autoMode
 # block and all. Preflight 7 reads HEAD's for that reason, and a copy without .git has
 # no HEAD, so here the file has to BE HEAD's: copied as it is, every preflight row
-# would be BASELINE in the live checkout. Written once into $SETTINGS_HEAD below.
-SETTINGS_HEAD=""
+# would be BASELINE in the live checkout. Written once into $SETTINGS_HEAD above.
 fresh_copy() {   # <dir>
     rm -rf "$1"; mkdir -p "$1"
     rsync -a --exclude .git "$REPO/" "$1/"
