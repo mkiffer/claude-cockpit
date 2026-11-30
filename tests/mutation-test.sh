@@ -20,8 +20,8 @@
 #   the file differs afterwards        otherwise INERT: it applied and changed nothing
 #   the suite passes UNMUTATED first   otherwise BASELINE: a red suite kills everything
 #   the expected text is on a FAIL line  otherwise WRONG: it failed, but not for this.
-#                                        The text alone is not enough -- a check's ok
-#                                        message can carry the same words (Phase 3).
+#                                        The text alone is not enough: a check's ok
+#                                        message can carry the same words.
 #
 # Adding one: `mut <name> <suite> <file> <old> <new> <expected>`. <old> must occur once
 # in <file>; to delete a line, include its newline in <old> with $'...\n'. Add the row
@@ -39,33 +39,30 @@ M_NAME=(); M_SUITE=(); M_FILE=(); M_OLD=(); M_NEW=(); M_WANT=()
 mut() { M_NAME+=("$1"); M_SUITE+=("$2"); M_FILE+=("$3"); M_OLD+=("$4"); M_NEW+=("$5"); M_WANT+=("$6"); }
 
 # --- the mutations -----------------------------------------------------------------
-# Seeded 2026-09-27 with the checks that backlog items 2-6 (README, Catching up with
-# Windows) will move code under: the fleet updater and the hook seam, the launcher,
-# the diff preview's cache, and instance discovery. claude_lock has no check at all
-# yet; item 5 brings one, and its mutation goes here with it.
+# claude_lock has no check yet; its mutation belongs here when it gets one.
 
 # The broken form is spelled with the ellipsis as bytes: written out literally it IS
 # the defect, and preflight's glyph lint flags this file -- correctly -- for holding it.
-mut fleet-clip hooks-test.sh claude/hooks/fleet/claude-fleet-update.sh \
-    'CLIP="${CLIP}…"' 'CLIP="$CLIP'$'\xe2\x80\xa6''"' \
+mut fleet-clip hooks-test.sh claude/hooks/sessions/claude-fleet-bar.sh \
+    'CLIPPED="${CLIPPED}…"' 'CLIPPED="$CLIPPED'$'\xe2\x80\xa6''"' \
     'two long names: renderer exited'
-mut hook-stdout hooks-test.sh claude/hooks/fleet/claude-fleet-update.sh \
-    $'mv -f "$cache.tmp-$$" "$cache"\n' $'mv -f "$cache.tmp-$$" "$cache"\nprintf \'%s\' "$markup"\n' \
+mut hook-stdout hooks-test.sh claude/hooks/sessions/claude-fleet-bar.sh \
+    $'mv -f "$bar_file.tmp-$$" "$bar_file"\n' $'mv -f "$bar_file.tmp-$$" "$bar_file"\nprintf \'%s\' "$markup"\n' \
     "a hook's stdout goes into the conversation"
 # The check's own guard: a jq path that finds nothing must not read as "silent".
 mut hook-stdout-ran hooks-test.sh tests/hooks-test.sh \
     "'.hooks[\$e][]?.hooks[]?.command'" "'.hook[\$e][]?.hooks[]?.command'" \
     'the check below is inert'
-mut fleet-retract phase5-test.sh claude/hooks/fleet/claude-fleet-update.sh \
+mut fleet-retract statusline-notify-label-test.sh claude/hooks/sessions/claude-fleet-bar.sh \
     '"$CLAUDE_MARKERS/notify-$sid"-* 2>/dev/null' '2>/dev/null' \
     'retraction failed'
-mut status-sweep phase5-test.sh claude/hooks/fleet/claude-status.sh \
+mut status-sweep statusline-notify-label-test.sh claude/hooks/sessions/claude-record-state.sh \
     'idle|running) rm -f "$notify" "$notify"-* "$viewed"' 'idle|running) rm -f "$notify" "$viewed"' \
     'markers survived a running state'
-mut panes-role hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
+mut panes-role hooks-test.sh claude/hooks/sessions/claude-live-instances.sh \
     $'    [ -n "$role" ] && continue' $'    :' \
     'an editor view was counted as an instance'
-mut panes-shell hooks-test.sh claude/hooks/fleet/claude-live-panes.sh \
+mut panes-shell hooks-test.sh claude/hooks/sessions/claude-live-instances.sh \
     'case "$cmd" in claude|node) ;;' 'case "$cmd" in claude|node|zsh) ;;' \
     'a shell was counted as an instance'
 # 2026-11-06: the profile command opens a new session on the dashboard.
@@ -85,22 +82,23 @@ mut window-catch pickers-test.sh iterm/cockpit-window.sh \
     $'claude-launcher.sh"\n    exec -l "${SHELL:-/bin/zsh}"' $'claude-launcher.sh"\n    exit 1' \
     'took the session with it'
 mut launcher-exit pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
-    $'at that shell opened a second one instead of closing the window.\n        exit 0' \
-    $'at that shell opened a second one instead of closing the window.\n        [ "$startup" = "1" ] && exec -l "$SHELL"\n        exit 0' \
+    $'        exit 0\n    fi\n\n    kind="${sel%%' \
+    $'        [ "$dashboard" = "1" ] && exec -l "$SHELL"\n        exit 0\n    fi\n\n    kind="${sel%%' \
     'typing exit at the'
 mut launcher-owner pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
-    '[ -n "$owner" ] || { names+=' '{ names+=' \
+    $'        [ -z "$owner" ] || continue\n' '' \
     'a worktree offered a NEW row'
 mut launcher-close pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
     $'        --bind "$(ct_fzf_close_bind alt-s)" \\\n' '' \
     'has no alt-s close binding'
+mut switcher-reload pickers-test.sh claude/hooks/pickers/claude-switcher.sh \
+    $'        --bind "start:reload($rows_cmd --switcher)" \\\n' '' \
+    "the switcher's two-phase draw is broken"
 mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
     $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
     'an unsealed file was served as a complete render'
 
-# The desktop's rows (skhd-*, yabai-*, keys-*, sb-*, borders-*, desk-*, btop-hex) moved
-# on 2026-11-29, with preflight 4c-4f, to the mac-desktop-dotfiles repo's
-# tests/mutation-test.sh.
+# The desktop's rows live in the mac-desktop-dotfiles repo's own mutation-test.sh.
 
 # The tracked settings.json carries no autoMode key (preflight 7). The copy has no
 # .git, so fresh_copy puts HEAD's settings.json in it and the check reads that file:
@@ -110,79 +108,79 @@ mut settings-automode preflight.sh claude/settings.json \
     'has an autoMode key'
 
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
-mut notify-sanitize phase5-test.sh claude/hooks/fleet/claude-notify.sh \
+mut notify-sanitize statusline-notify-label-test.sh claude/hooks/sessions/claude-notify.sh \
     $'text="${text//[![:print:]]/?}"\n' '' \
     'a control character in the repo name reached the tty'
-mut notify-client phase5-test.sh claude/hooks/fleet/claude-notify.sh \
+mut notify-client statusline-notify-label-test.sh claude/hooks/sessions/claude-notify.sh \
     '[ "$act" -gt "$best" ] &&' '[ -z "$tty" ] &&' \
     'the banner went to the wrong client'
-mut notify-sound phase5-test.sh claude/hooks/fleet/claude-notify.sh \
+mut notify-sound statusline-notify-label-test.sh claude/hooks/sessions/claude-notify.sh \
     'sound=/System/Library/Sounds/Ping.aiff ;;' 'sound="" ;;' \
     'no sound on permission'
-mut notify-silent phase5-test.sh claude/hooks/fleet/claude-notify.sh \
+mut notify-silent statusline-notify-label-test.sh claude/hooks/sessions/claude-notify.sh \
     'finished";         sound="" ;;' 'finished";         sound=/System/Library/Sounds/Ping.aiff ;;' \
     'a finished turn should not make a sound'
 
-# The editors, one per window (README decision 30). Every row reads the stub's argv
+# The editors, one per window (decision 30, docs/decisions.md). Every row reads the stub's argv
 # log or a live nvim, never a script's text.
-mut route-window editor-test.sh claude/hooks/editor/claude-open.sh \
-    '[ "${f% *}" = "$origin_win" ] && { ed_pane="${f#* }"; break; }' '{ ed_pane="${f#* }"; break; }' \
+mut route-window editor-test.sh claude/hooks/editor/claude-editor-open.sh \
+    '[ "${entry% *}" = "$origin_window" ] && { editor_pane="${entry#* }"; break; }' '{ editor_pane="${entry#* }"; break; }' \
     'the open went to another window'
-mut route-review review-test.sh claude/hooks/editor/claude-open.sh \
-    '[ "${f% *}" = "$origin_win" ] && { ed_pane="${f#* }"; break; }' '{ ed_pane="${f#* }"; break; }' \
+mut route-review review-test.sh claude/hooks/editor/claude-editor-open.sh \
+    '[ "${entry% *}" = "$origin_window" ] && { editor_pane="${entry#* }"; break; }' '{ editor_pane="${entry#* }"; break; }' \
     "the nasty repo's Enter did not build its own editor"
-mut open-role editor-test.sh claude/hooks/editor/claude-open.sh \
-    'ctmux set -p -t "$new" @claude-role editor \; set -p -t "$new" @claude-edit-origin "$origin"' ':' \
+mut open-role editor-test.sh claude/hooks/editor/claude-editor-open.sh \
+    'ctmux set -p -t "$new_pane" @claude-role editor \; set -p -t "$new_pane" @claude-edit-origin "$origin"' ':' \
     'the new pane was not tagged by claude-open'
-mut open-width editor-test.sh claude/hooks/editor/claude-open.sh \
+mut open-width editor-test.sh claude/hooks/editor/claude-editor-open.sh \
     '-t "$origin" -l "$DIV_ED_COLS"' '-t "$origin"' \
     'no editor was split off the origin at 79 columns'
-mut open-fallback editor-test.sh claude/hooks/editor/claude-open.sh \
-    $'    [ -n "$new" ] || new=$(ctmux split-window -h -t "$origin" \\\n' $'    [ -n "$new" ] || new=$(: \\\n' \
+mut open-fallback editor-test.sh claude/hooks/editor/claude-editor-open.sh \
+    $'    [ -n "$new_pane" ] || new_pane=$(ctmux split-window -h -t "$origin" \\\n' $'    [ -n "$new_pane" ] || new_pane=$(: \\\n' \
     'a refused width left the window with no editor'
-mut open-bare editor-test.sh claude/hooks/editor/claude-open.sh \
+mut open-bare editor-test.sh claude/hooks/editor/claude-editor-open.sh \
     $'    [ ${#files[@]} -gt 0 ] || [ -n "$note" ] || return 0\n' '' \
     'a bare focus spent a process'
-mut open-self editor-test.sh claude/hooks/editor/claude-open.sh \
-    '[ "$origin" != "$ed_pane" ] && ctmux set -p' 'ctmux set -p' \
+mut open-self editor-test.sh claude/hooks/editor/claude-editor-open.sh \
+    '[ "$origin" != "$editor_pane" ] && ctmux set -p' 'ctmux set -p' \
     'the editor was recorded as its own way back'
-mut open-client editor-test.sh claude/hooks/editor/claude-open.sh \
+mut open-client editor-test.sh claude/hooks/editor/claude-editor-open.sh \
     $'    [ -n "$(ctmux list-clients -F \'#{client_tty}\')" ] || return 0\n' '' \
     'an editor was built or focused with no client attached'
-mut toggle-window editor-test.sh claude/hooks/editor/claude-edit-toggle.sh \
-    'if [ -n "$o" ] && [ "$(ctmux display -p -t "$o" '"'"'#{window_id}'"'"')" = "$CR_WINDOW" ]; then' 'if [ -n "$o" ]; then' \
+mut toggle-window editor-test.sh claude/hooks/editor/claude-editor-toggle.sh \
+    'if [ -n "$origin" ] && [ "$(ctmux display -p -t "$origin" '"'"'#{window_id}'"'"')" = "$RESOLVED_WINDOW" ]; then' 'if [ -n "$origin" ]; then' \
     'Alt e followed an origin into another window'
-mut toggle-fallback editor-test.sh claude/hooks/editor/claude-edit-toggle.sh \
+mut toggle-fallback editor-test.sh claude/hooks/editor/claude-editor-toggle.sh \
     '[ -n "$p" ] && [ -z "$r" ] && { ctmux select-pane -t "$p"; exit 0; }' ':' \
     'a vanished origin left the keyboard in the editor'
 mut div-perwindow editor-test.sh claude/hooks/editor/claude-divider.sh \
-    'div_editor_cols "$pct" "${p#* }"' 'div_editor_cols "$pct" "$width"' \
+    'div_editor_cols "$pct" "${entry#* }"' 'div_editor_cols "$pct" "$width"' \
     'the editors were not resized as one call to 69 and 65'
 mut div-onecall editor-test.sh claude/hooks/editor/claude-divider.sh \
     $'        [ ${#cmds[@]} -gt 0 ] && cmds+=(\';\')\n' '' \
     'the editors were not resized as one call to 69 and 65'
 mut div-noeditor editor-test.sh claude/hooks/editor/claude-divider.sh \
-    $'    [ ${#eds[@]} -gt 0 ] || return 0\n' '' \
+    $'    [ ${#editors[@]} -gt 0 ] || return 0\n' '' \
     'with no editor to show it'
-mut edit-headless editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-headless editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     '"$NVIM" --listen "$sock"' '"$NVIM" --headless --listen "$sock"' \
     'the editor was not started as --listen'
-mut edit-setup editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-setup editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     '--cmd "$PRELOAD" --cmd "$SETUP"' '--cmd "$PRELOAD"' \
     'setup() is not called with --cmd'
-mut edit-dir editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-dir editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     $'[ ${#files[@]} -eq 0 ] && files=(.)\n' '' \
     'with no files the editor was not pointed at'
-mut edit-sockopt editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-sockopt editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     $'[ -n "$pane" ] && ctmux set -p -t "$pane" @claude-edit-sock "$sock"\n' '' \
     '@claude-edit-sock was not set'
-mut edit-sockname editor-test.sh claude/hooks/editor/claude-edit.sh \
-    'sock="$CLAUDE_DIR/edit-$spid-${pane#%}.sock"' 'sock="$CLAUDE_DIR/edit-${pane#%}.sock"' \
+mut edit-sockname editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
+    'sock="$CLAUDE_STATUS_DIR/edit-$server_pid-${pane#%}.sock"' 'sock="$CLAUDE_STATUS_DIR/edit-${pane#%}.sock"' \
     'the editor did not bind edit-777-4.sock'
-mut edit-stale editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-stale editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     $'        rm -f "$sock" 2>/dev/null\n' '' \
     'with the corpse cleared'
-mut edit-live editor-test.sh claude/hooks/editor/claude-edit.sh \
+mut edit-live editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     'sock="${sock%.sock}-$$.sock"' ':' \
     'the live socket was not stepped around'
 mut lua-autoread editor-test.sh nvim/lua/claude/init.lua \
@@ -192,6 +190,21 @@ mut no-switch-hook preflight.sh tmux/tmux.conf \
     $'bind -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\n' \
     $'bind -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\nset-hook -g session-window-changed "run-shell -b true"\n' \
     'a window switch runs something'
+# The fleet bar sources its palette instead of copying it (preflight 4), and the one
+# jq module compiles (preflight 2).
+mut fleet-hex preflight.sh claude/hooks/sessions/claude-fleet-bar.sh \
+    $'bar_file="$CLAUDE_STATUS_DIR/.rendered"\n' $'bar_file="$CLAUDE_STATUS_DIR/.rendered"\nC_RUN=\'#6f9ef2\'\n' \
+    'literal hexes; use the CT_ names'
+mut jq-compile preflight.sh claude/hooks/lib/claude-prompt-title.jq \
+    'def prompt_title:' 'def prompt_title' \
+    'does not compile'
+# The one session-state reader (2026-11-29, replacing five copies of the loop).
+mut state-skip hooks-test.sh claude/hooks/lib/claude-lib.sh \
+    $'    case "$PARSED_SID" in .*|*.tmp-*) return 1 ;; esac\n' '' \
+    'the state reader returned'
+mut state-newest hooks-test.sh claude/hooks/lib/claude-lib.sh \
+    '[ "$PARSED_TIME" -gt "${SESSION_TIME[$PARSED_PANE]}" ]' '[ "$PARSED_TIME" -lt "${SESSION_TIME[$PARSED_PANE]}" ]' \
+    'the state reader returned'
 mut lib-ghcup-path hooks-test.sh claude/hooks/lib/claude-lib.sh \
     'for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do' 'for _d in; do' \
     'left a bare PATH without'

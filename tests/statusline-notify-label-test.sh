@@ -1,13 +1,13 @@
 #!/opt/homebrew/bin/bash
-# Phase 5: the status line, the notifier, and the tab label. Four rigs, because the
-# claims are of four kinds.
+# The status line, the notifier, the tab label, and the fleet bar's "viewed" marking.
+# Four rigs, because the claims are of four kinds.
 #
 #   A. NO TMUX, A STUB git       what the status line draws, and what it re-spawns
 #   B. A RECORDING STUB          what the notifier writes to the client's tty, which
 #                                of lsappinfo / afplay it calls, and -- the whole
 #                                point -- which it does NOT
 #   C. A LIVE tmux SERVER        a real window, really renamed
-#   D. THE SEAM                  that claude-status.sh reaches the two new scripts
+#   D. THE SEAM                  that claude-record-state.sh reaches the notifier and labeller
 #
 # The stubs are executables that append their argv to a log. VERIFY A STUB IS BEING
 # USED before believing any result it produces: a shim that is silently ignored
@@ -15,8 +15,7 @@
 # asserting. Rig B's first assertion is therefore that the stub logged ANYTHING.
 #
 # tests/BROKEN-ON-PURPOSE.md records each of these being made to fail by breaking
-# its subject. Two of Phase 4's turned out to be inert on the first attempt, which
-# is why that step is not optional.
+# its subject.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -58,13 +57,10 @@ H="$TMP/claude/hooks"
 # same problem in tests/editor-test.sh.
 perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}"          "$H/lib/claude-lib.sh"
 perl -pi -e "s{^CLAUDE_TIMEOUT=.*}{CLAUDE_TIMEOUT=$TMP/bin/gtimeout}" "$H/lib/claude-lib.sh"
-perl -pi -e "s{/usr/bin/afplay}{$TMP/bin/afplay}g"                    "$H/fleet/claude-notify.sh"
-# THE FRONTMOST CHECK LIVES IN ITS OWN FILE, so the stub has to be pointed at THAT
-# one. It moved there in Phase 5 so claude-fleet-update.sh could share it, and the
-# rig rewriting only claude-notify.sh silently fell through to the REAL lsappinfo --
-# which answers about whatever app is genuinely in front of the machine running the
-# tests. That is a test whose result depends on where the mouse was.
-perl -pi -e "s{/usr/bin/lsappinfo}{$TMP/bin/lsappinfo}g"              "$H/fleet/claude-is-foreground.sh"
+perl -pi -e "s{/usr/bin/afplay}{$TMP/bin/afplay}g"                    "$H/sessions/claude-notify.sh"
+# The frontmost check is its own file, shared with the fleet bar, so the stub is
+# pointed there; otherwise the real lsappinfo answers about whatever app is in front.
+perl -pi -e "s{/usr/bin/lsappinfo}{$TMP/bin/lsappinfo}g"              "$H/sessions/claude-terminal-frontmost.sh"
 
 # A gtimeout that is not gtimeout: the real one is fine, but pointing it at the stub
 # dir means `gtimeout 2 git ...` resolves `git` through the stubbed PATH rather than
@@ -264,7 +260,7 @@ ls "$TMP/home/.claude/status/statusline-cache" 2>/dev/null | grep -q . \
   || ok "a non-repo writes no cache entry"
 
 # --- 8. the cache is invisible to the four state-file scanners --------------------
-# Every one of them globs "$CLAUDE_DIR"/* and filters with [ -f ], so a DIRECTORY
+# Every one of them globs "$CLAUDE_STATUS_DIR"/* and filters with [ -f ], so a DIRECTORY
 # costs them nothing and needs no new skip pattern in any of them.
 printf '1 .M N... 100644 100644 100644 x x f\n' > "$TMP/git.out"
 payload "$W/repo" "$RL" | run_sl >/dev/null
@@ -293,8 +289,8 @@ esac
 printf 'ref: refs/heads/main\n' > "$W/repo/.git/HEAD"
 
 # --- 9b. a subdirectory walks up to the repo root ---------------------------------
-# A session's cwd is not always a repo root -- MAC-HANDOFF.md makes the same point
-# about tab aliases. Without the walk, every session started one directory in would
+# A session's cwd is not always a repo root -- docs/history/MAC-HANDOFF.md makes the
+# same point about tab aliases. Without the walk, every session started one directory in would
 # show no branch at all.
 o=$(payload "$W/repo/a/b/c" "$RL" | run_sl | perl -pe 's/\e\[[0-9;]*m//g')
 case "$o" in *"main"*) ok "a cwd below the repo root still finds the branch" ;;
@@ -400,7 +396,7 @@ esac
 
 printf '\n\033[1mB. the notifier\033[0m\n'
 
-NOTIFY="$H/fleet/claude-notify.sh"
+NOTIFY="$H/sessions/claude-notify.sh"
 # THE BANNER IS A FILE. The notifier writes OSC 9 to a client's tty, found through
 # `tmux list-clients`; the stub below names regular files as the ttys, so what
 # would have reached iTerm2 is read back byte for byte. $TMP/clients is the client
@@ -590,7 +586,7 @@ printf '100 %s\n' "$BANNER" > "$TMP/clients"
 # notifies when it cannot tell, the fleet updater declines to mark "viewed" when it
 # cannot tell. A boolean would force one of them to be wrong, so "could not tell"
 # has to be its own answer and has to be reachable.
-FG="$H/fleet/claude-is-foreground.sh"
+FG="$H/sessions/claude-terminal-frontmost.sh"
 fg_says() { printf '%s\n' "$1" > "$TMP/frontmost"; HOME="$TMP/home" "$BASH5" "$FG" >/dev/null 2>&1; printf '%s' "$?"; }
 
 [ "$(fg_says com.googlecode.iterm2)" = 0 ] \
@@ -640,7 +636,7 @@ mk_transcript() { printf '{"type":"user","message":{"content":%s}}\n' "$1" > "$P
 "$TM" -L "$SOCK" -f /dev/null new-session -d -s p5 -n myrepo -x 200 -y 50
 PANE=$("$TM" -L "$SOCK" list-panes -t p5 -F '#{pane_id}' | head -1)
 wname() { "$TM" -L "$SOCK" display -p -t "$PANE" '#{window_name}'; }
-run_label() { HOME="$TMP/home" TMUX_PANE="$PANE" "$BASH5" "$LH/hooks/fleet/claude-tab-label.sh" "$SID" /w/repo; }
+run_label() { HOME="$TMP/home" TMUX_PANE="$PANE" "$BASH5" "$LH/hooks/sessions/claude-tab-label.sh" "$SID" /w/repo; }
 clear_marker() { rm -f "$TMP/home/.claude/status/markers/label-$SID"; }
 
 # --- 25. the window is renamed to "<alias>: <topic>" ------------------------------
@@ -779,13 +775,10 @@ clear_marker; run_label
 
 printf '\n\033[1mC2. the fleet updater retracts what the notifier wrote\033[0m\n'
 
-# ONE CONTRACT ACROSS TWO SCRIPTS, WHICH IS EXACTLY WHERE A RENAME GOES WRONG.
-# claude-notify.sh writes markers/notify-<sid>-<state>; claude-fleet-update.sh finds
-# and removes them when you look at the pane. Phase 5 split those markers per state
-# and the fleet updater was still testing the old bare notify-<sid> -- so it found
-# nothing, forever, and silently stopped retracting. Nothing caught that, because
-# the fleet updater's marker logic had no coverage at all.
-FU="$H/fleet/claude-fleet-update.sh"
+# One contract across two scripts: claude-notify.sh writes
+# markers/notify-<sid>-<state>, and claude-fleet-bar.sh finds and removes them when
+# you look at the pane. A reader testing the wrong name would silently stop retracting.
+FU="$H/sessions/claude-fleet-bar.sh"
 FM="$TMP/home/.claude/status"
 
 # A tmux stub that says: one client attached, one pane, active, and its screen is
@@ -821,10 +814,7 @@ else
 fi
 
 # --- 40c. terminal behind something else: leave the ✅ standing -------------------
-# The frontmost half of the handoff's "viewed" rule. It was never applied before
-# Phase 5, because claude-is-foreground.sh did not exist and the guard read
-# `[ ! -x "$fg" ] || ...` -- so a focused pane counted as viewed with the whole
-# terminal behind a browser.
+# A focused pane is viewed only when the terminal itself is in front.
 fleet_run com.google.Chrome
 if [ -e "$FM/markers/notify-$FSID-done" ] && [ ! -e "$FM/markers/viewed-$FSID" ]; then
     ok "a focused pane in a backgrounded terminal is NOT counted as viewed"
@@ -839,12 +829,9 @@ fleet_run ''
   || bad "an unreadable frontmost answer was treated as looking at it"
 
 # --- 40e. the marker test carries its own weight ----------------------------------
-#
-# Every case above is state `done` with no viewed marker, so the FIRST half of the
-# retraction condition is already true and the notify-marker test is never reached.
-# A `permission` state is the case where only the marker can trigger it -- and it is
-# therefore the only case that notices if the marker's SHAPE is wrong. Without this,
-# reverting the glob to the bare notify-<sid> passed every check above.
+# Every case above is `done` with no viewed marker, so the condition's first half is
+# already true. Only a `permission` state reaches the notify-marker test, so only it
+# notices when the marker's name is wrong.
 rm -f "$FM/markers/notify-$FSID"* "$FM/markers/viewed-$FSID"
 printf 'permission|%s|%%7|/w/repo\n' "$(date +%s)" > "$FM/$FSID"
 : > "$FM/markers/notify-$FSID-permission"
@@ -855,13 +842,9 @@ HOME="$TMP/home" "$BASH5" "$FU" --refresh >/dev/null 2>&1
   && ok "a standing permission marker is retracted by looking, on the marker test alone" \
   || bad "the notify-marker test did not match what the notifier writes"
 
-# --- 40f. NO HELPER MEANS DO NOT GUESS --------------------------------------------
-#
-# This pins the Phase 5 correction itself. For Phases 1-4 the guard read
-# `[ ! -x "$fg" ] || "$fg"` and claude-is-foreground.sh did not exist, so a missing
-# helper meant "assume they are looking" -- the frontmost half of the rule was
-# silently never applied. The guard now requires the helper, and with it gone
-# nothing is marked viewed.
+# --- 40f. no helper means do not guess --------------------------------------------
+# Without the frontmost helper nothing is marked viewed: a missing check must not
+# read as "they are looking".
 rm -f "$FM/markers/notify-$FSID"* "$FM/markers/viewed-$FSID"
 printf 'done|%s|%%7|/w/repo\n' "$(date +%s)" > "$FM/$FSID"
 : > "$FM/markers/notify-$FSID-done"
@@ -875,27 +858,27 @@ chmod +x "$FG"
 
 rm -f "$FM/$FSID" "$FM/markers/notify-$FSID"* "$FM/markers/viewed-$FSID"
 
-printf '\n\033[1mD. the seam in claude-status.sh\033[0m\n'
+printf '\n\033[1mD. the seam in claude-record-state.sh\033[0m\n'
 
-# claude-status.sh is what reaches both new scripts. Replace each with a recorder and
+# claude-record-state.sh is what reaches both new scripts. Replace each with a recorder and
 # drive the hook exactly as Claude Code does -- payload on stdin.
 SH="$TMP/seam"; mkdir -p "$SH/hooks"
 cp -R "$REPO"/claude/hooks/. "$SH/hooks/"
-cat > "$SH/hooks/fleet/claude-notify.sh" <<EOF
+cat > "$SH/hooks/sessions/claude-notify.sh" <<EOF
 #!/opt/homebrew/bin/bash
 printf '%s\n' "\$*" >> "$TMP/seam-notify.log"
 EOF
-cat > "$SH/hooks/fleet/claude-tab-label.sh" <<EOF
+cat > "$SH/hooks/sessions/claude-tab-label.sh" <<EOF
 #!/opt/homebrew/bin/bash
 printf '%s\n' "\$*" >> "$TMP/seam-label.log"
 EOF
-chmod +x "$SH/hooks/fleet/claude-notify.sh" "$SH/hooks/fleet/claude-tab-label.sh"
+chmod +x "$SH/hooks/sessions/claude-notify.sh" "$SH/hooks/sessions/claude-tab-label.sh"
 
 SEAM_SID=seam-1
 seam() {
     : > "$TMP/seam-notify.log"; : > "$TMP/seam-label.log"
     printf '{"session_id":"%s","cwd":"/w/repo"}' "$SEAM_SID" | \
-        HOME="$TMP/home" TMUX_PANE='%1' "$BASH5" "$SH/hooks/fleet/claude-status.sh" "$1"
+        HOME="$TMP/home" TMUX_PANE='%1' "$BASH5" "$SH/hooks/sessions/claude-record-state.sh" "$1"
 }
 
 rm -f "$TMP/home/.claude/status/markers"/label-* "$TMP/home/.claude/status/markers"/notify-*
@@ -927,7 +910,7 @@ seam running
 # --- 39b. new work sweeps EVERY per-state notify marker ---------------------------
 #
 # This is what makes the second finish notify. The notifier's markers are
-# notify-<sid>-done and notify-<sid>-permission; claude-status.sh clears them when
+# notify-<sid>-done and notify-<sid>-permission; claude-record-state.sh clears them when
 # work resumes. Miss one and that session is notified once and then never again --
 # silently, and only for the state that was missed, which is the shape of bug that
 # gets blamed on macOS notification settings.

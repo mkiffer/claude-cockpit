@@ -1,12 +1,14 @@
-> **COPIED INTO THIS REPO 2026-09-11, AND IT IS HISTORY, NOT INSTRUCTIONS.** This is
-> the specification Phases 0-5 were built from. It was written on the Windows
-> machine before any of this existed, so **where it disagrees with the code, the code
-> is usually right and README.md says why** — it describes a tab label taken from
-> Claude Code's terminal title (that title does not reach tmux on 2.1.236), a
-> `pane-border-lines rounded` (not a valid value at any tmux version), and a
-> `~/.tmux.conf` symlink (the XDG path wins on this machine). Read it for the
-> reasoning and the shopping list, not as a checklist. Deviations are listed under
-> "Phase 5" in `README.md`.
+> **Copied into this repo on 2026-09-11. It is history, not instructions.** This is
+> the specification Phases 0-5 were built from. It was written on the Windows machine
+> before any of this existed, so where it disagrees with the code, the code is
+> usually right, and `docs/macos-traps.md` (*Where the handoff was wrong*) says why.
+> It describes a tab label taken from Claude Code's terminal title (that title does
+> not reach tmux on 2.1.236), `pane-border-lines rounded` (not a valid value at any
+> tmux version), and a `~/.tmux.conf` symlink (the XDG path wins on this machine).
+> Read it for the reasoning and the shopping list, not as a checklist. Deliberate
+> deviations are in `docs/decisions.md`, *Porting from Windows*. Script names here are
+> the Windows ones and this repo's names before the 2026-11 renames
+> (`docs/history/renames.md`).
 >
 > It lived only in the Windows repo and was unreadable from this machine for the
 > whole of Phases 0-5, which is why several of its answers were re-derived by

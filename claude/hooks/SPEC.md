@@ -6,14 +6,15 @@ path below is also live at `~/.claude/hooks/<folder>/<script>`.
 
 Each folder's `SPEC.md` says what its scripts are **supposed to do**: how they are
 called, what they read and write, and what must stay true. The **why** behind each
-rule is in the script's own header and in `README.md`, and the specs point there
-rather than restate it. When a spec and the code disagree, one of them has a bug.
-Find out which before you fix either.
+rule is in the script's own header, in `docs/decisions.md` and in
+`docs/macos-traps.md`, and the specs point there rather than restate it. When a
+spec and the code disagree, one of them has a bug. Find out which before you fix
+either.
 
 | Folder     | Job                                                              |
 |------------|------------------------------------------------------------------|
-| `lib/`     | Sourced, never run: paths, locale, palette, lock, pane resolver  |
-| `fleet/`   | Claude Code's hooks: per-session state, the status bar, notices  |
+| `lib/`      | Sourced, never run: paths, locale, palette, state reader, lock, pane resolver |
+| `sessions/` | Claude Code's hooks: per-session state, the fleet bar, notifications, tab labels |
 | `pickers/` | The fzf popups: Alt a, Alt s, Alt /                              |
 | `review/`  | Alt d: the read-only changed-files panel                         |
 | `editor/`  | Alt e, Alt . and Alt ,: each window's own Neovim, in a pane      |

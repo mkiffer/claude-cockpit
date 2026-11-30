@@ -7,7 +7,7 @@ What genuinely needs you has shrunk, and it is worth saying what changed. A tmux
 client **can** be attached without a keyboard — `expect` spawns a pty and becomes the
 terminal `tmux attach` insists on (`tests/attach-client.exp`), and `send -- "\033a"`
 puts a real `Alt-a` through the key tables. So the day-one probes 1–4 are answered in
-`README.md`, popups have been opened and measured, and `tests/editor-test.sh` drives
+`docs/macos-traps.md`, popups have been opened and measured, and `tests/editor-test.sh` drives
 the whole editor flow against a real client.
 
 What is left for you:
@@ -23,7 +23,7 @@ What is left for you:
   end to end by real key presses in `tests/review-test.sh`, but 118 columns of
   side-by-side delta is a judgement only your eyes can make.
 - **Whether a notification banner actually appears** (Round 5b). Every gate deciding
-  *when* to notify is driven against stubs in `tests/phase5-test.sh`; that macOS
+  *when* to notify is driven against stubs in `tests/statusline-notify-label-test.sh`; that macOS
   then draws the thing is a permission on your machine, not a branch in a script.
 - **Whether 24 characters of tab topic is the right width** (Round 5c), which is the
   same kind of judgement as the diff width.
@@ -56,7 +56,7 @@ to tell "this is broken" from "this state is stale".
       mac-desktop-dotfiles repo, `MANUAL-TEST.md`, Round 0.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
 - [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
-      Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `README.md` — it matters
+      Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `docs/theme.md` — it matters
       more than it looks, because delta runs `--syntax-theme ansi` and git's colours
       are ANSI.
 - [x] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
@@ -64,8 +64,8 @@ to tell "this is broken" from "this state is stale".
 
 ## Round 1 — the one probe that still needs a finger
 
-Probes 2, 3 and 4 are **done** — see the day-one table in `README.md` and "A client
-without a keyboard". Only the physical keyboard is left.
+Probes 2, 3 and 4 are **done** — see the day-one table in `docs/macos-traps.md` and "A
+client without a keyboard". Only the physical keyboard is left.
 
 - [x] `tmux bind -n M-a display-message 'M-a arrived'` then press **Option-a** →
       the message appears. (This temporarily shadows the switcher; reload with
@@ -129,7 +129,7 @@ without a keyboard". Only the physical keyboard is left.
 
 Since 2026-11-08 every tmux window owns its own editor: a Neovim in a pane on the
 right of the conversation, built by the first `Alt e` in that window and closed
-with it (README decision 30). It replaced the single iTerm2 `cockpit-editor`
+with it (decision 30, `docs/decisions.md`). It replaced the single iTerm2 `cockpit-editor`
 window. `tests/editor-test.sh` section D drives two windows' editors on a real
 server; what is left here is what needs your eye and hand.
 
@@ -215,7 +215,7 @@ server; what is left here is what needs your eye and hand.
 ## Round 5a — the status line
 
 It is a port: same layout, same fields, same bars as the one that was there before.
-So the question is not "does it work" — `tests/phase5-test.sh` answers that — but
+So the question is not "does it work" — `tests/statusline-notify-label-test.sh` answers that — but
 whether anything got worse in truecolor. The old file is still at
 `~/.claude/statusline-command.sh.pre-cockpit` if you want to compare.
 
@@ -280,7 +280,7 @@ with yabai, *clicking* it is what moves focus, not merely having it on screen.
 - [ ] **The width is the judgement call.** With three or four windows open, is 24
       characters of topic right? Too long and the tabs crowd out the fleet bar; too
       short and every tab reads the same. The number is `TOPIC_MAX` at the top of
-      `claude/hooks/fleet/claude-tab-label.sh`.
+      `claude/hooks/sessions/claude-tab-label.sh`.
 - [ ] Two windows on the same repo still read `repo` and `repo~2` in front of their
       topics — the launcher's disambiguation is preserved.
 - [ ] A session started with a slash command gets **no** label; the tab keeps the

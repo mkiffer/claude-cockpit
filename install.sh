@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Create the symlinks that put this repo live. Idempotent, and it REFUSES to
-# clobber anything that is not already one of our links -- a real file at a target
-# is your config, and losing it silently is not a thing an installer gets to do.
+# Creates the symlinks that put this repo live. Idempotent, and it refuses to replace
+# anything that is not already one of its links: a real file at a target is your
+# config.
 #
-# On the Mac the REPO IS THE SOURCE OF TRUTH and the live paths are links into it.
-# That reverses the Windows model, where symlinks need admin so the repo was a
-# mirror a sync script copied into. There is no sync script here. Edit the repo.
+# The repo is the source of truth and the live paths are links into it, so there is
+# no sync step: edit the repo.
 #
-# bash 3.2 safe, for the same reason preflight is: it has to be able to run before
-# `brew install bash` has.
+# bash 3.2 safe, like preflight, because it must run before `brew install bash` has.
 
 set -u
 REPO=$(cd "$(dirname "$0")" && pwd)
@@ -28,10 +26,8 @@ printf '  repo         %s\n' "$REPO"
 printf '  brew prefix  %s\n' "$BREW_PREFIX"
 
 # --- prerequisites --------------------------------------------------------------
-# Every script here targets bash 5 and names it by ABSOLUTE PATH in its shebang,
-# because hooks and tmux `#()` commands do not reliably inherit an interactive
-# shell's PATH. So the prefix baked into the shebangs has to be the real one --
-# Apple Silicon is /opt/homebrew, Intel is /usr/local.
+# Every shebang names bash 5 by absolute path, because hooks and tmux `#()` commands
+# do not reliably inherit a PATH. So that prefix must be this machine's brew prefix.
 if [ ! -x "$BREW_BASH" ]; then
     stop "MISSING" "no bash at $BREW_BASH -- run: brew install bash"
     printf '\n  Nothing installed.\n\n'
@@ -49,8 +45,7 @@ fi
 mkdir -p ~/.claude/status ~/.config
 
 # --- links ----------------------------------------------------------------------
-# src-in-repo  ->  live path. A target whose source does not exist yet is skipped,
-# so this is runnable at every phase rather than only at the end.
+# link SRC_IN_REPO LIVE_PATH. A missing source is skipped.
 link() {
     src="$REPO/$1"; dst="$2"
     if [ ! -e "$src" ]; then note "skip     $2  (not built yet)"; return; fi
@@ -77,24 +72,17 @@ link() {
 }
 
 printf '\n'
-# tmux.conf goes to the XDG PATH, NOT ~/.tmux.conf. Measured on tmux 3.5a: with
-# both present the XDG one wins, so linking ~/.tmux.conf on a machine that already
-# has ~/.config/tmux/tmux.conf is a silent no-op.
+# The XDG path, not ~/.tmux.conf: with both present the XDG one wins.
 mkdir -p ~/.config/tmux
 link tmux/tmux.conf                ~/.config/tmux/tmux.conf
-# nvim/ IS DELIBERATELY NOT LINKED, and after Phase 3 that is a decision rather than
-# a gap. The repo's nvim/ holds one file -- lua/claude/init.lua, the RPC entry point --
-# and claude-edit.sh INJECTS it with `--cmd "lua package.preload['claude'] = ..."`
-# rather than finding it on the runtimepath, so the editor works with whatever config
-# is live. ~/.config/nvim here is the user's own NvChad; linking a two-file tree over
-# it, or into place on a machine that has no config at all, would replace a working
-# editor with a bare one. The LazyVim tree of Phase 5 is a separate decision.
+# nvim/ is deliberately not linked: ~/.config/nvim is the user's own config.
+# claude-editor-pane.sh injects nvim/lua/claude/init.lua with --cmd package.preload,
+# so the editor works with whatever config is live (CLAUDE.md).
 link claude/hooks                  ~/.claude/hooks
 link claude/statusline-command.sh  ~/.claude/statusline-command.sh
 link claude/themes                 ~/.claude/themes
 link claude/settings.json          ~/.claude/settings.json
-# The desktop half -- yabai, skhd, sketchybar, borders and btop's themes -- is
-# linked by the mac-desktop-dotfiles repo's own install.sh, not here: it moved to that
-# repo on 2026-11-29.
+# The desktop (yabai, skhd, sketchybar, borders, btop) is linked by the
+# mac-desktop-dotfiles repo's own install.sh.
 
 printf '\n  Then: bash tests/preflight.sh\n\n'

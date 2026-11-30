@@ -27,32 +27,27 @@ run_once() {
         || dim "  no tmux server"
 
     hdr "instances discovered"
-    rows=$("$HOME/.claude/hooks/fleet/claude-live-panes.sh" 2>/dev/null)
+    rows=$("$HOME/.claude/hooks/sessions/claude-live-instances.sh" 2>/dev/null)
     if [ -n "$rows" ]; then printf '%s\n' "$rows" | while IFS=$'\t' read -r p l c; do printf '  %-6s %-18s %s\n' "$p" "$l" "$c"; done
     else dim "  none"; fi
 
     hdr "hook state"
     found=0
-    for f in "$CLAUDE_DIR"/*; do
-        [ -f "$f" ] || continue
-        base="${f##*/}"
-        case "$base" in *.tmp-*|.*|git-refresh-*|edit-*|divider) continue ;; esac
-        IFS='|' read -r st ts pn cw < "$f" || :
-        case "${pn:-}" in %[0-9]*) ;; *) continue ;; esac
+    # Every state file, stale ones included, through the lib's one definition of one.
+    for f in "$CLAUDE_STATUS_DIR"/*; do
+        claude_parse_state_file "$f" || continue
         found=1
-        age=$(( now - ${ts:-0} ))
-        # A state file saying `running` may be an HOUR old: Stop does not fire on an
-        # interrupt. Age is the thing to look at, not the word.
-        hb=0; [ -r "$CLAUDE_HB/${pn#%}" ] && { IFS= read -r hb < "$CLAUDE_HB/${pn#%}" || :; }
+        age=$(( now - PARSED_TIME ))
+        # `running` may be an hour old: Esc fires no Stop. Look at the age, not the word.
+        hb=0; [ -r "$CLAUDE_HEARTBEATS/${PARSED_PANE#%}" ] && { IFS= read -r hb < "$CLAUDE_HEARTBEATS/${PARSED_PANE#%}" || :; }
         case "$hb" in ''|*[!0-9]*) hb=0 ;; esac
         hbage="never"; [ "$hb" -gt 0 ] && hbage="$(( now - hb ))s"
-        printf '  %-6s %-11s %4ds ago   heartbeat %-8s %s\n' "$pn" "$st" "$age" "$hbage" "${base:0:8}"
+        printf '  %-6s %-11s %4ds ago   heartbeat %-8s %s\n' "$PARSED_PANE" "$PARSED_STATE" "$age" "$hbage" "${PARSED_SID:0:8}"
     done
     [ "$found" -eq 1 ] || dim "  no state files"
 
     hdr "the editors"
-    # ONE PER WINDOW (README decision 30), each a pane that carries its own socket.
-    # LIVE OR STALE IS THE QUESTION, and only the probe answers it.
+    # One per window, each carrying its own socket; only a probe says live or stale.
     found=0
     while IFS=$'\t' read -r p wn sz sock role; do
         [ "$role" = editor ] || continue
@@ -66,28 +61,28 @@ run_once() {
     done < <(ctmux list-panes -a -F "#{pane_id}"$'\t'"#{window_name}"$'\t'"#{pane_width}x#{pane_height}"$'\t'"#{?@claude-edit-sock,#{@claude-edit-sock},-}"$'\t'"#{@claude-role}" 2>/dev/null)
     [ "$found" -eq 1 ] || dim "  no editor pane in any window"
     div=60   # claude-divider.sh's default; doctor does not source it
-    [ -r "$CLAUDE_DIR/divider" ] && { IFS= read -r div < "$CLAUDE_DIR/divider" || :; }
+    [ -r "$CLAUDE_STATUS_DIR/divider" ] && { IFS= read -r div < "$CLAUDE_STATUS_DIR/divider" || :; }
     printf '  centre  Claude %s%%\n' "${div:-60}"
 
     # The review panel's render cache. Files are prefixed with the picker's pid and
     # swept when it exits, so anything here belongs to a picker that is still open --
     # or to one that was killed, which is the only way they linger.
     n=0
-    for f in "$CLAUDE_DIR"/diff-cache/*; do [ -f "$f" ] && n=$(( n + 1 )); done
+    for f in "$CLAUDE_STATUS_DIR"/diff-cache/*; do [ -f "$f" ] && n=$(( n + 1 )); done
     [ "$n" -gt 0 ] && printf '  diff cache  %d file(s) -- a live Alt d, or a killed one\n' "$n"
 
     hdr "the bar"
-    if [ -r "$CLAUDE_DIR/.rendered" ]; then
-        printf '  cache: %s\n' "$(sed 's/#\[[^]]*\]//g' "$CLAUDE_DIR/.rendered")"
+    if [ -r "$CLAUDE_STATUS_DIR/.rendered" ]; then
+        printf '  cache: %s\n' "$(sed 's/#\[[^]]*\]//g' "$CLAUDE_STATUS_DIR/.rendered")"
     else dim "  .rendered does not exist -- no hook has fired yet"; fi
 
     hdr "breadcrumbs (last turn end, per window)"
     found=0
-    for f in "$CLAUDE_DIR"/git-refresh-*; do
+    for f in "$CLAUDE_STATUS_DIR"/turn-ended-*; do
         [ -f "$f" ] || continue
         found=1
         IFS=' ' read -r tok pid rnd < "$f" || :
-        printf '  window @%-4s %4ds ago\n' "${f##*git-refresh-}" "$(( now - ${tok:-0} ))"
+        printf '  window @%-4s %4ds ago\n' "${f##*turn-ended-}" "$(( now - ${tok:-0} ))"
     done
     [ "$found" -eq 1 ] || dim "  none -- no Stop hook has fired since the last reset"
 

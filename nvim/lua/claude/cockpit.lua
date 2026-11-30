@@ -1,43 +1,18 @@
--- Cockpit-side editor decisions, as an OPT-IN module.
+-- Cockpit-side editor decisions, as an opt-in module:
 --
 --   require('claude.cockpit').setup()
 --
--- ---------------------------------------------------------------------------------
--- THIS FILE IS NOT INSTALLED, AND THAT IS THE PHASE 5 DECISION RATHER THAN AN
--- UNFINISHED STEP.
---
--- The handoff assumed a ported LazyVim tree would land in ~/.config/nvim. On this
--- machine that path is the user's own NvChad -- chadrc, copilot, lspconfig, conform,
--- a lazy-lock.json with real pins -- and install.sh refuses to write over it on
--- purpose. Of the three ways offered in README decision 6, the answer taken on
--- 2026-09-10 was the first: LEAVE NvChad ALONE, and port only the DECISIONS the
--- handoff's keymap list actually contains, into a file that can be required or
--- ignored.
---
--- So nothing here runs unless the user asks for it. `nvim` at the prompt is the same
--- NvChad it was before this repo existed, and the editor the cockpit drives is that
--- same NvChad -- claude-edit.sh injects its RPC module with
---   --cmd "lua package.preload['claude'] = ..."
--- rather than putting anything on the runtimepath, which is why the editor has
--- worked since Phase 3 with no nvim config of ours at all.
---
--- To opt in, one line at the end of ~/.config/nvim/init.lua:
+-- Nothing installs or requires it (CLAUDE.md: settled, not to be reopened without
+-- asking). ~/.config/nvim is the user's own config, and the editor the cockpit drives
+-- is that config, with the RPC module injected by claude-editor-pane.sh. To opt in,
+-- put this repo's nvim/lua on the runtimepath and add to ~/.config/nvim/init.lua:
 --   pcall(function() require('claude.cockpit').setup() end)
--- with this repo's nvim/lua on the runtimepath. Nothing in this repo will add it.
--- ---------------------------------------------------------------------------------
 
 local M = {}
 
--- THE MULTIPLEXER OWNS THESE, AND THE LIST IS CHECKED AGAINST tmux/tmux.conf.
---
--- Every one of them is a `bind -n` in the ROOT table, which means tmux consumes the
--- key before the terminal ever sees it: an nvim mapping on M-j is not overridden by
--- tmux, it is UNREACHABLE, and it fails silently -- the key just does the tmux thing
--- and the mapping looks broken for no visible reason.
---
--- tests/preflight.sh asserts this list is exactly tmux.conf's root-table Alt
--- bindings, in both directions. Two places naming the same keys is one place for
--- them to drift, and the drift is invisible until a keypress does the wrong thing.
+-- Keys tmux takes before nvim can see them: every root-table `bind -n` Alt chord plus
+-- the prefix. An nvim mapping on one of these is unreachable, silently. Preflight 4b
+-- checks this list against tmux/tmux.conf in both directions.
 M.reserved = {
     'M-Space',  -- the prefix
     'M-h', 'M-l', 'M-j', 'M-k',   -- pane focus, or cross to the next window
@@ -47,10 +22,8 @@ M.reserved = {
     'M-.', 'M-,',                 -- the divider
 }
 
--- A REPORT, NOT A REPAIR. Unmapping these automatically would silently break a
--- mapping the user chose, and the whole premise of this file is that it does not
--- touch what it was not asked to. `:lua require('claude.cockpit').check()` prints
--- what collides; what to do about it is the user's call.
+-- Reports, never repairs: `:lua require('claude.cockpit').check()` lists mappings
+-- that collide with a reserved key; what to do about them is the user's call.
 function M.check()
     local hit = {}
     for _, key in ipairs(M.reserved) do
@@ -76,21 +49,11 @@ end
 function M.setup()
     local map = vim.keymap.set
 
-    -- `;` FOR `:`. The single most-pressed key in the handoff's list, and the one
-    -- decision here that is pure preference rather than a consequence of the
-    -- multiplexer. `,` is left alone: it is vim's own repeat-find-backwards and
-    -- taking it costs more than the semicolon saves.
+    -- `;` for `:`, a preference. `,` keeps its own job (repeat-find backwards).
     map({ 'n', 'v' }, ';', ':', { desc = 'command mode' })
 
-    -- MOVE A LINE WITH [e AND ]e, BECAUSE Alt j/k ARE NOT AVAILABLE.
-    --
-    -- The usual binding for this is Alt-j / Alt-k, and on this machine those are
-    -- `bind -n M-j select-pane -D` and `bind -n M-k select-pane -U` -- tmux root
-    -- bindings, so the keys never arrive. This is the substitution the handoff's
-    -- keymap list is really about: not a preference, a consequence.
-    --
-    -- `==` re-indents the moved line, and `.-2` rather than `.-1` because `:m`
-    -- counts from BEFORE the line is removed.
+    -- Move a line with [e and ]e, because the usual Alt j/k are tmux's pane keys.
+    -- `==` re-indents; `.-2` because `:m` counts from before the line is removed.
     map('n', '[e', ':m .-2<CR>==',        { silent = true, desc = 'move line up' })
     map('n', ']e', ':m .+1<CR>==',        { silent = true, desc = 'move line down' })
     map('v', '[e', ":m '<-2<CR>gv=gv",    { silent = true, desc = 'move selection up' })

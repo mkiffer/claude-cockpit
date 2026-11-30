@@ -1,4 +1,4 @@
-# Marker rows captured from claude 2.1.236 on this Mac, 2026-09-10. See README.
+# Marker rows captured from claude 2.1.236 on this Mac, 2026-09-10. See docs/macos-traps.md.
 # WORKING
 ✻ Ionizing… (5s · thinking)
 ✢ Tomfoolering…

@@ -15,7 +15,7 @@ outside `lib/`.
 **Supposed to:** give every hook and keypress script the same paths, locale,
 tools, lock and cleanup, so none of them works these out for itself.
 
-- **Sourced by:** every script in `fleet/`, `pickers/`, `review/` and `editor/`
+- **Sourced by:** every script in `sessions/`, `pickers/`, `review/` and `editor/`
   (except `claude-heartbeat.sh`, `claude-changed-files.sh`,
   `claude-diff-preview.sh`, `claude-launcher-preview.sh` and `claude-repos.sh`,
   which are kept dependency-free on purpose). Also by
@@ -33,8 +33,8 @@ tools, lock and cleanup, so none of them works these out for itself.
     `~/.ghcup/env`'s order. Every editor's nvim inherits the same bare PATH,
     and haskell-language-server needs `ghc` and `cabal` on it
     (`tests/hooks-test.sh` sources the lib under a bare PATH and checks all three);
-  - define the paths: `CLAUDE_DIR=~/.claude/status`, `CLAUDE_MARKERS`,
-    `CLAUDE_HB` and `CLAUDE_LOCKS_DIR`;
+  - define the paths: `CLAUDE_STATUS_DIR=~/.claude/status`, `CLAUDE_MARKERS`,
+    `CLAUDE_HEARTBEATS` (`hb/`) and `CLAUDE_LOCKS_DIR`;
   - define the absolute tool paths `CLAUDE_TIMEOUT` (gtimeout), `CLAUDE_TMUX`
     and `CLAUDE_HOOKS_BASH`.
     Each is one line of the form `NAME=/path`, because the test rigs stub a tool
@@ -44,7 +44,9 @@ tools, lock and cleanup, so none of them works these out for itself.
   | Name | Contract |
   |------|----------|
   | `ctmux ARGS...` | tmux with a 3s timeout and stderr discarded. **The only way to call tmux.** |
-  | `CLAUDE_WORKING_RE`, `claude_working TEXT` | 0 when the screen text shows a turn in progress. Matched with bash `[[ =~ ]]`, never grep. Must match every *working* row in `tests/fixtures/marker-rows.txt` and no *finished* or *interrupted* row (preflight). `fleet/claude-fleet-update.sh` keeps a copy that must stay byte-identical (`hooks-test.sh`). |
+  | `CLAUDE_WORKING_RE`, `claude_working TEXT` | 0 when the screen text shows a turn in progress. Matched with bash `[[ =~ ]]`, never grep. Must match every *working* row in `tests/fixtures/marker-rows.txt` and no *finished* or *interrupted* row (`hooks-test.sh` section 4). The one copy: every caller uses `claude_working`. |
+  | `claude_parse_state_file FILE` | 0 and sets `PARSED_SID`, `PARSED_STATE`, `PARSED_TIME`, `PARSED_PANE`, `PARSED_CWD` when FILE is a session state file; 1 otherwise. A state file is one whose third `\|` field is a pane id (`%N`); dotfiles and `*.tmp-*` are rejected by name, anything that is not a regular file by `[ -f ]`. **The only place that decides what a state file is.** |
+  | `claude_read_session_states` | One pass over `CLAUDE_STATUS_DIR`, keeping the newest state file per pane, into the global arrays `SESSION_STATE`, `SESSION_TIME`, `SESSION_ID` and `SESSION_CWD`, keyed by pane id (`hooks-test.sh` section 13). |
   | `claude_lock DIR [STALE=30]` | Atomic `mkdir` lock. Returns 0 when taken and 1 when busy. A lock older than STALE seconds is reaped, and its age is read from `DIR/born`, never from stat. Registers the shared EXIT trap. |
   | `claude_rm_on_exit FILE`, `claude_rm_prefix_on_exit PREFIX` | Queue cleanup on the **one** shared trap. A sourced script must never install its own `trap ... EXIT`, because that would replace the caller's. |
   | `claude_cleanup` | Releases every lock and removes every queued file and prefix match. |
@@ -76,29 +78,48 @@ everything drawn in a terminal.
     it. This exists because a popup is modal: tmux can't see the second press;
   - `CLAUDE_FZF_PREVIEW` and `CLAUDE_FZF_KEYHINT`, shared by every picker.
 - **Must:** stay the source of truth for every hex. The carriers that can't
-  source bash restate the hexes, and preflight section 4 checks each one against
-  this file. The header lists them. The desktop's copy, `lib/desk-lib.sh` in the
+  source bash (`tmux/tmux.conf`, `review/claude-diff-preview.sh`, the TUI theme)
+  restate the hexes, and preflight section 4 checks each one against this file.
+  The `CT_` prefix is an interface (the user's nvim and mac-desktop-dotfiles parse
+  it), so it is not renamed to match `CLAUDE_`. The desktop's copy, `lib/desk-lib.sh` in the
   mac-desktop-dotfiles repo, is compared with the installed version of this file
   by that repo's `tests/preflight.sh` (4f), so a hex
   changed here is changed there in the same commit.
 
 ---
 
-## claude-resolve.sh
+## claude-prompt-title.jq
+
+**Supposed to:** be the one definition of a conversation's title: its first user
+message as one line.
+
+- **Used as:** `jq -L <hooks>/lib 'include "claude-prompt-title"; prompt_title'`,
+  on one transcript line. By `pickers/claude-launcher.sh` (RESUME rows, cut to 58
+  characters) and `sessions/claude-tab-label.sh` (cut to 24).
+- **Defines:** `prompt_title`. Content may be a string or an array of parts, of
+  which only `text` parts count. Tags (`<...>`) are stripped, whitespace collapsed
+  and leading space trimmed. A local-command session (`Caveat: The messages below`)
+  reads `(local command session)`. No user message gives `""`.
+- **Checked:** preflight section 2 compiles it.
+
+---
+
+## claude-resolve-pane.sh
 
 **Supposed to:** answer "which pane was the key pressed in, and what repo is it?"
 
-- **Sourced by:** `review/claude-diff.sh` and `editor/claude-edit-toggle.sh`.
-- **Defines:** `claude_resolve [PANE]`, which sets `CR_PANE`, `CR_WINDOW`,
-  `CR_CWD` and `CR_REPO`.
+- **Sourced by:** `review/claude-diff-picker.sh` and `editor/claude-editor-toggle.sh`.
+- **Defines:** `claude_resolve_pane [PANE]`, which sets `RESOLVED_PANE`,
+  `RESOLVED_WINDOW`, `RESOLVED_CWD` and `RESOLVED_REPO`.
 - **Behaviour:**
   1. PANE is **validated, not trusted**. Anything other than `%N` is dropped,
      because `display-popup` delivers the literal string `#{pane_id}` (tmux fact
      1 in `CLAUDE.md`).
   2. With no valid PANE, ask the attached client for its active pane. **No
      client attached means return 1**: nobody is looking, so callers do nothing.
-  3. CWD comes from the newest state file in `CLAUDE_DIR` naming that pane, and
-     falls back to tmux's `#{pane_current_path}`.
+  3. CWD comes from the newest state file naming that pane
+     (`claude_read_session_states`), and falls back to tmux's
+     `#{pane_current_path}`.
   4. REPO is `git rev-parse --show-toplevel` of CWD, or CWD itself when that
      isn't a repo.
 - **Never:** creates or selects anything; it only reads.

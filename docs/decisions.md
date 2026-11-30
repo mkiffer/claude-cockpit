@@ -1,0 +1,300 @@
+# Decisions
+
+Why the cockpit is the way it is. Code comments, tests and the specs cite these by
+number ("decision 30"), so the numbers are stable: they are in the order the
+decisions were taken, grouped here by topic. Numbers 16–23 and 27, and half of 28,
+belong to the desktop and moved to the mac-desktop-dotfiles repo (see the end).
+
+Measured facts the decisions rest on are in [macos-traps.md](macos-traps.md). Open
+work is in [status.md](status.md).
+
+## The repo and how it is worked on
+
+**1. A new repo; the old one kept running until this replaced it.**
+`~/projects/terminalSetup`, a smaller status indicator built independently, stayed
+installed until the cutover on 2026-09-10. Its wiring was then removed by the
+procedure in its own README; the repo itself is untouched. Its `DESIGN.md` has
+measured facts about this Mac's Claude Code TUI that the Windows repo does not
+([macos-traps.md](macos-traps.md), *Where the handoff was wrong*).
+
+**2. Repos live under `~/projects`.** `CLAUDE_REPO_ROOTS` defaults to `~/projects`
+(`;`-separated if you want more), and `<repo>/.claude/worktrees/*/` counts as well,
+so a worktree's conversations show under its repo (the first one seen was
+`myapp/.claude/worktrees/fix-eslint-and-ci`).
+
+**4. No C#.** The Windows tree's C# support (`nvim/lua/plugins/csharp.lua`,
+`after/queries/c_sharp/`, build-and-run from the editor, `:CsSolution`) was not
+ported: the .NET SDK is installed but there is no `.sln` or `.csproj` under
+`~/projects`. MANUAL-TEST round 7 is skipped for the same reason.
+
+**14. Of the Windows suite tooling, only `tests/mutation-test.sh`.** It keeps every
+deliberate breakage runnable, where `tests/BROKEN-ON-PURPOSE.md` keeps it as prose.
+It is not part of preflight, because its baselines alone run four suites. The rest
+(preflight split into one file per section, `--strict` counting skips,
+`docs-check.sh`, an `INDEX.md`) was built on Windows at 2,700 lines of preflight, and
+waits until this one is long enough to need it.
+
+**15. Manual rounds interleaved with the port backlog** (2026-09-27): Round 5b with
+the hook-stdout fix, Rounds 2, 5a, 5c and 5d after the hook paths settled. The
+backlog has since been removed ([status.md](status.md) says what was left in it).
+
+**29. `claude/hooks/` has five folders, each with a `SPEC.md`** (2026-10-25, the
+user's grouping): `lib/`, `sessions/`, `pickers/`, `review/` and `editor/`. Each spec
+says how its scripts are called, what they read and write, and what must hold.
+`claude/hooks/SPEC.md` is the index and sets the one rule for paths: a sibling is
+`${BASH_SOURCE[0]%/*}/`, anything in another folder is
+`${BASH_SOURCE[0]%/*/*}/<folder>/`. Stripping two components gives the hooks root
+without a `..`.
+
+- `~/.claude/hooks` is still the one symlink, so `install.sh` did not change. Every
+  caller outside the tree names the folder: `tmux.conf` and `settings.json`.
+- The test rigs copy the tree with `cp -R`, not a `hooks/*.sh` glob, which now
+  matches nothing.
+- Running Claude sessions picked up the new hook paths without a restart. tmux did
+  not: its bindings named the old paths until `tmux source-file`.
+- Preflight checks that every hook script has a section in its folder's `SPEC.md`
+  and every section names a script that exists.
+
+## Keys and pickers
+
+**3. The prefix is Alt Space**, for parity with Windows. It displaced `C-Space`, and
+`M-h`/`M-l`, which had been previous/next window, became focus-or-cross: they move
+between panes and cross into the next window at the edge.
+
+**5. Alt d's Enter opens the files and closes the picker** ("shape (a)"):
+`enter:execute-silent(claude-editor-open.sh <repo> {+2})+abort`, with
+`claude-editor-open.sh` moving the keyboard into the editor. Alt d opens a fresh
+picker each time. The choice turned out to be forced rather than preferred: a tmux
+popup is modal and cannot be hidden, only closed, so a panel that steps aside and
+keeps its state is not available.
+
+**11. The pickers are modal, as on Windows.** Each opens in normal mode (`j`/`k`
+move, `i` or `/` filters, `Esc` steps back, a second `Esc` closes). The iPad's Magic
+Keyboard has a real `Esc`, so the design works from both keyboards the user drives
+this Mac with. Two things carried over from Windows rather than rediscovered:
+`unbind(esc)` leaves the key inert rather than restoring abort, so a two-meaning
+`Esc` needs fzf's `transform` (one process per `Esc`); and `h` at the launcher's top
+level is deliberately inert, because `Esc` there can drop to a bare shell.
+
+Related, from 2026-10-11: **Alt s shows NEW rows only**, one per repo. LIVE is Alt a's
+job, and the LIVE / RESUME / NEW groups survive only on the startup dashboard. The
+menu moved from `Alt ?` to `Alt /` the same day.
+
+## Sessions, windows and notifications
+
+**9. Every session boots the system; a second iTerm2 window is a plain shell.** The
+iTerm2 profile command is `iterm/cockpit-window.sh`. With no `claude` session it
+creates one, opening a window called `main` on the startup dashboard (since
+2026-11-06), so a reboot lands on what can be resumed. With a `claude` that nobody is
+attached to, it attaches. With a client already attached, it starts a login shell
+with no tmux, so a second window does not mirror the first. This originally said a
+grouped session; that was never built, and decision 28 chose the plain shell. There
+is deliberately no `session-created` hook ([status.md](status.md), *What has no
+creator*).
+
+**10. The state record's tag would be the server, `#{pid}.#{start_time}`, not the
+session name.** Measured 2026-09-27 on a `-f /dev/null` scratch server: a grouped
+session reports the same `#{pid}` and `#{start_time}` as `claude` and a different
+`#{session_name}`, so a tag naming the session would make rows written from
+`claude-2` look foreign. **Not built**: state files are still `state|epoch|pane|cwd`
+with no tag ([status.md](status.md)).
+
+**12. `tab-aliases` stays as built.** The handoff wanted a tab's alias resolved from
+an alias file, walking up the cwd. This takes it from the window's own name instead,
+which keeps the launcher's `~2` and makes relabelling idempotent. Its one gap, a
+session started below a repo root, does not come up: the user does not start Claude
+there.
+
+**13. Every permission prompt notifies**, behind the same foreground gate, while the
+bar's marker stays once per state. The user is often on the iPad away from the pane,
+and a silent second prompt blocks the whole turn. **Not built**: notify markers are
+still once per session per state, so a second permission prompt in one turn is
+silent ([status.md](status.md)).
+
+**28. A second iTerm2 window is plain zsh** (2026-10-04, the user's choices in an
+interview).
+
+- The mirror was the profile command, not tmux: the *Claude Copilot* profile still
+  ran `tmux new -A -s claude`, so every window attached the same session. It now
+  runs `iterm/cockpit-window.sh` (decision 9). Preflight 1b reads the default
+  profile's command out of iTerm2's plist, because this stayed unset for weeks while
+  decision 9 described the fix.
+- `display-message -t '=claude'` is a trap: it takes a pane target, and printed an
+  empty line with exit 0 with `claude` attached. Read as "nobody attached", that
+  would have brought the mirror back. `=claude:` prints `1`.
+- The app keys and the rest of this decision are the desktop's (see the end).
+
+Notifications themselves: the banner is iTerm2's, an OSC 9 escape written to the most
+recently active client's tty. It was `osascript` until 2026-09-27, when Round 5b
+found that macOS attributes those banners to Script Editor, which never appears in
+this Mac's Notifications settings, so every banner was dropped with nothing to grant.
+
+## The editor
+
+**6. `~/.config/nvim` is left alone.** It is the user's own config, and of the three
+options offered on 2026-09-10 the user took the first: leave it, and put only the
+keymap and option decisions into `nvim/lua/claude/cockpit.lua`, which is opt-in and
+installed by nothing. `install.sh` will not link over that path. The editor's RPC
+module is injected with `--cmd package.preload` instead of being installed
+([macos-traps.md](macos-traps.md), *Neovim*).
+
+`cockpit.lua` carries the `;` → `:` map, which is preference, and `[e`/`]e` to move a
+line, which is not: the usual keys for that, Alt j/k, are tmux root bindings here and
+never reach Neovim. It also holds the list of every Alt chord tmux takes, and
+`require('claude.cockpit').check()` reports which of your own mappings can never
+fire. Preflight checks that list against `tmux.conf` in both directions. To opt in,
+with this repo's `nvim/lua` on the runtimepath, end your `init.lua` with:
+
+```lua
+pcall(function() require('claude.cockpit').setup() end)
+```
+
+**7. `~/.config/nvim` is now LazyVim, still the user's and still not in this repo**
+(2026-09-25). The user replaced NvChad with a standalone LazyVim starter. NvChad was
+moved aside to `*.nvchad-20260925` under `~/.config`, `~/.local/share`,
+`~/.local/state` and `~/.cache`; renaming them back is the rollback. Decision 6
+otherwise stands. The config opts in to `claude.cockpit` from its own
+`lua/config/keymaps.lua` and turns off flash's `;` so the `;` → `:` map lands; `[e`/`]e`
+there replace LazyVim's jump-to-error, and `[d`/`]d` still jump diagnostics.
+
+**30. One Neovim per tmux window, in a pane on the right of the conversation**
+(2026-11-08, the user's request: "I would like each session to own its own nvim
+editor rather than having one editor serve all sessions"). It replaced decisions
+24–26 in a straight cutover, with `git checkout` as the undo. The contract is
+`claude/hooks/editor/SPEC.md`.
+
+- **Per window, not per repo.** Two conversations in one repo have two editors.
+  `main` and plain shell windows can have one too; Alt e refuses no window.
+- **Built lazily, gone with the window.** The first Alt e, or Alt d's Enter, splits
+  the editor off the pane it was pressed in; closing the window hangs its nvim up.
+  Nothing starts for a window you never edit in, so the per-editor cost (each nvim
+  starts its own language servers) was accepted with no cap and no idle reaper. A
+  reaper would be a timer, which is a spawn rate.
+- **Opens are routed by origin.** `claude-editor-open.sh` uses the editor in the
+  origin pane's window and nothing else, and builds one if there is none.
+- **Alt e moves the keyboard; both panes stay on screen.** Alt h and Alt l cross
+  between them as panes. No Neovim keymaps are needed, because tmux takes every
+  root-table Alt key before nvim sees it.
+- **The centre line is one stored percentage**, applied with one chained
+  `resize-pane` call to every window's editor, each clamped to its own window's
+  width. It is applied when an editor is built and when the key is pressed, not on a
+  window resize: tmux keeps a split roughly in proportion, and restoring it exactly
+  would cost a spawn per resize event.
+- **Two editors on one file.** nvim 0.10+ skips the swap prompt when the swapfile's
+  owner is a running nvim (measured on 0.12.6, with the user's config loaded); a
+  crash's swapfile still prompts, which is when recovery is wanted. Bare nvim does
+  not run `checktime` on FocusGained (measured), so the injected module's `setup()`
+  runs it on FocusGained, BufEnter and CursorHold. A buffer with unsaved edits is
+  never reloaded.
+- **The `min()` grid does not come back.** It came from several UIs attached to one
+  nvim ([macos-traps.md](macos-traps.md), *One server, many views*). These are
+  separate nvims with one UI each. Do not "fix" anything by sharing a server again.
+- **The socket is a pane option.** `@claude-edit-sock`, named
+  `edit-<tmux server pid>-<pane>.sock`, lives and dies with the pane, as do
+  `@claude-role editor` and `@claude-edit-origin` (Alt e's way back). The global
+  `edit-sock`, `edit-origin` and `edit-term` files are no longer written.
+
+### Superseded: the editor as its own iTerm2 window (24–26)
+
+From 2026-09-29 to 2026-11-08 the editor was one Neovim for every conversation, with
+a headless server in a tmux window called `edit`, one tabpage per repo, and its only
+UI an `nvim --remote-ui` in a separate iTerm2 window tiled beside tmux by yabai.
+
+- **24.** The editor is an iTerm2 window, and the views beside each conversation go.
+- **25.** It tiles east of the tmux window on that window's space, and follows the
+  conversation: a tmux window switch moves it to that repo's tabpage, one RPC per
+  switch behind a lock that exits.
+- **26.** The keys keep their meaning and change their mechanism: Alt e focuses the
+  window through yabai, Alt h at its left edge crosses back, and the divider keys set
+  yabai's split ratio.
+
+What was measured for it, with a scratch server and window, 2026-09-29:
+
+- A script can open the window (`osascript` → iTerm2 `create window with default
+  profile command "nvim --server <sock> --remote-ui"`). It took 3.5s when it had to
+  jump spaces and 278ms when tmux was alone and focused on the space, against 0.14s
+  for an `osascript` round trip to iTerm2: the cost is the window, so Alt e had to
+  focus a live window and create one only when there was none. No Automation prompt
+  appeared.
+- The server's `titlestring` reached yabai's window list, which is how the scripts
+  found the window. The grid was the window's size, 140x38.
+- macOS, not yabai, picks a new window's space, and it picked the wrong one (space 2,
+  with tmux on 1 and a full-screen app focused on 3). Placement had to be explicit:
+  `yabai -m window <tmux> --insert east`, then `--space <tmux's space>`. Both work
+  without the scripting addition (desktop decision 6, old 19).
+- A space that is not on screen is not retiled, so a window moved there reports its
+  old frame until someone looks. yabai's tree fields could not tell "beside tmux"
+  from "nested under the VPN client", which was also tiled on that space.
+- yabai's ratio is between siblings only, so a third tile changes what the divider
+  resizes. That is why the VPN client floats by rule (now in mac-desktop-dotfiles'
+  `yabai/local.yabairc`). With tmux alone on the space the editor landed east of it
+  unaided, 1272 + 1272 points; `--ratio abs:0.6` gave tmux 1527 pt (168 columns) and
+  the editor 1017 pt (111x77), and nvim resized with it. `yabai -m window --focus`
+  took the keyboard back. Confirmed by `screencapture -x`.
+
+Built 2026-09-29; the first real Alt e took 3.9s from nothing to the dashboard. The
+user confirmed the Alt keys worked on 2026-09-30. Whether a real tmux window
+switch moved the editor was never reported either way. All of it, including
+`claude-edit-window.sh`, `-attach`, `-back`, `-follow` and the
+`session-window-changed` hook, was deleted by decision 30.
+
+## The status line
+
+Not numbered, because it was settled in the build rather than in an interview.
+
+- **A port, not a redesign.** Layout, fields and bars are those of the status line
+  that predates this repo, which is the user's design; the old file is
+  `~/.claude/statusline-command.sh.pre-cockpit`. What changed is the cost: eleven
+  processes a render down to one, 81ms → 22ms over twenty renders. Six `jq` became
+  one `@tsv` row; `whoami`, `hostname` and up to three `bc` became builtins.
+- **The branch by builtins, the dirty marker by cached `git`** (Phase 6). The handoff
+  asked for builtins only, but the status line it replaced showed a dirty marker,
+  and no builtin can see dirtiness. So the branch is read from `.git/HEAD` on every
+  render, walking up for `.git` and following a worktree's (absolute) or a
+  submodule's (relative) `gitdir:` file, and only dirtiness runs
+  `git status --porcelain=v2` behind a 3-second cache per repo. The branch is never
+  stale, a `git` that times out no longer takes the branch with it, and a directory
+  that is not a repo starts no process at all.
+
+## Porting from Windows
+
+**8. Converge on Windows' behaviour, not its mechanisms** (2026-09-27, after the
+Windows tree moved on by 38 commits from the copy this was specified from). A key or
+a picker should behave the same on both machines; how it is built stays tmux-native.
+
+Not ported, and why, so nobody ports them by accident:
+
+- **The grid clamp repair and `claude-regrid.sh`**: zellij and conhost resizing one
+  Neovim grid to the smallest UI. tmux does not have that problem
+  ([macos-traps.md](macos-traps.md), *One server, many views*), and decision 30 has
+  one UI per nvim anyway.
+- **Alt d as a panel that hides and comes back with its diff intact**: a tmux popup
+  can only be closed (decision 5).
+- **`Alt ?` floating, `Alt f`, the status bar's per-tab poll**: zellij layouts and
+  zjstatus. Every picker here is already a popup, and the bar is one `#()` for the
+  whole server.
+- **The toast relay, `claude-notify.ps1`, the P/Invoke foreground check, the
+  credential scripts, `sync-configs.ps1`**: Windows and two-user specifics. The Mac
+  equivalents are `claude-notify.sh` and `claude-terminal-frontmost.sh`.
+- **C#**: decision 4.
+- **`.pane_command` flicker and orphaned shells after a pane closes**: zellij on
+  Windows. Neither has been seen here, nor looked for.
+
+Where this repo departs from the handoff on purpose:
+
+- **Tab label alias** from the window name, topic capped at 24 characters with no
+  ellipsis (the handoff: an alias file, 22 with an ellipsis). See decision 12.
+- **The label reconcile** runs from `claude-record-state.sh` behind a
+  once-per-session marker, not inside `claude-live-instances.sh` on every hook: fewer
+  spawns.
+- **Notifier markers are per session per state** (`notify-<sid>-<state>`), as the
+  handoff specified. An earlier build had one per session, so a permission banner
+  swallowed the `done` banner that followed it.
+
+## Moved to mac-desktop-dotfiles
+
+Decisions 16–23 (keyboard layers, mouse modifier, yabai, the scripting addition,
+borders, the bar), 27 (the keys sheet) and the desktop half of 28 (the app keys, the
+gitignored local files, send-to-space, warping across spaces, the gaps key, the
+wallpaper click) are in that repo's `docs/decisions.md`, renumbered; its *Old
+numbers* table maps them. Where this repo cites one, it gives both numbers.

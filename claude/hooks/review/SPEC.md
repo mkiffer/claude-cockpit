@@ -6,12 +6,12 @@ marked files to the editor. Nothing here writes to the repo.
 
 The flow:
 `tmux M-d` → `claude-diff-popup.sh` (outside the popup: where should it go?) →
-`display-popup` → `claude-diff.sh` (inside: the picker) →
+`display-popup` → `claude-diff-picker.sh` (inside: the picker) →
 `claude-changed-files.sh` (the list) + `claude-diff-preview.sh` (each preview) →
-Enter → `editor/claude-open.sh`.
+Enter → `editor/claude-editor-open.sh`.
 
 Opening is **only ever** Alt d. The `Stop` hook leaves a breadcrumb
-(`fleet/claude-git-refresh.sh`) and opens nothing.
+(`sessions/claude-turn-ended.sh`) and opens nothing.
 
 ---
 
@@ -31,14 +31,14 @@ asked about.
   size. Every value must be an integer that this script worked out, because
   `display-popup` doesn't expand formats in its size arguments (tmux fact 1). If
   it ends up 4 cells or less in either direction, exit.
-- **Then:** `display-popup -E -x -y -w -h "<hooks>/review/claude-diff.sh <pane>"`.
+- **Then:** `display-popup -E -x -y -w -h "<hooks>/review/claude-diff-picker.sh <pane>"`.
 
-## claude-diff.sh
+## claude-diff-picker.sh
 
 **Supposed to:** be the picker inside the popup.
 
-- **Run as:** `claude-diff.sh [pane_id]`, inside the popup. It finds the repo
-  with `lib/claude-resolve.sh` and `cd`s into it.
+- **Run as:** `claude-diff-picker.sh [pane_id]`, inside the popup. It finds the repo
+  with `lib/claude-resolve-pane.sh` and `cd`s into it.
 - **Not a git repo:** says so, and any key closes.
 - **No changes:** `ct_empty_state`, where any key re-checks and Esc or q closes.
 - **`CLAUDE_DIFF_DRYRUN=1`:** prints the file list and exits. For tests.
@@ -49,7 +49,7 @@ asked about.
   | Tab | mark or unmark a file |
   | ctrl-a | toggle every mark |
   | ctrl-r | reload the list and drop the preview cache |
-  | Enter | `editor/claude-open.sh --origin <pane> <repo> <marked files...>`, then close |
+  | Enter | `editor/claude-editor-open.sh --origin <pane> <repo> <marked files...>`, then close |
   | Alt d, Esc | close |
 
 - **Preview cache:** `~/.claude/status/diff-cache/<pid>-*`, exported as

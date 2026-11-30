@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# Phase 4: the review panel. Four rigs, and the last one is the reason the others are
+# The review panel (Alt d). Four rigs, and the last one is the reason the others are
 # not enough.
 #
 #   A. NO TMUX            the changed-file list
@@ -75,7 +75,7 @@ last_tracked=$(printf '%s\n' "$rows" | grep -vn '^??' | tail -1 | cut -d: -f1)
 # --- 3. THE -z TRAP: a path with a space is UNQUOTED ------------------------------
 # `git status --porcelain` quotes any path containing a space, because its own format
 # is space-delimited -- and those quotes would reach `git diff -- <path>` and
-# claude-open.sh as real characters. That made every preview render blank on the
+# claude-editor-open.sh as real characters. That made every preview render blank on the
 # Windows machine.
 spaced=$(printf '%s\n' "$rows" | awk -F"$T" '$2 ~ /spaced/ {print $2}')
 [ "$spaced" = "spaced name.txt" ] \
@@ -210,10 +210,10 @@ grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 49' "$TMUX_CALL_LOG" \
 # --- 10. pressed in a pane with a role, it anchors on the conversation -----------
 # A pane that carries @claude-role -- the editor's host, or any tool pane -- is not
 # the conversation. (Written for the editor views beside each conversation, which
-# went with README decision 24; the rule still holds for any role.)
+# went with decision 24; the rule still holds for any role.)
 : > "$TMUX_CALL_LOG"
 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff-popup.sh" %1 >/dev/null 2>&1
-grep -q 'display-popup.*claude-diff.sh %0' "$TMUX_CALL_LOG" \
+grep -q 'display-popup.*claude-diff-picker.sh %0' "$TMUX_CALL_LOG" \
   && ok "Alt d in a pane with a role still reviews from the conversation beside it" \
   || bad "the panel anchored on the editor" "$(grep display-popup "$TMUX_CALL_LOG")"
 
@@ -225,12 +225,12 @@ grep -q 'display-popup -E -x 0 -y 0 -w 120 -h 50' "$TMUX_CALL_LOG" \
   || bad "no clamp" "$(grep display-popup "$TMUX_CALL_LOG")"
 
 # --- 12. THE PICKER'S OWN ARGUMENT MUST NOT REACH THE SOURCED LIST ----------------
-# claude-changed-files.sh is SOURCED, so it sees claude-diff.sh's arguments as its
-# own -- and its first line is "a repo was given, cd to it". claude-diff.sh's $1 is a
+# claude-changed-files.sh is SOURCED, so it sees claude-diff-picker.sh's arguments as its
+# own -- and its first line is "a repo was given, cd to it". claude-diff-picker.sh's $1 is a
 # PANE ID: it cd'd to `%0`, failed, and exit-0'd out of the command substitution, so
 # the picker drew "No changes" over a dirty tree with nothing on stderr.
 : > "$TMUX_CALL_LOG"
-out=$(cd "$FIX" && CLAUDE_DIFF_DRYRUN=1 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff.sh" %0 2>/dev/null)
+out=$(cd "$FIX" && CLAUDE_DIFF_DRYRUN=1 STUB_GEOM="0 0 120 49 200 50" STUB_CWD="$FIX" "$H/review/claude-diff-picker.sh" %0 2>/dev/null)
 printf '%s\n' "$out" | grep -q 'tracked.txt' \
   && ok "the picker builds its rows with a pane id in \$1" \
   || bad "the picker's list is empty -- the sourced helper ate the pane id" "[$out]"
@@ -238,7 +238,7 @@ printf '%s\n' "$out" | grep -q 'tracked.txt' \
 printf '\n\033[1mD. the whole gesture, at a real keyboard\033[0m\n'
 
 # The scratch server inherits THIS shell's HOME, which part C already pointed at the
-# scratch tree -- and that matters, because the editor claude-open.sh builds is
+# scratch tree -- and that matters, because the editor claude-editor-open.sh builds is
 # spawned by the SERVER and would otherwise write into the real ~/.claude/status.
 "$TM" -L "$SOCK" -f "$REPO/tmux/tmux.conf" new-session -d -s r -n main -x 200 -y 50
 "$TM" -L "$SOCK" new-window -n repo1 -c "$FIX"
@@ -276,7 +276,7 @@ press 2 alt-d 3 alt-d 2 alt-d 3 esc
 # next cannot tell "Enter closed the popup" from "the popup closed because the test
 # went away". Measured the hard way: deleting `+abort` from the Enter binding left
 # this whole section green until the two halves were driven through one client.
-# THE EDITOR IS THE REVIEWED WINDOW'S OWN (README decision 30): a pane in that
+# THE EDITOR IS THE REVIEWED WINDOW'S OWN (decision 30): a pane in that
 # window, found by role, reached through the socket that pane records.
 ed_sock() {   # <window> -> the socket of the editor pane in it, if any
     "$TM" -L "$SOCK" list-panes -t "$1" -F '#{@claude-role} #{@claude-edit-sock}' 2>/dev/null \

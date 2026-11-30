@@ -3,7 +3,7 @@
 **Purpose.** Each tmux window has its own editor, on the right of its
 conversation, so what you edit stays with the conversation it belongs to.
 
-The design is README decision 30, which replaced 24–26:
+The design is decision 30 in `docs/decisions.md`, which replaced 24–26:
 
 - **Every window may own one editor.** That includes conversations, `main` and
   plain shells. It is a **pane** in that window, split off the pane you pressed
@@ -11,11 +11,13 @@ The design is README decision 30, which replaced 24–26:
 - **It is built lazily**, by the first Alt e or Alt d Enter in that window, and it
   **dies with the window**: tmux hangs it up. `:qa` closes just the pane.
 - **The pane says what it is** through two pane options:
-  - `@claude-role editor`, which discovery, the review panel and `claude-open.sh`
+  - `@claude-role editor`, which discovery, the review panel and `claude-editor-open.sh`
     all recognise;
   - `@claude-edit-sock`, the socket that nvim listens on.
 
   A third, `@claude-edit-origin`, holds the pane Alt e goes back to.
+  The option names keep `edit` although the scripts are `claude-editor-*`:
+  running editor panes carry them, so renaming them would orphan every open editor.
   There's no state file: these options live and die with the pane.
 - **Opens are routed by origin.** A file is opened in the editor of the window
   the request came from, and never in another window's editor.
@@ -27,9 +29,9 @@ Nothing here touches yabai or iTerm2. The editor used to be an iTerm2 window, an
 that machinery has gone (`claude-edit-window.sh`, `-attach`, `-back` and
 `-follow`, along with the `session-window-changed` hook).
 
-**Library form.** `claude-open.sh` and `claude-divider.sh` run their function
+**Library form.** `claude-editor-open.sh` and `claude-divider.sh` run their function
 when executed and **only define it** when sourced. Each is guarded by
-`*_LOADED`. `claude-open.sh` sources `claude-divider.sh` for the width of a new
+`*_LOADED`. `claude-editor-open.sh` sources `claude-divider.sh` for the width of a new
 pane.
 
 Each entry point takes its own `claude_lock` and exits if it's busy: `open` and
@@ -37,17 +39,17 @@ Each entry point takes its own `claude_lock` and exits if it's busy: `open` and
 
 ---
 
-## claude-open.sh
+## claude-editor-open.sh
 
 **Supposed to:** be the **single entry** to the editors. It brings a window's
 editor forward, optionally on given files, and builds it first if that window
 has none.
 
 - **Run as:**
-  - `claude-open.sh [--origin %N] <repo> [file...]`.
+  - `claude-editor-open.sh [--origin %N] <repo> [file...]`.
   - Or sourced, then `claude_open ...`.
-  - Called by Alt e (`claude-edit-toggle.sh`), by Alt d's Enter
-    (`review/claude-diff.sh`), and by the tests.
+  - Called by Alt e (`claude-editor-toggle.sh`), by Alt d's Enter
+    (`review/claude-diff-picker.sh`), and by the tests.
 - **Files:** relative paths are resolved against the repo. At most
   `CLAUDE_OPEN_MAX` (50) are opened; past that, a note says how many were left
   out.
@@ -69,20 +71,20 @@ has none.
   3. `select-window`, then `select-pane`, on the editor.
 - **When it doesn't:**
   - `split-window -h -t <origin> -l <cols>` running
-    `claude-edit.sh <repo> <files...>`, in `<repo>`. The new pane takes the
+    `claude-editor-pane.sh <repo> <files...>`, in `<repo>`. The new pane takes the
     keyboard.
   - `<cols>` is `div_editor_cols` of the stored centre line against the window's
     width. If tmux refuses that width (the origin is narrower than the window),
     it splits again with no `-l`.
   - Then **one** tmux call sets the new pane's `@claude-role editor` and
     `@claude-edit-origin`. The role is set here, inside the lock, so a second
-    press can't split off a second editor before `claude-edit.sh` has started.
+    press can't split off a second editor before `claude-editor-pane.sh` has started.
 
-## claude-edit.sh
+## claude-editor-pane.sh
 
 **Supposed to:** be an editor pane's command, which runs that window's Neovim.
 
-- **Run as:** `claude-edit.sh [repo] [file...]`, **only by `claude-open.sh`**.
+- **Run as:** `claude-editor-pane.sh [repo] [file...]`, **only by `claude-editor-open.sh`**.
 - **Arguments:** with no files it opens `.`, the repo directory. That shows the
   file explorer of whatever config is loaded.
 - **On start:**
@@ -105,13 +107,13 @@ has none.
   It isn't `exec`'d.
 - **On exit:** removes its socket. The pane then closes.
 
-## claude-edit-toggle.sh (Alt e in tmux)
+## claude-editor-toggle.sh (Alt e in tmux)
 
 **Supposed to:** move the keyboard between a window's conversation and its
 editor.
 
-- **Run as:** `claude-edit-toggle.sh [pane_id]`, from `bind -n M-e run-shell -b`.
-  It resolves the pane with `lib/claude-resolve.sh`. Alt e is a root-table key,
+- **Run as:** `claude-editor-toggle.sh [pane_id]`, from `bind -n M-e run-shell -b`.
+  It resolves the pane with `lib/claude-resolve-pane.sh`. Alt e is a root-table key,
   so it reaches this script from the editor pane too.
 - **In an editor pane** (`@claude-role editor`): select its `@claude-edit-origin`,
   if that pane still exists **in this window**. Otherwise select the first pane in

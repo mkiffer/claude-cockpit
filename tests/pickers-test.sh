@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# Phase 2: the pickers. Drives the REAL fzf in a real pane on a scratch tmux server
+# The pickers. Drives the real fzf in a real pane on a scratch tmux server
 # and reads the screen back, because a picker's wiring -- the reload binding, the
 # preview command, what Enter carries -- cannot be checked by reading the source.
 #
@@ -201,14 +201,15 @@ done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/pickers/claude-menu.sh")
 # and stayed green with the binding deleted. The binding is built by
 # ct_fzf_close_bind (claude-theme.sh), which ignores the key while it is still the
 # repeat of the press that opened the picker -- section 8 drives that for real.
-for fk in pickers/claude-switcher.sh:alt-a pickers/claude-launcher.sh:alt-s review/claude-diff.sh:alt-d; do
+for fk in pickers/claude-switcher.sh:alt-a pickers/claude-launcher.sh:alt-s review/claude-diff-picker.sh:alt-d; do
     f="${fk%%:*}"; k="${fk#*:}"
     grep -qF -- "--bind \"\$(ct_fzf_close_bind $k)\"" "$REPO/claude/hooks/$f" \
       && ok "$f carries its own close-again binding for $k (a popup is modal)" \
       || bad "$f has no $k close binding -- a second press cannot close it"
 done
-grep -q 'start:reload' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
-  && grep -q -- '--no-scrape' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
+# Anchored on the code, not the words: both also appear in the script's comments.
+grep -qF -- '--bind "start:reload($rows_cmd --switcher)"' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
+  && grep -qF -- '"$rows_cmd" --switcher --no-scrape' "$REPO/claude/hooks/pickers/claude-switcher.sh" \
   && ok "the switcher pairs a scrape-free first draw with start:reload" \
   || bad "the switcher's two-phase draw is broken"
 

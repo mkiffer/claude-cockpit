@@ -1,11 +1,9 @@
 #!/opt/homebrew/bin/bash
-# Phase 1, against a RECORDING tmux STUB. The claims that matter here are mostly
-# about calls that must NOT happen, which a live server cannot demonstrate.
+# The session hooks against a recording tmux stub. Most claims here are about calls
+# that must not happen, which a live server cannot show.
 #
-# The stub is a `tmux` first on PATH that appends its argv to a log and answers
-# canned output. Verify it is actually being used before believing any result: on
-# the Windows machine a shim directory that was silently ignored reported ZERO
-# calls and read as proof.
+# The stub appends its argv to a log and answers canned output. Check it is really
+# in use before trusting a zero-call result: an ignored stub also logs zero calls.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -42,31 +40,23 @@ perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/lib/claude
 [ -x "$TMP/bin/tmux" ] && ok "stub is executable (verify before trusting a zero-call result)" \
                        || bad "stub missing"
 
-# --- 1. --session-end asks tmux NOTHING -------------------------------------------
-# Claude Code gives the whole SessionEnd batch 1500ms
-# (SESSION_END_HOOK_TIMEOUT_MS_DEFAULT in the binary, against 60000 for every other
-# event). A full refresh there was cancelled on every exit on the Windows machine.
+# --- 1. --session-end asks tmux nothing --------------------------------------------
+# Claude Code gives the whole SessionEnd batch 1.5s.
 : > "$TMUX_CALL_LOG"
-TMUX_PANE='%9' "$STUBBED/fleet/claude-fleet-update.sh" --session-end >/dev/null 2>&1
+TMUX_PANE='%9' "$STUBBED/sessions/claude-fleet-bar.sh" --session-end >/dev/null 2>&1
 n=$(wc -l < "$TMUX_CALL_LOG" | tr -d ' ')
 [ "$n" -eq 0 ] && ok "--session-end makes no tmux calls" \
                || bad "--session-end made $n tmux calls" "$(cat "$TMUX_CALL_LOG")"
 
 # --- 2. a refresh DOES ask, and caps its scraping ---------------------------------
 : > "$TMUX_CALL_LOG"
-"$STUBBED/fleet/claude-fleet-update.sh" --refresh >/dev/null 2>&1
+"$STUBBED/sessions/claude-fleet-bar.sh" --refresh >/dev/null 2>&1
 grep -q 'list-panes' "$TMUX_CALL_LOG" && ok "--refresh asks tmux for the pane list" \
                                       || bad "--refresh never called list-panes"
 
-# --- 3. the two copies of the working regex agree ---------------------------------
-a=$(grep -A2 "^CLAUDE_WORKING_RE='" "$REPO/claude/hooks/lib/claude-lib.sh"          | sed "s/^CLAUDE_WORKING_RE='//")
-b=$(grep -A2 "^WORKING_RE='"        "$REPO/claude/hooks/fleet/claude-fleet-update.sh" | sed "s/^WORKING_RE='//")
-[ "$a" = "$b" ] && ok "the working regex is identical in both files" \
-                || bad "the two working-regex copies have drifted" "lib: $a"$'\n'"       bar: $b"
-
-# --- 4. the regex against the measured fixtures -----------------------------------
-# Every row here was captured from a live turn on this machine's Claude Code
-# 2.1.236 -- see tests/fixtures/marker-rows.txt and the note on CLAUDE_WORKING_RE.
+# --- 4. the working regex against the measured fixtures ----------------------------
+# Every row was captured from a live turn (tests/fixtures/marker-rows.txt). The fleet
+# bar and the picker rows both use this one pattern through claude_working.
 . "$REPO/claude/hooks/lib/claude-lib.sh"
 want_working=1; miss=0; fp=0
 while IFS= read -r line; do
@@ -85,7 +75,7 @@ done < "$REPO/tests/fixtures/marker-rows.txt"
 
 # --- 5. discovery prints exactly three tab-separated columns ----------------------
 : > "$TMUX_CALL_LOG"
-cols=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null | head -1 | awk -F'\t' '{print NF}')
+cols=$("$STUBBED/sessions/claude-live-instances.sh" 2>/dev/null | head -1 | awk -F'\t' '{print NF}')
 [ "${cols:-0}" -eq 3 ] && ok "discovery prints <pane><TAB><label><TAB><cwd>" \
                        || bad "discovery printed ${cols:-0} columns, expected 3"
 
@@ -99,29 +89,24 @@ esac
 exit 0
 STUB2
 chmod +x "$TMP/bin/tmux"
-out=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
+out=$("$STUBBED/sessions/claude-live-instances.sh" 2>/dev/null)
 [ -z "$out" ] && ok "a pane with @claude-role is excluded" || bad "an editor view was counted as an instance" "$out"
 
-# --- 7. the Windows false positive cannot happen here -----------------------------
-# A shell in the home directory whose title mentions claude was counted as an
-# instance there (their finding 11). Discovery here keys on the state file and on
-# pane_current_command, so a zsh is a zsh whatever it calls itself.
+# --- 7. a shell is not an instance, whatever it is called --------------------------
+# Discovery keys on the state file and on pane_current_command, never on a name.
 cat > "$TMP/bin/tmux" <<'STUB3'
 #!/opt/homebrew/bin/bash
 case "$*" in *list-panes*) printf '%%9\tzsh\tclaude-ish\t/Users/mk\t\n' ;; esac
 exit 0
 STUB3
 chmod +x "$TMP/bin/tmux"
-out=$("$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
+out=$("$STUBBED/sessions/claude-live-instances.sh" 2>/dev/null)
 [ -z "$out" ] && ok "a plain shell is not an instance, whatever it is called" \
               || bad "a shell was counted as an instance" "$out"
 
-# --- 8. the scripts set their own locale -----------------------------------------
-# `tmux list-panes -F` sanitises its output by locale: under LC_ALL=C a TAB in the
-# format comes back as an UNDERSCORE, so the whole row reads as one field and
-# discovery matches nothing -- silently, with no error anywhere. A tmux popup and a
-# `#()` status command inherit the tmux SERVER'S environment, which carries no
-# guarantee of a locale, so this is the production case rather than a corner.
+# --- 8. the lib sets its own locale and PATH ----------------------------------------
+# Under LC_ALL=C tmux returns a tab as `_`, and popups inherit the server's
+# environment, which may have no locale (docs/macos-traps.md, the locale trap).
 cat > "$TMP/bin/tmux" <<'STUB4'
 #!/opt/homebrew/bin/bash
 case "$*" in *list-panes*) printf '%%9\tclaude\tzz\t/tmp/zz\t\n' ;; esac
@@ -130,15 +115,13 @@ STUB4
 chmod +x "$TMP/bin/tmux"
 hostile=0
 for L in C POSIX; do
-    out=$(LC_ALL="$L" "$STUBBED/fleet/claude-live-panes.sh" 2>/dev/null)
+    out=$(LC_ALL="$L" "$STUBBED/sessions/claude-live-instances.sh" 2>/dev/null)
     [ -n "$out" ] || { hostile=$((hostile+1)); bad "discovery returns nothing under LC_ALL=$L"; }
 done
 [ "$hostile" -eq 0 ] && ok "discovery survives a hostile locale (it sets its own)"
-for f in lib/claude-lib.sh fleet/claude-fleet-update.sh; do
-    grep -q '^export LC_ALL=' "$REPO/claude/hooks/$f" \
-      && ok "$f sets LC_ALL itself" \
-      || bad "$f does not set LC_ALL -- tmux output depends on it"
-done
+grep -q '^export LC_ALL=' "$REPO/claude/hooks/lib/claude-lib.sh" \
+  && ok "lib/claude-lib.sh sets LC_ALL itself" \
+  || bad "lib/claude-lib.sh does not set LC_ALL -- tmux output depends on it"
 
 # The PATH the live server really has (launchd's, no login shell), sourced for real
 # rather than grepped: the comment above the block names both directories.
@@ -151,22 +134,11 @@ done
 [ -z "$miss" ] && ok "claude-lib.sh gives a bare launchd PATH brew and ghcup" \
                || bad "claude-lib.sh left a bare PATH without:$miss" "$out"
 
-# --- 12. THE CLIP PATH ACTUALLY RENDERS -------------------------------------------
-# FOUND BY HAND ON 2026-09-12, DURING ROUND 2, AND NOTHING HERE COULD HAVE FOUND IT.
-# `clip()` ended with CLIP="$CLIP<ellipsis>" -- unbraced -- and bash absorbs the
-# ellipsis's leading \342 into the IDENTIFIER, looks up a variable named CLIP\342,
-# and `set -u` kills the whole hook. The Stop hook died with
-# "CLIP?: unbound variable" and the bar stopped updating.
-#
-# WHY IT SURVIVED EVERY EXISTING CHECK, which is the part worth keeping: the line
-# only runs when cut=1, and _per is FLEET_COLS/_named - 3. With ONE named instance
-# that is 51 columns and nothing clips; it takes TWO named instances (24 columns)
-# and a window name longer than that to reach the line at all. Every check above
-# renders one pane. So this is the second failure mode in CLAUDE.md -- the subject
-# was live code, but the two states were indistinguishable where the checks looked.
-#
-# The assertion is deliberately "the hook exits 0 and an ellipsis comes out", not a
-# byte-exact bar: the bug was an ABORT, and a width tweak must not fail this.
+# --- 12. the clip path actually renders -------------------------------------------
+# Clipping only happens with two or more named instances (each then gets
+# FLEET_COLS/2 - 3 columns) and a long name, which no check above renders. An
+# unbraced expansion before the ellipsis aborts the hook under `set -u`. Asserted as
+# "exits 0 and an ellipsis comes out", not a byte-exact bar.
 cat > "$TMP/bin/tmux" <<'STUB5'
 #!/opt/homebrew/bin/bash
 case "$*" in
@@ -183,9 +155,8 @@ _now=$(date +%s)
 printf 'done|%s|%%8|/tmp/a' "$_now" > "$HOME/.claude/status/clipsid-a"
 printf 'done|%s|%%9|/tmp/b' "$_now" > "$HOME/.claude/status/clipsid-b"
 rm -f "$HOME/.claude/status/.rendered"   # section 2's bar must not stand in for this one
-clip_err=$("$STUBBED/fleet/claude-fleet-update.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
-# The bar is the FILE. The updater prints nothing (section 9 says why), so what
-# reached the bar is read where tmux reads it.
+clip_err=$("$STUBBED/sessions/claude-fleet-bar.sh" --refresh 2>&1 >"$TMP/clip.out"); clip_rc=$?
+# The bar is the file: the updater prints nothing (section 9), so read it where tmux does.
 clip_out=$(cat "$HOME/.claude/status/.rendered" 2>/dev/null)
 rm -f "$HOME/.claude/status/clipsid-a" "$HOME/.claude/status/clipsid-b"
 
@@ -203,16 +174,30 @@ case "$clip_out" in
   *)        bad "two long names: no ellipsis in the bar" "$clip_out" ;;
 esac
 
+# --- 13. one reader for the session state files --------------------------------------
+# Every scanner goes through claude_read_session_states: newest file per pane wins,
+# a half-written temp file and a dotfile are skipped although they have the shape,
+# and the directory's other residents are rejected by shape.
+SH13="$TMP/statehome"; SD="$SH13/.claude/status"; mkdir -p "$SD"
+printf 'idle|100|%%5|/old\n'      > "$SD/old-sid"
+printf 'done|200|%%5|/new\n'      > "$SD/new-sid"
+printf 'running|300|%%5|/half\n'  > "$SD/new-sid.tmp-123"
+printf 'running|400|%%5|/dot\n'   > "$SD/.cache"
+printf '1700000000 123 456\n'     > "$SD/turn-ended-3"
+printf '60'                       > "$SD/divider"
+mkdir -p "$SD/statusline-cache"
+out=$(HOME="$SH13" /opt/homebrew/bin/bash -c '. "$1"; claude_read_session_states
+      printf "%s %s %s %s" "${SESSION_STATE[%5]-}" "${SESSION_ID[%5]-}" "${SESSION_CWD[%5]-}" "${#SESSION_STATE[@]}"' \
+      _ "$REPO/claude/hooks/lib/claude-lib.sh" 2>&1)
+[ "$out" = "done new-sid /new 1" ] \
+  && ok "the state reader keeps the newest file per pane and skips temp files, dotfiles and non-state files" \
+  || bad "the state reader returned [$out], expected [done new-sid /new 1]"
+
 # --- 9. a hook whose stdout Claude Code keeps prints nothing -----------------------
-# Claude Code adds a SessionStart or UserPromptSubmit hook's stdout to the
-# conversation. The fleet updater printed the bar there until 2026-09-27, so every
-# prompt carried tmux markup into the model's context. This runs the commands
-# exactly as settings.json spells them -- through sh, with `~` -- so a new hook added
-# to either event is covered without anyone remembering to add it here.
-#
-# They run against the STUBBED hooks. `~/.claude/hooks` resolves through a HOME of
-# their own, and the real tmux is never reached: `running` calls the tab labeller,
-# and against the live server that would rename a real window.
+# Claude Code adds SessionStart and UserPromptSubmit stdout to the conversation. The
+# commands run exactly as settings.json spells them (through sh, with `~`), so a new
+# hook on either event is covered automatically. They run against the stubbed hooks
+# through a HOME of their own, so the tab labeller never renames a real window.
 CH="$TMP/ctxhome"; mkdir -p "$CH/.claude/status"
 ln -s "$STUBBED" "$CH/.claude/hooks"
 cat > "$TMP/bin/tmux" <<'STUB9'

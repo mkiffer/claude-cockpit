@@ -28,7 +28,7 @@ screen. Enter jumps there.
 
 - **Run as:** `claude-switcher.sh [origin-pane]`, from `tmux.conf` `M-a`, or from
   the Alt / menu.
-- **Rows:** `fleet/claude-instance-rows.sh --switcher`. The first draw adds
+- **Rows:** `sessions/claude-instance-rows.sh --switcher`. The first draw adds
   `--no-scrape`, so the popup appears without waiting on `capture-pane`;
   `start:reload` then redraws with the scraped status. `ctrl-r` reloads.
 - **Preview:** `tmux capture-pane -e -p -t <pane>`, the pane's actual screen.
@@ -48,7 +48,7 @@ startup also offer the live instances and past conversations.
     command, run by `iterm/cockpit-window.sh --dashboard` when that script creates
     the session. Lists LIVE, then RESUME, then NEW. Esc exits, and the script
     then starts a login `$SHELL` in the pane. After acting it loops back to the
-    list. It also starts one background `fleet/claude-fleet-update.sh --refresh`.
+    list. It also starts one background `sessions/claude-fleet-bar.sh --refresh`.
   - `claude-launcher.sh --rows`: prints the rows and exits. fzf's `reload` uses
     it.
 - **Row kinds** (tab-separated `kind payload display`):
@@ -65,11 +65,13 @@ startup also offer the live instances and past conversations.
   it. That gives one row per family, newest first, with at most
   `CLAUDE_MAX_RESUME` (10) rows. A drill shows that family's newest
   `CLAUDE_DRILL_MAX` (15) conversations. Worktrees never appear as NEW rows.
-- **Titles** are the first user prompt of each `.jsonl`, cut to 58 characters.
-  They're cached in `~/.claude/status/.resume-titles`. Only uncached files are
-  read, with one `ls -t`, one `grep -m1` over all of them, and one `jq`. Warm,
-  that's a single spawn however many repos exist. A file that had no title is
-  cached as `<none>` and re-read once it's newer than the cache.
+- **Titles** are the first user prompt of each `.jsonl` (`prompt_title` in
+  `lib/claude-prompt-title.jq`), cut to 58 characters. They're cached in
+  `~/.claude/status/.resume-titles`. Only uncached files are read, with one
+  `ls -t`, one `grep -m1` over all of them, and one `jq`, each under
+  `$CLAUDE_TIMEOUT`, and each given `--` before the paths, which start with a
+  dash. Warm, that's a single spawn however many repos exist. A file that had no
+  title is cached as `<none>` and re-read once it's newer than the cache.
 - **Opening a window:** named after the repo's basename, or `name~2`, `name~3`
   and so on if taken (giving up after 99), with the repo as its cwd. The
   command is sent with `send-keys` one second after the window exists.
@@ -92,7 +94,8 @@ startup also offer the live instances and past conversations.
   - `family`: status plus the worktrees under it.
   - `back`: one line.
 - **Budget:** fzf already starts one bash per cursor move, so this sources
-  nothing and uses at most a couple of git calls per row.
+  nothing and uses at most a couple of git calls per row, each with a 3s timeout
+  (absolute `gtimeout`, since it sources no lib).
 
 ## claude-repos.sh
 
@@ -100,7 +103,8 @@ startup also offer the live instances and past conversations.
 `<name>\t<path>\t<owner>`.
 
 - **Run or sourced:** the launcher sources it inside a process substitution.
-  The tests run it.
+  The tests run it. Because it is sourced it never `exit`s, and its own names
+  carry a `_repos_` prefix.
 - **Where it looks:** each directory in `CLAUDE_REPO_ROOTS` (`;`-separated,
   default `~/projects`). Each **direct child** with a `.git` is a repo. The test
   is `-e`, because a worktree's `.git` is a file.

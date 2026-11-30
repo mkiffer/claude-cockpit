@@ -11,16 +11,19 @@ bash tests/preflight.sh
 ```
 
 It prints its own pass count. **Do not hardcode that number anywhere**, including
-here. If it is clean, `README.md`'s **Status** section says what is built and what is
-next; `MANUAL-TEST.md` holds the checks that need a human. What each script under
-`claude/hooks/` is **supposed** to do is in its folder's `SPEC.md`, and
+here. If it is clean, `docs/status.md` says what is built, what is next, and what is
+closed and not to be reopened without asking; `MANUAL-TEST.md` holds the checks that
+need a human. Why things are the way they are is `docs/decisions.md` (code cites it
+by number, so never renumber it), and what was measured is `docs/macos-traps.md`.
+What each script under `claude/hooks/` is **supposed** to do is in its folder's
+`SPEC.md`, and
 `claude/hooks/SPEC.md` is the map. Change a script's contract and you change its
 spec in the same commit.
 
-`MAC-HANDOFF.md` is the original specification, and it is **history, not
-instructions** — it was written on the Windows machine before any of this existed and
-several of its claims are false on this hardware. Where it and the code disagree,
-`README.md` says which is right and why.
+`docs/history/MAC-HANDOFF.md` is the original specification, and it is **history,
+not instructions** — it was written on the Windows machine before any of this existed
+and several of its claims are false on this hardware. Where it and the code disagree,
+`docs/macos-traps.md` (*Where the handoff was wrong*) says which is right and why.
 
 ## The repo IS the machine. Editing it changes the live system.
 
@@ -30,17 +33,19 @@ The inverse of the Windows tree, which was a mirror. Here `~/.config/tmux/tmux.c
 them, and there is no sync script. Edit the repo and it is live on the next keypress.
 
 So: a broken script here is a broken cockpit *now*, and `git checkout` is the undo.
-Rollback of the whole cutover is in `MANUAL-TEST.md`.
+Rollback of the whole cutover is in `MANUAL-TEST.md`. For the same reason `git status`
+is expected to be dirty between pieces of work: committing is bookkeeping, not
+deployment. History is linear on `main`.
 
 ## Things that are not yours to clobber
 
 - **`~/.config/nvim` is the user's own config** — NvChad until 2026-09-25, a
-  standalone LazyVim since (README decision 7). `install.sh` deliberately does not
+  standalone LazyVim since (decision 7). `install.sh` deliberately does not
   link `nvim/` over it, and the RPC module is injected with `--cmd package.preload`
   rather than installed. **Settled in Phase 5 and not to be reopened without asking:**
   `nvim/lua/claude/cockpit.lua` is opt-in and installed by nothing.
 - **`~/.zshrc`, `~/.zprofile` and `~/.p10k.zsh` are theirs.** No carrier here has
-  ever owned them and none should. `MAC-HANDOFF.md`'s shell bullet asked for exactly
+  ever owned them and none should. The handoff's shell bullet asked for exactly
   one thing — `zoxide init` **without** `--cmd cd`, because every hook uses plain
   `cd` — and `~/.zshrc` already did it before this repo existed. There is nothing
   left to build here.
@@ -71,7 +76,7 @@ every attempt to reproduce that bug was corrupted in the way the bug was. Write
 Related, and load-bearing: `claude-lib.sh` forces `LC_ALL=C.UTF-8`, and **the
 `@claude-role` field goes LAST in every `-F` format** because TAB is IFS whitespace
 and an empty field in the middle silently shifts every later field left. Both traps
-are written up in `README.md`.
+are written up in `docs/macos-traps.md`.
 
 ## Bound the spawn rate
 
@@ -89,7 +94,7 @@ tree's caching is deliberately absent. Measure before reintroducing any of it.
 
 ## Four tmux facts, measured here
 
-Measured, not assumed — the details are in `README.md`.
+Measured, not assumed — the details are in `docs/macos-traps.md`.
 
 1. **`display-popup` does not format-expand its shell-command or its size
    arguments.** The `#{pane_id}` a popup binding passes never arrives; the resolver
@@ -116,6 +121,9 @@ and no binding sees it.
 
 **So do not write "this needs a human" without trying.** Four of the six day-one
 probes sat unrun on that assumption and all four were answerable.
+
+`MANUAL-TEST.md` is the user's. Add to it only what `expect` cannot drive, and never
+tick its boxes: an assistant cannot attest to a check a person performed.
 
 ## A check that cannot fail is worse than none
 

@@ -1,6 +1,6 @@
 #!/opt/homebrew/bin/bash
-# The editors: one Neovim per tmux window, in a pane beside the conversation (README
-# decision 30). Four rigs, because the claims are of four kinds.
+# The editors: one Neovim per tmux window, in a pane beside the conversation (decision
+# 30, docs/decisions.md). Four rigs, because the claims are of four kinds.
 #
 #   A. NO TMUX AT ALL     the argv -> RPC expression path, including the cap
 #   B. A RECORDING STUB   which tmux calls happen, in which order, and which do NOT
@@ -25,7 +25,7 @@ TMP=$(mktemp -d)
 SOCK2="cockpit-editor-live-$$"
 # AN EDITOR CAN OUTLIVE ITS PANE. tmux hangs up a pane's process group on
 # kill-server, and a run that did not clean up left an orphan holding a socket --
-# precisely the state claude-edit.sh's live-socket branch exists for. So every nvim
+# precisely the state claude-editor-pane.sh's live-socket branch exists for. So every nvim
 # this run started, by the socket directory they share, is killed and waited for:
 # `rm -rf` races the kill otherwise, and the last line of this test becomes
 # `rm: Directory not empty` instead of the count preflight reads.
@@ -45,20 +45,20 @@ trap cleanup EXIT
 printf '\n\033[1mA. the argv -> expression path\033[0m\n'
 
 # --- 1. the expression, and repo-relative paths made absolute ---------------------
-exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-open.sh" /r/epo a.txt sub/b.txt)
+exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-editor-open.sh" /r/epo a.txt sub/b.txt)
 [ "$exp" = "v:lua.require('claude').open('/r/epo', ['/r/epo/a.txt','/r/epo/sub/b.txt'], '')" ] \
   && ok "the expression carries repo and files, relative paths made absolute" \
   || bad "unexpected expression" "$exp"
 
 # --- 2. no files is an EMPTY LIST, not an empty string ----------------------------
-exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-open.sh" /r/epo)
+exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-editor-open.sh" /r/epo)
 [ "$exp" = "v:lua.require('claude').open('/r/epo', [], '')" ] \
   && ok "no files gives an empty Vimscript list" || bad "unexpected empty-file expression" "$exp"
 
 # --- 3. a quote in a path is DOUBLED, not escaped ---------------------------------
 # Vimscript's own rule for single-quoted strings, and the only one that survives
 # being written through a tool boundary -- there is no backslash in it.
-exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-open.sh" "/r/e'po" "x.txt")
+exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-editor-open.sh" "/r/e'po" "x.txt")
 case "$exp" in
     *"'/r/e''po'"*) ok "a single quote in the repo path is doubled" ;;
     *) bad "quote handling is wrong" "$exp" ;;
@@ -68,7 +68,7 @@ esac
 # ctrl-a in the review picker marks every changed row; a mass reformat makes that a
 # big number. What is dropped must be REPORTED, not swallowed.
 files=(); for i in $(seq 1 60); do files+=("f$i.txt"); done
-exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-open.sh" /r/epo "${files[@]}")
+exp=$(CLAUDE_OPEN_DRYRUN=1 "$BASH5" "$REPO/claude/hooks/editor/claude-editor-open.sh" /r/epo "${files[@]}")
 n=$(printf '%s' "$exp" | tr ',' '\n' | grep -c "/r/epo/f")
 [ "$n" -eq 50 ] && ok "the cap holds at 50 files" || bad "expected 50 files past the cap, got $n"
 case "$exp" in
@@ -163,9 +163,9 @@ export NVIM_CALL_LOG="$TMP/nvim.log"; : > "$NVIM_CALL_LOG"
 export HOME="$TMP/home"; mkdir -p "$HOME/.claude/status/locks"
 H="$TMP/hooks"; cp -R "$REPO/claude/hooks" "$H"
 perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$H/lib/claude-lib.sh"
-perl -pi -e "s{^NVIM=.*}{NVIM=$TMP/bin/nvim}" "$H/editor/claude-edit.sh" "$H/editor/claude-open.sh"
+perl -pi -e "s{^NVIM=.*}{NVIM=$TMP/bin/nvim}" "$H/editor/claude-editor-pane.sh" "$H/editor/claude-editor-open.sh"
 [ -x "$TMP/bin/tmux" ] && grep -q "$TMP/bin/tmux" "$H/lib/claude-lib.sh" \
-  && [ "$(grep -c "^NVIM=$TMP/bin/nvim$" "$H/editor/claude-edit.sh" "$H/editor/claude-open.sh" | grep -c ':1$')" -eq 2 ] \
+  && [ "$(grep -c "^NVIM=$TMP/bin/nvim$" "$H/editor/claude-editor-pane.sh" "$H/editor/claude-editor-open.sh" | grep -c ':1$')" -eq 2 ] \
   && ok "the tmux and nvim stubs are in place (verify before trusting a zero-call result)" \
   || bad "the stubs are not wired in -- every result below would be meaningless"
 
@@ -211,11 +211,11 @@ log_has 'resize-pane -t %4 -x 69 ; resize-pane -t %6 -x 65' \
 # THE POINT OF DECISION 30. %5's window has none; %3's has one. Opening from %5 must
 # split %5, at the stored line, and must not go anywhere near %4.
 : > "$TMUX_CALL_LOG"; : > "$NVIM_CALL_LOG"; printf '60' > "$DIV"
-"$H/editor/claude-open.sh" --origin %5 /tmp/fixture a.txt >/dev/null 2>&1
+"$H/editor/claude-editor-open.sh" --origin %5 /tmp/fixture a.txt >/dev/null 2>&1
 log_has 'split-window -h -t %5 -l 79 ' \
   && ok "a window with no editor gets one split off the origin, at the stored line (200: 79 columns)" \
   || bad "no editor was split off the origin at 79 columns" "$(cat "$TMUX_CALL_LOG")"
-grep -F 'split-window' "$TMUX_CALL_LOG" | grep -qF "claude-edit.sh /tmp/fixture /tmp/fixture/a.txt" \
+grep -F 'split-window' "$TMUX_CALL_LOG" | grep -qF "claude-editor-pane.sh /tmp/fixture /tmp/fixture/a.txt" \
   && ok "and its command carries the repo and the file, made absolute" \
   || bad "the new editor's command lost the repo or the file" "$(grep -F split-window "$TMUX_CALL_LOG")"
 log_has 'select-pane -t %4' && bad "the open went to another window's editor" "$(cat "$TMUX_CALL_LOG")" \
@@ -228,14 +228,14 @@ log_has 'set -p -t %9 @claude-role editor ; set -p -t %9 @claude-edit-origin %5'
 
 # --- 10. a width that does not fit falls back to half the pane --------------------
 : > "$TMUX_CALL_LOG"
-STUB_SPLIT_L_FAILS=1 "$H/editor/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+STUB_SPLIT_L_FAILS=1 "$H/editor/claude-editor-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
 grep -F 'split-window' "$TMUX_CALL_LOG" | grep -vqF -- ' -l ' \
   && ok "when tmux refuses the stored width, the split is made without one" \
   || bad "a refused width left the window with no editor" "$(cat "$TMUX_CALL_LOG")"
 
 # --- 11. a window WITH an editor: that one is used, and nothing is built ----------
 : > "$TMUX_CALL_LOG"; : > "$NVIM_CALL_LOG"
-"$H/editor/claude-open.sh" --origin %3 /tmp/fixture a.txt >/dev/null 2>&1
+"$H/editor/claude-editor-open.sh" --origin %3 /tmp/fixture a.txt >/dev/null 2>&1
 log_has 'select-window -t %4' && log_has 'select-pane -t %4' \
   && ok "the window's own editor is focused, window first" \
   || bad "the window's editor was not focused" "$(cat "$TMUX_CALL_LOG")"
@@ -249,56 +249,56 @@ log_has 'set -p -t %4 @claude-edit-origin %3' && ok "and the way back is recorde
 
 # --- 12. plain Alt e on an existing editor sends no RPC ---------------------------
 : > "$NVIM_CALL_LOG"
-"$H/editor/claude-open.sh" --origin %3 /tmp/fixture >/dev/null 2>&1
+"$H/editor/claude-editor-open.sh" --origin %3 /tmp/fixture >/dev/null 2>&1
 [ -s "$NVIM_CALL_LOG" ] && bad "a bare focus spent a process on an empty RPC" "$(cat "$NVIM_CALL_LOG")" \
                         || ok "focusing an editor with no files to open sends no RPC"
 
 # --- 13. an open from inside the editor does not record the editor as its origin ---
 : > "$TMUX_CALL_LOG"
-"$H/editor/claude-open.sh" --origin %4 /tmp/fixture >/dev/null 2>&1
+"$H/editor/claude-editor-open.sh" --origin %4 /tmp/fixture >/dev/null 2>&1
 log_has '@claude-edit-origin %4' && bad "the editor was recorded as its own way back" \
                                  || ok "the editor is never recorded as its own way back"
 
 # --- 14. with nobody attached, nothing is built or focused -------------------------
 : > "$TMUX_CALL_LOG"
-STUB_NOCLIENT=1 "$H/editor/claude-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
+STUB_NOCLIENT=1 "$H/editor/claude-editor-open.sh" --origin %5 /tmp/fixture >/dev/null 2>&1
 log_has 'split-window' || log_has 'select-pane' \
   && bad "an editor was built or focused with no client attached" "$(cat "$TMUX_CALL_LOG")" \
   || ok "with no client attached, nothing is built"
 
 # --- 15. Alt e in the editor goes back to the recorded pane -----------------------
 : > "$TMUX_CALL_LOG"
-STUB_ORIGIN=%3 "$H/editor/claude-edit-toggle.sh" %4 >/dev/null 2>&1
+STUB_ORIGIN=%3 "$H/editor/claude-editor-toggle.sh" %4 >/dev/null 2>&1
 log_has 'select-pane -t %3' && ok "Alt e in the editor returns to the recorded pane" \
                             || bad "it did not go back" "$(cat "$TMUX_CALL_LOG")"
 log_has 'split-window' && bad "Alt e in the editor built something" || ok "and builds nothing"
 
 # --- 16. a recorded pane that is gone, or in another window, is not followed -------
 : > "$TMUX_CALL_LOG"
-STUB_ORIGIN=%99 "$H/editor/claude-edit-toggle.sh" %4 >/dev/null 2>&1
+STUB_ORIGIN=%99 "$H/editor/claude-editor-toggle.sh" %4 >/dev/null 2>&1
 log_has 'select-pane -t %3' && ok "a vanished origin falls back to the window's first non-editor pane" \
                             || bad "a vanished origin left the keyboard in the editor" "$(cat "$TMUX_CALL_LOG")"
 : > "$TMUX_CALL_LOG"
-STUB_ORIGIN=%5 "$H/editor/claude-edit-toggle.sh" %4 >/dev/null 2>&1
+STUB_ORIGIN=%5 "$H/editor/claude-editor-toggle.sh" %4 >/dev/null 2>&1
 log_has 'select-pane -t %5' && bad "Alt e followed an origin into another window" "$(cat "$TMUX_CALL_LOG")" \
                             || ok "an origin moved to another window is not followed"
 
 # --- 17. Alt e anywhere else is this window's editor ------------------------------
 : > "$TMUX_CALL_LOG"
-"$H/editor/claude-edit-toggle.sh" %3 >/dev/null 2>&1
+"$H/editor/claude-editor-toggle.sh" %3 >/dev/null 2>&1
 log_has 'select-pane -t %4' && ok "Alt e on a conversation focuses its window's editor" \
                             || bad "the window's editor was not focused" "$(cat "$TMUX_CALL_LOG")"
 : > "$TMUX_CALL_LOG"
-"$H/editor/claude-edit-toggle.sh" %1 >/dev/null 2>&1
+"$H/editor/claude-editor-toggle.sh" %1 >/dev/null 2>&1
 log_has 'split-window -h -t %1 ' && ok "and on main, which is refused nothing, it builds one there" \
                                  || bad "Alt e on main built no editor" "$(cat "$TMUX_CALL_LOG")"
 
-# --- 18. claude-edit.sh: the socket, the pane options, the command ----------------
+# --- 18. claude-editor-pane.sh: the socket, the pane options, the command ----------------
 # STALE: the probe fails, so the file is a corpse and is removed rather than worked
 # around. Without this a single crash costs that pane's socket name for good.
 ESOCK="$HOME/.claude/status/edit-777-4.sock"
 : > "$NVIM_CALL_LOG"; : > "$TMUX_CALL_LOG"; : > "$ESOCK"
-PROBE_RC=2 TMUX_PANE=%4 "$H/editor/claude-edit.sh" /tmp/fixture >/dev/null 2>&1
+PROBE_RC=2 TMUX_PANE=%4 "$H/editor/claude-editor-pane.sh" /tmp/fixture >/dev/null 2>&1
 grep -qF "listen $ESOCK absent" "$NVIM_CALL_LOG" \
   && ok "the socket is named for the server and the pane, and a stale one is gone before the bind" \
   || bad "the editor did not bind edit-777-4.sock with the corpse cleared" "$(cat "$NVIM_CALL_LOG")"
@@ -319,7 +319,7 @@ grep -qE -- "^--listen .* \.$" "$NVIM_CALL_LOG" \
   || bad "with no files the editor was not pointed at ." "$(cat "$NVIM_CALL_LOG")"
 
 : > "$NVIM_CALL_LOG"
-PROBE_RC=2 TMUX_PANE=%4 "$H/editor/claude-edit.sh" /tmp/fixture /tmp/fixture/a.txt >/dev/null 2>&1
+PROBE_RC=2 TMUX_PANE=%4 "$H/editor/claude-editor-pane.sh" /tmp/fixture /tmp/fixture/a.txt >/dev/null 2>&1
 grep -qE -- "^--listen .* /tmp/fixture/a\.txt$" "$NVIM_CALL_LOG" && ! grep -qE -- " \.$" "$NVIM_CALL_LOG" \
   && ok "with files, the files and not the directory" \
   || bad "the files did not reach nvim's argument list" "$(cat "$NVIM_CALL_LOG")"
@@ -327,7 +327,7 @@ grep -qE -- "^--listen .* /tmp/fixture/a\.txt$" "$NVIM_CALL_LOG" && ! grep -qE -
 # LIVE: the probe answers, so something is behind it. NOT EVICTED -- sending :qa to a
 # socket we have not verified is a stranger's editor away.
 : > "$NVIM_CALL_LOG"; : > "$ESOCK"
-PROBE_RC=0 TMUX_PANE=%4 "$H/editor/claude-edit.sh" /tmp/fixture >/dev/null 2>&1
+PROBE_RC=0 TMUX_PANE=%4 "$H/editor/claude-editor-pane.sh" /tmp/fixture >/dev/null 2>&1
 grep -qE -- "--listen $HOME/.claude/status/edit-777-4-[0-9]+\.sock" "$NVIM_CALL_LOG" \
   && ok "a socket someone is holding is left alone and a private name is taken" \
   || bad "the live socket was not stepped around" "$(cat "$NVIM_CALL_LOG")"
@@ -354,7 +354,7 @@ pong=$(rx "v:lua.require('claude').ping()")
                      || bad "the module is not reachable -- package.preload did not survive the config" "$pong"
 
 # --- 20. two editors on one file: nvim's own swap handling is there ---------------
-# README decision 30 leans on this rather than code of ours: since 0.10 nvim skips
+# Decision 30 leans on this rather than code of ours: since 0.10 nvim skips
 # the swap prompt when the swapfile's owner is a RUNNING nvim. Asserted with the
 # user's config loaded, because a config that cleared it would bring the prompt back
 # in front of every second editor.
@@ -410,7 +410,7 @@ l=$(crx "getline(1)")
 kill "$CPID" 2>/dev/null
 
 # --- 23. what --listen does with a socket file already there ---------------------
-# A measurement of nvim, and the reason for claude-edit.sh's probe. Re-measured
+# A measurement of nvim, and the reason for claude-editor-pane.sh's probe. Re-measured
 # 2026-11-08 on 0.12.6, and it has CHANGED since 2026-09-10: a STALE file (its nvim
 # SIGKILLed) is now bound over without complaint, where it used to fail. A LIVE one
 # still fails with `address already in use` -- and that is the case that matters,
@@ -451,7 +451,7 @@ for d in r1 r2; do
 done
 
 "$TM" -L "$SOCK2" -f /dev/null new-session -d -s c -n main -x 200 -y 50
-# A REAL CLIENT, because claude-open.sh refuses to build a pane nobody is looking at
+# A REAL CLIENT, because claude-editor-open.sh refuses to build a pane nobody is looking at
 # -- and because that refusal is itself worth exercising rather than stubbing out.
 ( /usr/bin/expect -f "$REPO/tests/attach-client.exp" "$TM" "$SOCK2" c 120 50 200 >/dev/null 2>&1 & )
 for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -467,7 +467,7 @@ C1=$("$TM" -L "$SOCK2" display -p -t w1 '#{pane_id}')
 C2=$("$TM" -L "$SOCK2" display -p -t w2 '#{pane_id}')
 W1=$("$TM" -L "$SOCK2" display -p -t w1 '#{window_id}')
 W2=$("$TM" -L "$SOCK2" display -p -t w2 '#{window_id}')
-OPEN="$REPO/claude/hooks/editor/claude-open.sh"
+OPEN="$REPO/claude/hooks/editor/claude-editor-open.sh"
 in_pane() { "$TM" -L "$SOCK2" send-keys -t "$1" "$2" Enter; }
 # The editor pane of a window, by role.
 ed_of() { "$TM" -L "$SOCK2" list-panes -t "$1" -F '#{pane_id} #{@claude-role}' 2>/dev/null | awk '$2=="editor"{print $1; exit}'; }
@@ -535,11 +535,11 @@ wait_shown "${E1:-%0}" b.txt && ok "a second open sends the file to the window's
 # The script runs from C1's shell with the editor's pane id, as run-shell would pass
 # it from the editor.
 act() { "$TM" -L "$SOCK2" display -p -t "$1" '#{pane_id}'; }
-in_pane "$C1" "'$REPO/claude/hooks/editor/claude-edit-toggle.sh' ${E1:-%0}"
+in_pane "$C1" "'$REPO/claude/hooks/editor/claude-editor-toggle.sh' ${E1:-%0}"
 i=0; while [ "$i" -lt 10 ] && [ "$(act "$W1")" != "$C1" ]; do sleep 0.5; i=$((i+1)); done
 [ "$(act "$W1")" = "$C1" ] && ok "Alt e in the editor puts the keyboard back on the conversation" \
                           || bad "the active pane is $(act "$W1"), expected $C1"
-in_pane "$C1" "'$REPO/claude/hooks/editor/claude-edit-toggle.sh' $C1"
+in_pane "$C1" "'$REPO/claude/hooks/editor/claude-editor-toggle.sh' $C1"
 i=0; while [ "$i" -lt 10 ] && [ "$(act "$W1")" != "${E1:-}" ]; do sleep 0.5; i=$((i+1)); done
 [ "$(act "$W1")" = "${E1:-}" ] && ok "and Alt e on the conversation goes to its editor" \
                               || bad "the active pane is $(act "$W1"), expected $E1"

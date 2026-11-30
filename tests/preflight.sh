@@ -1,19 +1,13 @@
 #!/usr/bin/env bash
-# Everything checkable without a keyboard. Prints its own count -- never hardcode
+# Everything checkable without a keyboard. Prints its own count: never hardcode
 # that number anywhere, including in a commit message.
 #
-# THIS FILE IS DELIBERATELY bash 3.2 SAFE, and it is the only file here that is.
-# Every other script in this repo targets brew bash 5, and one of preflight's jobs
-# is to TELL YOU brew bash is missing -- which it cannot do if it needs brew bash
-# to run. No associative arrays, no mapfile, no ${x^^} in here.
+# Deliberately bash 3.2 safe, the only file here that is: one of its jobs is to tell
+# you brew bash is missing. No associative arrays, no mapfile, no ${x^^}.
 #
-# A check that cannot fail reads as coverage and is worse than none. Every section
-# below has been broken on purpose and watched to fail; tests/BROKEN-ON-PURPOSE.md
-# records what was changed and what the failure looked like.
-#
-# THE DESKTOP HAS ITS OWN since 2026-11-29: the window manager, the bar, the border
-# and the desktop palette (4c-4f) moved with their code to the mac-desktop-dotfiles
-# repo, whose tests/preflight.sh checks them. The gaps in the numbering are theirs.
+# Every check below has been broken on purpose and watched to fail;
+# tests/BROKEN-ON-PURPOSE.md records how. The gaps in the numbering (4c-4f) are the
+# desktop's checks, now in the mac-desktop-dotfiles repo's own preflight.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -113,10 +107,8 @@ sect "2. every script parses"
 # a parse error there would be this check's fault rather than the script's.
 if [ -x "$BREW_BASH" ]; then PARSER="$BREW_BASH"; else PARSER=/bin/bash; fi
 
-# EVERY FILE IN THE REPO IS LINTED. Each find in this section goes through this one
-# function, which skips only .git, so the checks cannot disagree about what "every
-# file" means. (Until 2026-11-29 it also pruned the desktop's folders, which had a
-# preflight of their own; they are the mac-desktop-dotfiles repo now.)
+# Every file in the repo is linted. Each find in this section goes through this one
+# function, which skips only .git, so the checks agree on what "every file" means.
 cockpit_find() {   # <find predicates and action> -> every matching file outside .git
     find "$REPO" -path "$REPO/.git" -prune -o \( "$@" \)
 }
@@ -127,10 +119,9 @@ for f in $(cockpit_find -name '*.sh' -not -path '*/.git/*' -print | sort); do
 done
 [ "$bad_n" -eq 0 ] && ok "$n scripts parse under $PARSER"
 
-# The Lua goes through nvim's own parser. loadfile COMPILES without running, so a
-# syntax error is caught here rather than the first time Alt e is pressed -- and it
-# would be caught silently there, because --remote-expr exits 2 for an expression
-# error and for a dead socket alike.
+# The Lua goes through nvim's own parser. loadfile compiles without running, so a
+# syntax error is caught here rather than silently at the first Alt e (--remote-expr
+# exits 2 for an expression error and a dead socket alike).
 LUA="$REPO/nvim/lua/claude/init.lua"
 if [ ! -r "$LUA" ]; then
     skip "nvim/lua/claude/init.lua not built yet"
@@ -144,43 +135,34 @@ else
     skip "nvim missing, cannot compile the RPC module"
 fi
 
-# NO LITERAL TAB ANYWHERE IN THE REPO. The tooling that maintains this tree turns a
-# real tab in a command string into an underscore -- which is the same transformation
-# tmux applies under LC_ALL=C, so every attempt to reproduce that bug was corrupted
-# in exactly the way the bug was. $'\t' is four safe characters. See the locale trap.
-# The tab is BUILT, not typed -- `grep -P` is not portable between the ugrep this
-# machine's PATH resolves and the BSD grep a hook can get, and this file is the last
-# place that should depend on which one it got.
+# The jq modules compile: a broken one would empty the launcher's RESUME rows and
+# stop tab labels, both silently, because their callers discard jq's stderr.
+for f in $(cockpit_find -name '*.jq' -type f -print | sort); do
+    mod="${f##*/}"; mod="${mod%.jq}"
+    if err=$(jq -n -L "${f%/*}" "include \"$mod\"; empty" 2>&1) && [ -z "$err" ]; then
+        ok "${f#$REPO/} compiles"
+    else
+        bad "the jq module ${f#$REPO/} does not compile" "$err"
+    fi
+done
+
+# No literal tab anywhere: the tooling that maintains this repo turns a real tab in a
+# command string into an underscore (CLAUDE.md). Write $'\t'. The tab here is built,
+# not typed, and found with plain grep, because `grep -P` differs between the ugrep
+# and BSD grep this script may get.
 TAB_CHAR=$(printf '\t')
-# grep gets its file list from cockpit_find rather than -r --include, so this check
-# and the parse check above walk the same files.
-tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
+tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' \) -type f -print0 \
          | xargs -0 grep -l -- "$TAB_CHAR" 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
                  || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
 
-# NO UNBRACED EXPANSION AGAINST A GLYPH. `CLIP="$CLIP<ellipsis>"` cost a live Stop
-# hook on 2026-09-12, in the middle of Round 2: bash reads an identifier byte by
-# byte, absorbs the ellipsis's leading \342 into the NAME, looks up a variable that
-# was never set, and `set -u` aborts the hook. It is NOT the locale trap -- measured
-# failing identically under en_US.UTF-8 and C.UTF-8 -- so nothing this repo does to
-# LC_ALL can prevent it, and `${...}` is the whole fix. The instance was one line;
-# the class is repo-wide, because the bar, the pickers and the status line are all
-# built out of glyphs.
-#
-# PERL, NOT grep, AND THAT IS THE SECOND BUG IN THIS CHECK. The first version asked
-# `grep -E` for `[^\x00-\x7F]`. Under the ugrep an interactive PATH resolves that is
-# a byte class and it found exactly the one line; under the BSD grep this script
-# actually gets it is the literal set {\, x, 0-7, F}, which matched `$USER ` and
-# fifty other innocent lines. Same pattern, same repo, two answers -- which is the
-# grep-dialect warning in CLAUDE.md arriving in person. perl reads bytes, everywhere.
-#
-# COMMENT LINES ARE SKIPPED, and that is not laziness: this repo is mostly comments,
-# the line above WRITES the broken form on purpose to explain it, and a check that
-# fires on the prose explaining it is the fourth inert-check mode in CLAUDE.md
-# wearing a different hat. Code is what is linted.
+# No unbraced expansion against a glyph. Bash reads an identifier byte by byte, so in
+# `$NAME<ellipsis>` the glyph's first byte joins the name, and `set -u` aborts on the
+# unset variable. No locale prevents it; `${NAME}` does. perl, not grep, because the
+# byte class means different things to ugrep and BSD grep. Comment lines are
+# skipped, since prose here writes the broken form to explain it.
 GLYPH_LINT='print "$ARGV:$.: $_" if /^\s*#/ ? 0 : /\$[A-Za-z_]\w*[\x80-\xff]/; close ARGV if eof'
-glyphed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' \) -type f -print0 \
+glyphed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' \) -type f -print0 \
           | xargs -0 perl -ne "$GLYPH_LINT" | sed "s|^$REPO/||")
 [ -z "$glyphed" ] && ok "no unbraced expansion runs into a multi-byte glyph" \
                   || bad "unbraced expansion before a glyph:" "$glyphed"$'\n'"       write \${NAME} -- bash absorbs the glyph's first byte into the variable name"
@@ -200,11 +182,8 @@ else
         bad "tmux.conf failed to load" "$err"
     fi
 
-    # EVERY `set` READS BACK AS WHAT WAS ASKED FOR. This is the general form of a
-    # real bug: `pane-border-lines rounded` is not a valid value, tmux answers
-    # "unknown value" and exits 1 when you type it -- but inside a config file the
-    # option is silently left at its default and the parse does not abort. Checking
-    # that the file loads is therefore NOT checking that it took effect.
+    # Every `set` reads back as written. Inside a config file an invalid value is
+    # silently ignored, so "the file loads" does not mean "it took effect".
     drift=0
     while read -r line; do
         opt=$(printf '%s' "$line" | awk '{print $3}')
@@ -223,22 +202,19 @@ EOF
     p=$("$TMUX_BIN" -L "$SOCK" show -gv prefix)
     [ "$p" = "M-Space" ] && ok "prefix is M-Space" || bad "prefix is $p, expected M-Space"
 
-    # NO HOOK ON A WINDOW SWITCH. Until README decision 30 one shared editor followed
-    # the conversation through session-window-changed; every window has its own now,
-    # and a hook left behind would run a deleted script on every switch. Read back
-    # from the server, not grepped from the file, whose comments may name it.
+    # No hook on a window switch: each window has its own editor (decision 30).
+    # Read back from the server, not grepped from the file, whose comments may name it.
     h=$("$TMUX_BIN" -L "$SOCK" show-hooks -g session-window-changed 2>/dev/null)
     case "$h" in
         *run-shell*) bad "a window switch runs something" "$h" ;;
         *) ok "a window switch runs nothing (each window has its own editor)" ;;
     esac
 
-    # NOTHING ON CTRL. Ctrl belongs to the applications: nvim's C-s/C-h/C-o/C-b and
-    # fzf's C-n/C-p. Mouse and wheel bindings are tmux's own defaults, not ours.
+    # Nothing on Ctrl: it belongs to nvim and fzf. Mouse bindings are tmux's defaults.
     ctrl=$("$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | grep -v Mouse | grep -v Wheel | grep -v Click | awk '{print $4}' | grep -c '^C-')
     [ "${ctrl:-0}" -eq 0 ] && ok "no Ctrl binding in the root table" || bad "$ctrl Ctrl bindings in the root table"
 
-    # THE BAR MUST NEVER COMPUTE. It is a cat of a cache the hooks write.
+    # The bar never computes: it is a cat of the file the hooks write.
     sr=$("$TMUX_BIN" -L "$SOCK" show -gv status-right)
     case "$sr" in
         *bash*) bad "status-right runs bash" "$sr" ;;
@@ -246,9 +222,8 @@ EOF
         *)      bad "status-right is neither a cat nor obviously safe" "$sr" ;;
     esac
 
-    # THE EDITOR KEYS ARE BOUND. Alt e and the two divider keys are the whole of
-    # Phase 3's surface, and a binding that silently did not parse would leave the
-    # editor reachable only through the Alt / menu.
+    # The editor and review keys are bound: a binding that silently failed to parse
+    # would leave them reachable only through the Alt / menu.
     missing=""
     for k in M-e M-. M-, M-d; do
         "$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -qxF "$k" || missing="$missing $k"
@@ -261,35 +236,22 @@ EOF
     [ "${au:-0}" -eq 0 ] && ok "Alt Up / Alt Down left to Claude Code" || bad "$au Alt-arrow bindings would be dead inside Claude Code"
 
     "$TMUX_BIN" -L "$SOCK" kill-server 2>/dev/null
-    # A tmux socket FILE outlives the server it belonged to -- kill-server does not
-    # unlink it, so without this line every preflight run leaves one behind in
-    # /tmp/tmux-$UID. There were 121 of them from the three rigs before anyone looked.
+    # kill-server does not unlink the socket file, so remove it.
     rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK"
 fi
 
 # --- 4. the palette is one palette ----------------------------------------------
-# Several files carry these hexes and none can source another. claude-theme.sh is the
-# source of truth; every other carrier is checked against it. The desktop's carriers
-# (btop, sketchybar, borders, the keys sheet) are in the mac-desktop-dotfiles repo and
-# answer to its own lib/desk-lib.sh, in that repo's tests/preflight.sh, 4f.
+# claude-theme.sh is the source of truth. Files that cannot source it restate hexes
+# and are checked against it; bash files source it and must carry no hex of their own.
 sect "4. theme"
 
 THEME="$REPO/claude/hooks/lib/claude-theme.sh"
 if [ ! -r "$THEME" ]; then
     bad "claude/hooks/lib/claude-theme.sh missing"
 else
-    # nvim/lua/plugins/colorscheme.lua IS NOT IN THIS LIST ANY MORE, and its absence
-    # is a decision rather than an omission: ~/.config/nvim is the user's own NvChad
-    # and Phase 5 leaves it alone (README decision 6), so that file will never exist
-    # and the skip it produced was permanent. A skip that can never resolve reads
-    # like work outstanding for as long as the repo lives.
-    #
-    # claude/statusline-command.sh is not here either, for the opposite reason: it is
-    # bash, so it SOURCES claude-theme.sh instead of restating the hexes. It is
-    # checked below on that basis -- scanning a file with no hexes in it for stray
-    # hexes is a check that cannot fail.
+    # Only files that do restate hexes are listed: scanning a file with none for
+    # stray ones is a check that cannot fail.
     for carrier in tmux/tmux.conf \
-                   claude/hooks/fleet/claude-fleet-update.sh \
                    claude/hooks/review/claude-diff-preview.sh; do
         f="$REPO/$carrier"
         [ -r "$f" ] || { skip "theme: $carrier not built yet"; continue; }
@@ -300,19 +262,13 @@ else
         [ "$stray" -eq 0 ] && ok "theme: $carrier agrees with claude-theme.sh"
     done
 
-    # The status line carries the palette by SOURCING it, so the claim is that it
-    # still does -- and that it has not quietly grown a hex of its own alongside.
+    # The status line sources the palette, so the claims are that it still does and
+    # that it has grown no hex of its own.
     SL="$REPO/claude/statusline-command.sh"
     if [ ! -r "$SL" ]; then
         skip "theme: claude/statusline-command.sh not built yet"
     else
-        # ANCHORED ON THE ASSIGNMENT, NOT ON THE STRING ANYWHERE IN THE FILE. The
-        # first version was `grep -q claude-lib.sh`, and it could not fail: the
-        # script's own header explains at length why it sources the library, so
-        # pointing LIB at /dev/null left the name in four comments and the check
-        # green. It was the phase5 suite's CT_BLUE assertion that caught the
-        # mutation, not this line. A check that matches prose is a check that
-        # matches prose.
+        # Anchored on the assignment: the name also appears in comments.
         if grep -q -E '^LIB=.*claude-lib\.sh' "$SL"; then
             ok "theme: the status line sources the palette rather than restating it"
         else
@@ -323,14 +279,16 @@ else
                             || bad "theme: claude/statusline-command.sh has $n literal hexes; it should source them"
     fi
 
-    # THE CLAUDE CODE TUI THEME IS CHECKED DIFFERENTLY, and deliberately so. It is
-    # the one carrier that DERIVES colours rather than only naming them: every
-    # *Shimmer key is a lightened twin of the colour beside it, the diff keys are
-    # blended backgrounds, and three keys use wallpaper colours that the
-    # eighteen-colour subset in claude-theme.sh does not carry at all. Checking
-    # "every hex is in the palette" here would fail on 20 of 36 correct values, so
-    # the check names the derived CATEGORIES and asserts everything else is core.
-    # A new stray colour outside those categories still fails.
+    # The fleet bar is bash too, and took its colours from a copy of the palette
+    # until it was found to source claude-lib.sh anyway. No hex may come back.
+    FB="$REPO/claude/hooks/sessions/claude-fleet-bar.sh"
+    n=$(grep -c -E '#[0-9a-fA-F]{6}' "$FB")
+    [ "${n:-0}" -eq 0 ] && ok "theme: the fleet bar takes every colour from the palette (no literal hex)" \
+                        || bad "theme: claude/hooks/sessions/claude-fleet-bar.sh has $n literal hexes; use the CT_ names"
+
+    # The Claude Code TUI theme derives colours (shimmer twins, blended diff
+    # backgrounds, three wallpaper colours outside the palette), so the derived key
+    # categories are skipped and every other key must be a palette hex.
     T="$REPO/claude/themes/outback-dusk.json"
     if [ ! -r "$T" ]; then
         skip "theme: claude/themes/outback-dusk.json not built yet"
@@ -349,16 +307,8 @@ else
 fi
 
 # --- 4b. the keys the multiplexer owns, in two files --------------------------------
-#
-# nvim/lua/claude/cockpit.lua tells the editor which Alt chords tmux eats before the
-# terminal sees them. That list is a COPY of tmux.conf's root-table Alt bindings plus
-# the prefix, and a copy is a thing that drifts -- silently, because the symptom is a
-# keypress doing the wrong thing rather than an error. Checked in BOTH directions:
-# a binding added to tmux.conf and not to the module leaves nvim free to map a dead
-# key, and one removed from tmux.conf and left here reserves a key for nothing.
-#
-# bash 3.2 SAFE like the rest of this file: no associative arrays, no mapfile. Two
-# sorted lists and a `comm`.
+# nvim/lua/claude/cockpit.lua's reserved list copies tmux.conf's root-table Alt
+# bindings plus the prefix. Checked in both directions, with two sorted lists and comm.
 sect "4b. reserved keys"
 LUAK="$REPO/nvim/lua/claude/cockpit.lua"
 if [ ! -r "$LUAK" ]; then
@@ -391,8 +341,7 @@ else
     fi
 fi
 
-# --- 4c-4f moved to the mac-desktop-dotfiles repo on 2026-11-29 (the window ---------
-# manager, the bar, the focus border, the desktop's palette), with their numbers kept.
+# --- 4c-4f are the desktop's, in the mac-desktop-dotfiles repo -----------------------
 
 # --- 5. hooks that must not exist -----------------------------------------------
 sect "5. hooks"
@@ -411,10 +360,8 @@ else
 fi
 
 # Every script under claude/hooks/ sits in a folder, has a section in that folder's
-# SPEC.md, and every section names a script that is there (README decision 29).
-# MATCHED ON THE `## claude-x.sh` HEADING, never on the name anywhere in the file:
-# every spec names its neighbours in prose, so a bare search would find the prose.
-# Builtins only -- `grep` is ugrep here, and this file must stay 3.2-safe.
+# SPEC.md, and every section names a file that is there (decision 29).
+# Matched on the `## claude-x.sh` heading, never on the name in prose. Builtins only.
 HK="$REPO/claude/hooks"
 loose=""; unspecced=""; orphaned=""
 for f in "$HK"/*.sh; do [ -e "$f" ] && loose="$loose ${f##*/}"; done
@@ -489,14 +436,14 @@ fi
 
 # --- 6e. the status line, the notifier and the tab label ----------------------------
 sect "6e. status line, notifier, tab label"
-if [ -x "$REPO/tests/phase5-test.sh" ] && [ -x "$BREW_BASH" ]; then
-    if out=$("$BREW_BASH" "$REPO/tests/phase5-test.sh" 2>&1); then
-        ok "phase5-test.sh: $(printf '%s' "$out" | tail -1)"
+if [ -x "$REPO/tests/statusline-notify-label-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/statusline-notify-label-test.sh" 2>&1); then
+        ok "statusline-notify-label-test.sh: $(printf '%s' "$out" | tail -1)"
     else
-        bad "phase5-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+        bad "statusline-notify-label-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
     fi
 else
-    skip "phase5-test.sh needs brew bash"
+    skip "statusline-notify-label-test.sh needs brew bash"
 fi
 
 # --- 7. settings.json wiring -------------------------------------------------------
@@ -508,19 +455,13 @@ else
         if jq -e ".hooks.\"$ev\"" "$S" >/dev/null 2>&1; then ok "$ev registered"
         else bad "$ev missing from settings.json"; fi
     done
-    # Every hook command must name brew bash BY ABSOLUTE PATH: a hook does not
-    # reliably inherit an interactive shell's PATH, and /bin/bash here is 3.2.
+    # Every hook command names brew bash by absolute path: /bin/bash is 3.2.
     stray=$(jq -r '.hooks | to_entries[] | .value[] | .hooks[] | .command' "$S" | grep -cv "^$BREW_BASH ")
     [ "${stray:-0}" -eq 0 ] && ok "every hook command names brew bash absolutely" \
                             || bad "$stray hook commands do not start with $BREW_BASH"
 
-    # THE STATUS LINE IS NOT UNDER .hooks, AND THAT IS HOW IT ESCAPED. It ran as
-    # `bash ~/.claude/statusline-command.sh` for the whole of Phases 0-4 while this
-    # check reported every command clean, because the check only ever walked .hooks.
-    # `bash` from a PATH that does not have brew first is /bin/bash 3.2 on macOS, and
-    # invoking a script by name that way IGNORES ITS SHEBANG -- so a bash-5 status
-    # line would have been run by 3.2, where ${x:0:n} on a multibyte string and
-    # printf -v into a named variable both behave differently or not at all.
+    # The status line is not under .hooks, so it is checked on its own: `bash file`
+    # ignores the shebang, and a bare `bash` may be 3.2.
     sl_cmd=$(jq -r '.statusLine.command // ""' "$S")
     case "$sl_cmd" in
         "") skip "settings.json has no statusLine" ;;
@@ -528,14 +469,10 @@ else
         *) bad "statusLine runs '$sl_cmd', which does not start with $BREW_BASH" ;;
     esac
 
-    # THE TRACKED FILE HAS NO autoMode KEY, and it is the TRACKED file that is read,
-    # not the working one. This file is ~/.claude/settings.json through the install's
-    # symlink, so Claude Code rewrites it in place, and on 2026-11-28 it wrote an
-    # autoMode block naming a private repo. The working file may carry that, and is
-    # left uncommitted on purpose; what must never happen is that it is committed into
-    # a public tree. So the check reads HEAD. The mutation rig's scratch copy has no
-    # .git and so no HEAD: there the file stands in for it, and tests/mutation-test.sh
-    # puts HEAD's version of the file into every copy for exactly that reason.
+    # HEAD's settings.json has no autoMode key. Claude Code rewrites the live file
+    # (it is ~/.claude/settings.json through the symlink) and may add one naming a
+    # private repo; the working file may carry it, a commit must not. A copy with no
+    # .git (the mutation rig) reads the file instead, and that rig puts HEAD's in.
     if [ -e "$REPO/.git" ]; then
         am_from="HEAD:claude/settings.json"
         am_json=$(git -C "$REPO" show "$am_from" 2>&1) || am_json=""

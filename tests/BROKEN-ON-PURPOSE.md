@@ -170,7 +170,7 @@ the anchor now, so a mutation that does not land says so.
   assertion still passes and only the *reuse* one breaks. A mutation can land, break
   something real, and still look inert if you are watching the wrong assertion.
 - **The stale-socket check could not fail at all**, and the reason is structural
-  rather than a typo: `claude-edit.sh` removes its own socket on the way out, so
+  rather than a typo: `claude-editor-pane.sh` removes its own socket on the way out, so
   looking at the filesystem after the run proves nothing, and the stub `nvim` binds
   happily whether or not the corpse is still there. The observation had to move
   *inside* the moment being tested — the stub now records whether the file existed at
@@ -220,7 +220,7 @@ quote-and-parentheses assertion compared a full path against a basename, because
 tabpage cwd in one case, absolute in the other. `fnamemodify(..., ':t')` is what the
 question actually was.
 
-## Phase 5 — `tests/phase5-test.sh`
+## Phase 5 — `tests/statusline-notify-label-test.sh`
 
 Same rule, run through a harness that refuses to score a mutation it could not
 apply: it diffs the file after the `perl -pi -e` and prints **INERT MUTATION** if
@@ -272,7 +272,7 @@ tell the two forms apart.
 mind.** An empty bar and a missing bar look nearly identical on screen and mean
 completely different things — zero, versus the payload not saying.
 
-### The notifier — `claude/hooks/fleet/claude-notify.sh`
+### The notifier — `claude/hooks/sessions/claude-notify.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -296,7 +296,7 @@ exactly that zero. The `frontmost check runs unconditionally` mutation is the on
 that proves it: it failed nine checks at once, starting with `the osascript stub
 logged nothing; every check below is inert`.
 
-### The tab label — `claude/hooks/fleet/claude-tab-label.sh`
+### The tab label — `claude/hooks/sessions/claude-tab-label.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -389,7 +389,7 @@ never reached the code.**
 Both are the same shape as the popup check in Phase 2: **a check whose subject the
 harness never puts into the failing state cannot fail.** That is now three times.
 
-### The seam — `claude/hooks/fleet/claude-status.sh`
+### The seam — `claude/hooks/sessions/claude-record-state.sh`
 
 | Check | Mutation | Failure seen |
 |---|---|---|
@@ -450,7 +450,7 @@ find something.
 | two long names: renderer exits 0 | `${CLIP}` → `$CLIP` | `renderer exited 1` |
 | …nothing unbound on stderr | same | `line 237: CLIP?: unbound variable` |
 | …a clipped label reached the bar | same | `no ellipsis in the bar` (empty output) |
-| no unbraced expansion before a glyph | same | `claude/hooks/fleet/claude-fleet-update.sh:237` |
+| no unbraced expansion before a glyph | same | `claude/hooks/sessions/claude-fleet-bar.sh:237` |
 
 All four were confirmed to fail against the restored bug and pass against the fix.
 
@@ -547,14 +547,15 @@ repo's setting and not tmux's:
 So `-n` sets it by itself, and the call was redundant. `pickers-test.sh` stays at 19
 and no check was touched to keep it there — nothing asserted the line; the only
 mentions of `automatic-rename` under `tests/` are the prose in this file and in
-`phase5-test.sh` explaining why there is no check for it.
+`statusline-notify-label-test.sh` explaining why there is no check for it.
 
 ---
 
 ## 2026-09-27 — `tests/mutation-test.sh`, the rig that keeps these runnable
 
 Seeded with eight rows from the tables above: the ones on code that backlog items 2–6
-(README, *Catching up with Windows*) will move. They are the fleet updater's clip and
+(the README's *Catching up with Windows*, since removed; `git show e39f975~1:README.md`)
+will move. They are the fleet updater's clip and
 retraction, the seam's marker sweep, discovery's role and shell guards, the launcher's
 owner guard and close bind, and the diff preview's seal. `--list` names them.
 `claude_lock` has no check at all, so it has no row; item 5 brings both.
@@ -567,7 +568,7 @@ scratch copy of the repo with bad mutations appended, one for each verdict other
 |---|---|---|
 | INERT, anchor missing | an anchor that is not in the file | `anchor found 0 times` |
 | INERT, nothing changed | old and new the same string | `is byte-identical after the mutation` |
-| SURVIVED | rewrite a comment in `claude-live-panes.sh` | `hooks-test.sh still passes` |
+| SURVIVED | rewrite a comment in `claude-live-instances.sh` | `hooks-test.sh still passes` |
 | WRONG | the role-guard mutation, expecting the shell guard's text | `failed, but not with "a shell was counted…"`, followed by the FAIL line it did produce |
 | BASELINE | the copy's subject broken before any mutation | `hooks-test.sh fails unmutated, so nothing it says counts` |
 
@@ -590,7 +591,7 @@ mutation it produces is byte-for-byte the same. It was re-run and was still kill
 
 ## 2026-09-27 — the hooks Claude Code keeps the stdout of print nothing
 
-Backlog item 2. Until now `claude-fleet-update.sh` printed the bar as well as writing
+Backlog item 2. Until now `claude-fleet-bar.sh` printed the bar as well as writing
 `.rendered`. Claude Code adds a `SessionStart` or `UserPromptSubmit` hook's stdout to
 the conversation, so every prompt carried tmux markup into the model's context. The
 fix is at the source rather than a `>/dev/null` in `settings.json`: the updater prints
@@ -695,7 +696,7 @@ if it ever returns.
 | and it titles the window yabai finds it by | drop the `-c "set title titlestring=..."` argument | `the server sets no window title` |
 
 Rows in `tests/mutation-test.sh` (`edit-headless`, `edit-title`); both killed. Both
-checks read the argv the nvim stub logged, not `claude-edit.sh`'s text. The script's
+checks read the argv the nvim stub logged, not `claude-editor-pane.sh`'s text. The script's
 comments say "headless" and "titlestring" several times, so a check that grepped the
 file would pass with the flags deleted.
 
@@ -800,7 +801,7 @@ first `expected `, which would match other failures, and was pinned to its own m
 
 `claude-split.sh`, the `editor-view` role, the view preference in `claude_open`, the
 zoom that put a view away, and the tmux half of `claude-divider.sh` are gone
-(README decision 24). The checks that covered them went with them. The checks that
+(decision 24). The checks that covered them went with them. The checks that
 would have been left **inert** by the cut were rewritten or removed, not kept green:
 
 - **"Alt e builds no side view on the desktop"** could no longer fail, because no
@@ -825,7 +826,7 @@ Every mutation aimed at the changed files (`edit-*`, `ewin-*`, `back-*`, `ratio-
 
 ## 2026-10-25 — preflight 5, every hook script has a spec
 
-`claude/hooks/` moved into five folders, each with a `SPEC.md` (README decision 29).
+`claude/hooks/` moved into five folders, each with a `SPEC.md` (decision 29).
 Preflight 5 gained three checks. Each was broken in a copy of the tree, and the copy
 was listed to confirm the mutation had landed:
 
@@ -833,7 +834,7 @@ was listed to confirm the mutation had landed:
 |-------|-----------|-------------|
 | every hook script is in a folder | copy `claude-heartbeat.sh` to `claude/hooks/` | `scripts loose at claude/hooks/: claude-heartbeat.sh` |
 | every hook script has a section in its folder's SPEC.md | rename the heading `## claude-repos.sh` to `## repos` | `no SPEC.md section for: pickers/claude-repos.sh` |
-| every SPEC.md section names a script that exists | rename `review/claude-diff.sh` to `claude-gone.sh` | `SPEC.md sections for scripts that are not there: review/claude-diff.sh` |
+| every SPEC.md section names a script that exists | rename `review/claude-diff-picker.sh` to `claude-gone.sh` | `SPEC.md sections for scripts that are not there: review/claude-diff-picker.sh` |
 
 The checks match on the `## claude-x.sh` **heading**, not on the name anywhere in
 the spec. Every spec names its neighbours in prose, so a bare search would have
@@ -890,7 +891,7 @@ All six are in `tests/mutation-test.sh`, and all six were killed on a full run.
 *Moved on 2026-11-29 to the mac-desktop-dotfiles repo's `tests/BROKEN-ON-PURPOSE.md`: 4c, warp falls through to the space beside (2026-11-08).*
 
 
-## 2026-11-08 — every window owns its editor (README decision 30)
+## 2026-11-08 — every window owns its editor (decision 30)
 
 `tests/editor-test.sh` was rewritten with the change. Section B runs against a tmux
 and nvim stub, C against a live nvim, and D against a real server with two windows
@@ -935,7 +936,7 @@ expected text, and each fails it for its own reason.
 - **The old stale-socket measurement had stopped holding**, and that is the inert
   check here. It was red in preflight's baseline because nvim 0.12.6 binds over a
   stale file. It now measures what is true: a *live* socket fails `--listen`, which
-  is the case `claude-edit.sh` must handle, and the probe tells the two apart.
+  is the case `claude-editor-pane.sh` must handle, and the probe tells the two apart.
 
 **Removed with the code they covered**, not kept green: every `ewin-*`, `back-*`,
 `ratio-*` and `follow-*` row, `edit-title`, the old `edit-headless` (which asserted
@@ -996,3 +997,47 @@ on an rsync copy of the worktree, with HEAD's `settings.json` in it.
 
 The unbraced-glyph lint goes through the same function and was not mutated
 separately. Not a rig row: the rig changes one existing file and cannot add one.
+
+---
+
+## 2026-11-29 — the clarity pass: one state reader, no palette copy, renamed paths
+
+The review/clarity refactor moved code under several checks, removed two, and added
+five. Paths below are the new ones (`fleet/` is now `sessions/`, `phase5-test.sh` is
+`statusline-notify-label-test.sh`; `docs/history/renames.md` has the full list).
+
+**Removed, because their subject is gone.** `claude-fleet-bar.sh` (was
+`claude-fleet-update.sh`) carried copies of the palette and of `CLAUDE_WORKING_RE`,
+on the claim that it "sources nothing at all". It sourced `claude-lib.sh` a few
+lines below the rate gate, and only the gate has to run before that. The copies are
+gone, and with them:
+
+| Check that went | Why |
+|---|---|
+| `hooks-test.sh` 3, "the working regex is identical in both files" | there is one copy; the bar calls `claude_working` |
+| preflight 4, "theme: claude/hooks/fleet/claude-fleet-update.sh agrees with claude-theme.sh" | the file has no hex left, so scanning it for stray ones could not fail. Replaced by the "no literal hex" row below |
+| `hooks-test.sh` 8, "fleet/claude-fleet-update.sh sets LC_ALL itself" | it no longer does; the lib it sources does, and the lib's own row and the hostile-locale discovery row stay |
+
+**Added.**
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `hooks-test.sh` 13, the state reader keeps the newest file per pane and skips temp files, dotfiles and non-state files | drop the `.*\|*.tmp-*` skip in `claude_parse_state_file` (`state-skip`) | killed: `the state reader returned [...]` (the half-written temp file won) |
+| ... newest wins | `-gt` to `-lt` in `claude_read_session_states` (`state-newest`) | killed: `the state reader returned [...]` (the oldest file won) |
+| preflight 4, the fleet bar takes every colour from the palette (no literal hex) | put `C_RUN='#6f9ef2'` back after `bar_file=` (`fleet-hex`) | killed: `theme: claude/hooks/sessions/claude-fleet-bar.sh has 1 literal hexes; use the CT_ names` |
+| preflight 2, `claude/hooks/lib/claude-prompt-title.jq` compiles | `def prompt_title:` loses its colon (`jq-compile`) | killed: `the jq module claude/hooks/lib/claude-prompt-title.jq does not compile` |
+| `pickers-test.sh` 7, the switcher's two-phase draw, now anchored on the `--bind "start:reload(...)"` line and the `--no-scrape` call | delete the start:reload bind line (`switcher-reload`) | killed: `the switcher's two-phase draw is broken` |
+
+The switcher row replaced a bare `grep -q 'start:reload'`, which the rewritten
+comment above the call also contains: the fourth inert mode, caught while rewriting
+the comment rather than by a mutation. The preflight tab and glyph lints now include
+`*.jq` files.
+
+**Re-anchored.** Thirteen rows' anchors named variables or comments that the pass
+renamed or rewrote (`fleet-clip`, `hook-stdout`, `launcher-exit`, `launcher-owner`,
+`route-window`, `route-review`, `open-role`, `open-fallback`, `open-self`,
+`toggle-window`, `div-perwindow`, `div-noeditor`, `edit-sockname`). `launcher-exit`
+used to anchor on a comment; it now anchors on the code around the Esc branch.
+`launcher-owner` now deletes the `[ -z "$owner" ] || continue` guard. Every row's
+anchor was checked to occur exactly once, and the rig was run over all of them:
+**49 killed, 0 not**. That run was made from a throwaway clone with the pass committed, because `fresh_copy` puts HEAD's `settings.json` into every copy: run from the uncommitted worktree, HEAD still names `fleet/`, so `hooks-test.sh` (and preflight, which runs it) fail at baseline with `the fleet updater wrote no .rendered` and every row on them reads BASELINE. Once the pass is committed, the rig runs from the checkout as before.

@@ -1,59 +1,43 @@
 #!/opt/homebrew/bin/bash
-# Every git checkout the launcher offers, one per line:  <name><TAB><path><TAB><owner>
+# Every git checkout the launcher can offer, one per line:  <name><TAB><path><TAB><owner>
 #
-# <owner> is EMPTY for a real repo and the OWNING REPO'S PATH for a git worktree.
-# The launcher uses that third column to keep worktrees out of NEW -- you start new
-# work in a repo, not in a scratch checkout -- while still reaching their
-# conversation history for RESUME.
+# <owner> is empty for a repo and the owning repo's path for a worktree. The launcher
+# keeps worktrees out of NEW but still reaches their conversations for RESUME: Claude
+# Code keys sessions by cwd, so a worktree's conversations live under their own
+# project directory and `claude --resume` in the main repo never lists them.
 #
-# WHY THAT MATTERS: Claude Code keys its session list by CWD, so a session started
-# in a worktree lives in its own ~/.claude/projects/<encoded-cwd> directory and
-# `claude --resume` run from the main repo never lists it. On the Windows machine
-# that read as a lost conversation.
+# A repo is a direct child of a root in CLAUDE_REPO_ROOTS (`;`-separated) with a
+# `.git`; a worktree is a directory under <repo>/CLAUDE_WORKTREE_SUBDIR. The test is
+# `-e`, because a worktree's .git is a file. A glob rather than `git worktree list`,
+# which would be a process per repo on every press.
 #
-# TWO GUARDS HID WORKTREES THERE, either of which was enough on its own, and both
-# are avoided here:
-#   1. the root glob is <root>/*/ and a worktree sits a level deeper;
-#   2. the test was [ -d "$path/.git" ] -- and INSIDE A WORKTREE .git IS A FILE
-#      holding "gitdir: ...", so even one the glob reached was dropped.
-# The test below is -e.
-#
-# A GLOB, NOT `git worktree list`: that would be one process per repo on every
-# Alt s, a dozen of them before a single row existed.
-#
-# SOURCED by claude-launcher.sh inside a process substitution, and runnable on its
-# own. No `exit`, for the first reason.
+# Sourced by the launcher inside a process substitution, and runnable on its own, so
+# it never calls `exit`. Its names carry a _repos_ prefix for the same reason.
 
-roots="${CLAUDE_REPO_ROOTS:-$HOME/projects}"
-wt_sub="${CLAUDE_WORKTREE_SUBDIR:-.claude/worktrees}"
+_repos_roots="${CLAUDE_REPO_ROOTS:-$HOME/projects}"
+_repos_worktree_subdir="${CLAUDE_WORKTREE_SUBDIR:-.claude/worktrees}"
 
-EMITTED=""
-emit() {
-    local path="$1" owner="${2-}"
-    EMITTED=""
-    [ -e "$path/.git" ] || return 0          # -e, not -d: see the header
-    printf '%s\t%s\t%s\n' "${path##*/}" "$path" "$owner"
-    EMITTED="$path"
+# _repos_print_checkout PATH [OWNER] -> prints the row and returns 0 if PATH is a checkout.
+_repos_print_checkout() {
+    [ -e "$1/.git" ] || return 1
+    printf '%s\t%s\t%s\n' "${1##*/}" "$1" "${2-}"
 }
 
-emit_family() {
-    local repo d
-    emit "$1"
-    repo="$EMITTED"
-    [ -n "$repo" ] || return 0
-    # ONE -d before the glob. Most repos have never had a worktree, and expanding a
-    # glob against a directory that does not exist is still a filesystem round trip.
-    [ -d "$repo/$wt_sub" ] || return 0
-    for d in "$repo/$wt_sub"/*/; do
-        [ -d "$d" ] && emit "${d%/}" "$repo"
+_repos_print_repo_and_worktrees() {    # PATH
+    local repo="$1" d
+    _repos_print_checkout "$repo" || return 0
+    # Most repos have no worktree directory; one test spares a glob against nothing.
+    [ -d "$repo/$_repos_worktree_subdir" ] || return 0
+    for d in "$repo/$_repos_worktree_subdir"/*/; do
+        [ -d "$d" ] && _repos_print_checkout "${d%/}" "$repo"
     done
 }
 
-IFS=';' read -r -a _cr_roots <<< "$roots"
-for _cr_root in "${_cr_roots[@]}"; do
-    [ -d "$_cr_root" ] || continue
-    for _cr_d in "$_cr_root"/*/; do
-        emit_family "${_cr_d%/}"
+IFS=';' read -r -a _repos_root_list <<< "$_repos_roots"
+for _repos_root in "${_repos_root_list[@]}"; do
+    [ -d "$_repos_root" ] || continue
+    for _repos_dir in "$_repos_root"/*/; do
+        _repos_print_repo_and_worktrees "${_repos_dir%/}"
     done
 done
-unset _cr_roots _cr_root _cr_d
+unset _repos_roots _repos_worktree_subdir _repos_root_list _repos_root _repos_dir

@@ -1,62 +1,36 @@
 #!/opt/homebrew/bin/bash
-# Sourced by every hook and every keypress script. Defines things; starts nothing.
+# Shared paths, locale, tools, lock and cleanup for every hook and keypress script.
+# Source it; never run it:
 #
 #     . "$HOME/.claude/hooks/lib/claude-lib.sh"
 #
-# Sourcing costs a file read. Running it would cost a process and set nothing in
-# the caller.
+# It defines names and starts nothing, so sourcing costs a file read and no process.
 
 [ -n "${CLAUDE_LIB_LOADED:-}" ] && return 0
 CLAUDE_LIB_LOADED=1
 
-# Location-relative, so the lib works both in the repo (preflight sources it
-# directly) and installed through the ~/.claude/hooks symlink.
+# Relative to this file, so the lib works from the repo, through the ~/.claude/hooks
+# symlink, and from the test rigs' copies.
 CLAUDE_HOOKS="${BASH_SOURCE[0]%/*/*}"
 . "$CLAUDE_HOOKS/lib/claude-theme.sh"
 
-# THE LOCALE IS FORCED, AND IT IS LOAD-BEARING -- MEASURED, NOT PRECAUTIONARY.
-#
-# `tmux list-panes -F` SANITISES ITS OWN OUTPUT ACCORDING TO THE LOCALE. With
-# LC_ALL=C (or no locale set at all) a TAB in a format string comes back as an
-# UNDERSCORE; under any UTF-8 locale the same call returns a real tab. Measured
-# 2026-09-10, both directions, same tmux 3.5a, same format, same server:
-#
-#   LC_ALL=C          -> %0_claude_claude_/Users/mk/projects/x_
-#   LC_CTYPE=C.UTF-8  -> %0\tclaude\tclaude\t/Users/mk/projects/x\t
-#
-# So under C the whole row read as ONE field, discovery matched nothing, and the
-# fleet bar drew "claude idle" with a live instance on screen -- no error anywhere.
-#
-# THIS IS NOT HYPOTHETICAL FOR THIS TREE. A tmux popup and a `#()` status command
-# inherit the tmux SERVER'S environment, not an interactive shell's, and nothing
-# guarantees that carries a locale. The same applies to the working-marker regex in
-# CLAUDE_WORKING_RE, which anchors on a multibyte glyph and needs UTF-8 character
-# semantics rather than byte semantics.
-#
-# C.UTF-8 rather than en_US.UTF-8: UTF-8 encoding with locale-neutral collation, so
-# nothing here starts sorting or casing by region. Both exist on this machine.
+# The locale is forced because tmux output depends on it. Under LC_ALL=C (or no
+# locale) `tmux list-panes -F` returns a tab as `_`, so every row reads as one field
+# and discovery silently finds nothing. Popups and `#()` commands inherit the tmux
+# server's environment, which may carry no locale. CLAUDE_WORKING_RE also needs UTF-8
+# character semantics. C.UTF-8 keeps collation locale-neutral. docs/macos-traps.md: "The locale trap".
 export LC_ALL=C.UTF-8
 
-# THE SAME TRAP FOR PATH, AND IT BIT FOR REAL. iTerm's profile starts the server as
-# `tmux new -A -s claude` straight from launchd, with no login shell in between --
-# so brew's `shellenv` never runs and the SERVER'S PATH is /usr/bin:/bin:/usr/sbin:
-# /sbin. Every popup inherits that. Alt s drew for ~80ms and closed, because the
-# launcher's `fzf` was "command not found" and the empty selection is "Esc".
-# Measured 2026-09-26 on the live server; the scratch servers in tests/ never saw
-# it, because they are started from a shell that already has brew on PATH.
-#
-# Prepended, and only when missing: a caller that already has it keeps its order.
+# The tmux server starts from launchd with the bare system PATH, and every popup
+# inherits it, so brew's bin is added when missing. Without it the launcher's `fzf`
+# is "command not found" and the popup closes at once.
 case ":$PATH:" in
     *:/opt/homebrew/bin:*) ;;
     *) export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH" ;;
 esac
 
-# AND GHCUP'S, FOR THE SAME REASON ONE LEVEL DOWN. Every editor's nvim is started by
-# claude-edit.sh in a pane of that server, so every LSP it spawns gets this PATH.
-# ghc and cabal live only in ~/.ghcup/bin, which ~/.zshrc adds by sourcing
-# ~/.ghcup/env -- so HLS found neither, fell back to a "Default" cradle and ignored
-# the .cabal file. Measured 2026-10-25 in ~/.local/state/nvim/lsp.log ("ghc: Not
-# found"). Same order as ~/.ghcup/env (cabal's bin first), same only-when-missing.
+# The same for ghcup: every editor's nvim, and so every LSP it starts, inherits this
+# PATH, and haskell-language-server needs ghc and cabal. Same order as ~/.ghcup/env.
 for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do
     case ":$PATH:" in
         *":$_d:"*) ;;
@@ -65,91 +39,101 @@ for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do
 done
 unset _d
 
-CLAUDE_DIR="$HOME/.claude/status"
-CLAUDE_MARKERS="$CLAUDE_DIR/markers"
-CLAUDE_HB="$CLAUDE_DIR/hb"
-CLAUDE_LOCKS_DIR="$CLAUDE_DIR/locks"
+CLAUDE_STATUS_DIR="$HOME/.claude/status"
+CLAUDE_MARKERS="$CLAUDE_STATUS_DIR/markers"
+CLAUDE_HEARTBEATS="$CLAUDE_STATUS_DIR/hb"
+CLAUDE_LOCKS_DIR="$CLAUDE_STATUS_DIR/locks"
 
-# macOS has NO timeout(1) and no flock(1). gtimeout comes from coreutils; the
-# absolute path is deliberate, because a hook does not reliably inherit a PATH.
+# Absolute paths, because a hook does not reliably inherit a PATH. macOS has no
+# timeout(1); gtimeout is coreutils'. Keep each on one `NAME=/path` line: the test
+# rigs stub a tool by rewriting that line in a copy.
 CLAUDE_TIMEOUT=/opt/homebrew/bin/gtimeout
 CLAUDE_TMUX=/opt/homebrew/bin/tmux
-# Named once, because fzf --with-shell needs it by absolute path in every picker
-# (the login shell here is zsh, and the previews source bash scripts with arrays).
+# fzf --with-shell needs bash by absolute path: the login shell is zsh, and the
+# previews source bash scripts that use arrays.
 CLAUDE_HOOKS_BASH=/opt/homebrew/bin/bash
 
-# Every tmux call, with a timeout on it. Invariant 2: one hung call must never
-# become N hung calls.
+# The only way to call tmux: with a timeout, so one hung call cannot become many.
 ctmux() { "$CLAUDE_TIMEOUT" 3 "$CLAUDE_TMUX" "$@" 2>/dev/null; }
 
 # ---------------------------------------------------------------------------------
-# WHAT A WORKING CLAUDE PANE LOOKS LIKE -- MEASURED HERE, NOT PORTED.
+# Is a Claude pane mid-turn? Hooks cannot fire mid-turn, so only the screen can say.
+# The pattern was derived from 115 one-second captures of real turns on this
+# machine's Claude Code. tests/fixtures/marker-rows.txt holds one row per observed
+# phase, and hooks-test.sh checks the pattern against every row.
 #
-# The hooks cannot fire mid-turn, so "is this instance working right now" can only
-# be read off its screen. The Windows tree's pattern was measured against Claude
-# Code 2.1.267. This machine runs 2.1.236 and the TUI is materially different, so
-# the pattern was re-derived from 115 one-second captures of two real turns
-# (2026-09-10). tests/fixtures/marker-rows.txt holds one row per observed phase and
-# preflight asserts this pattern against them.
+#   ✻ Ionizing… (5s · thinking)                    working  (counter form)
+#   ✢ Tomfoolering…                                 working  (bare, before the counter)
+#   ✻ Cogitated for 17s · 1 shell still running     working  (only the suffix says so)
+#   ✻ Worked for 5s                                 finished: must not match
+#   ⎿  Interrupted · What should Claude do instead? interrupted: must not match
 #
-# What those captures showed:
+# While plain text streams the TUI shows no marker at all, so the pattern misses some
+# working frames and is never the only witness. The screen may only demote a pane,
+# and only when the heartbeat agrees (sessions/claude-fleet-bar.sh).
 #
-#   ✻ Ionizing… (5s · thinking)                    working  -- counter form
-#   ✢ Ionizing… (10s · ↓ 250 tokens · thought…)    working  -- counter form
-#   ✢ Tomfoolering…                                 working  -- BARE, the first second
-#                                                            before the counter appears
-#   ✻ Cogitated for 17s · 1 shell still running     working  -- a FINISHED-looking row
-#                                                            whose suffix is the only
-#                                                            thing that says otherwise
-#   ✻ Worked for 5s                                 finished -- must NOT match
-#   ⎿  Interrupted · What should Claude do instead? interrupted -- must NOT match
-#
-# `esc to interrupt` appeared in ZERO of 115 frames. It is kept in the pattern only
-# because the Windows machine sees it on 2.1.267 in a retry message, so a Claude
-# Code upgrade here should not silently lose the signal.
-#
-# THE PATTERN CANNOT REACH ZERO MISSES, AND THAT IS THE WHOLE REASON THE DETECTOR IS
-# SHAPED THE WAY IT IS. During plain text streaming -- no tool running -- the TUI
-# shows NO marker at all: the row is simply absent for as long as output streams,
-# seven consecutive seconds in the measured turn. Scored across both turns:
-#
-#   the Windows pattern                       missed 24/57 working, 0 false positives
-#   + "· N shells still running"              missed 13/57
-#   + the bare spinner row  (this pattern)    missed  8/57, 0 false positives
-#
-# All eight residual misses are one continuous streaming stretch. So the screen may
-# only ever DEMOTE, never promote, and only when the heartbeat agrees -- see
-# claude-fleet-update.sh, where the two halves are combined.
-#
-# MATCHED WITH bash's OWN [[ =~ ]], NOT grep. `grep` on this machine resolves to
-# ugrep 7.8.4, while a hook running under tmux's environment could get BSD
-# /usr/bin/grep instead -- two dialects for one pattern. Bash's ERE is the same
-# engine everywhere here, and it spawns no process at all. Scored identically to
-# grep -E on the same 115 frames.
-#
-# No backslash in the pattern, so nothing depends on how many layers of quoting it
-# survives.
+# Matched with bash's [[ =~ ]], never grep: grep here may be ugrep or BSD grep, two
+# dialects, and the builtin spawns nothing. The pattern has no backslash, so it
+# survives any layer of quoting.
 CLAUDE_WORKING_RE='… [(][0-9][0-9hm ]*s[ )]|attempt [0-9]+ · esc to interrupt|· [0-9]+ shells? still running|(^|
 )[^ ]+ [A-Z][a-z]+…'
 
-# claude_working <screen text>  -> 0 if the screen says this pane is mid-turn.
+# claude_working SCREEN_TEXT -> 0 when the screen shows a turn in progress.
 claude_working() { [[ $1 =~ $CLAUDE_WORKING_RE ]]; }
 
 # ---------------------------------------------------------------------------------
-# THE LOCK. mkdir is atomic. It EXITS rather than queues: a queue is a slower
-# pile-up, which is what took the Windows machine down twice.
+# Session state files are CLAUDE_STATUS_DIR/<session-id>, one line
+# `state|epoch|pane|cwd`, written by sessions/claude-record-state.sh. The same
+# directory holds caches, breadcrumbs, sockets and the divider, so a file counts as
+# state by its shape: field three must be a pane id. Temp files (`*.tmp-*`) have that
+# shape while half written, and dotfiles are caches, so both are skipped by name.
+# Directories are skipped by `[ -f ]`, which is why caches live in subdirectories.
+
+# claude_parse_state_file FILE -> 0 with PARSED_SID, PARSED_STATE, PARSED_TIME,
+# PARSED_PANE and PARSED_CWD set, or 1 when FILE is not a session state file.
+claude_parse_state_file() {
+    PARSED_SID="${1##*/}" PARSED_STATE="" PARSED_TIME="" PARSED_PANE="" PARSED_CWD=""
+    [ -f "$1" ] || return 1
+    case "$PARSED_SID" in .*|*.tmp-*) return 1 ;; esac
+    IFS='|' read -r PARSED_STATE PARSED_TIME PARSED_PANE PARSED_CWD < "$1" || :
+    case "$PARSED_PANE" in %[0-9]*) ;; *) return 1 ;; esac
+    case "$PARSED_TIME" in ''|*[!0-9]*) PARSED_TIME=0 ;; esac
+    return 0
+}
+
+# claude_read_session_states -> four arrays keyed by pane id, each from the newest
+# state file naming that pane (a pane outlives the sessions run in it):
+#   SESSION_STATE  idle, running, permission or done
+#   SESSION_TIME   epoch of the write
+#   SESSION_ID     the session id, which is the state file's name
+#   SESSION_CWD    the session's own cwd
+claude_read_session_states() {
+    declare -gA SESSION_STATE=() SESSION_TIME=() SESSION_ID=() SESSION_CWD=()
+    local f
+    for f in "$CLAUDE_STATUS_DIR"/*; do
+        claude_parse_state_file "$f" || continue
+        if [ -z "${SESSION_TIME[$PARSED_PANE]+set}" ] || [ "$PARSED_TIME" -gt "${SESSION_TIME[$PARSED_PANE]}" ]; then
+            SESSION_STATE[$PARSED_PANE]="$PARSED_STATE"
+            SESSION_TIME[$PARSED_PANE]="$PARSED_TIME"
+            SESSION_ID[$PARSED_PANE]="$PARSED_SID"
+            SESSION_CWD[$PARSED_PANE]="$PARSED_CWD"
+        fi
+    done
+}
+
+# ---------------------------------------------------------------------------------
+# The lock is an atomic mkdir. A busy lock makes the caller exit, never queue: a
+# queue is only a slower pile-up.
 #
-# ONE SHARED EXIT TRAP. Bash has exactly one, so a sourced script installing its own
-# `trap ... EXIT` silently replaces the caller's and leaks whatever that was holding.
-# Everything registers here instead.
+# Bash has one EXIT trap, so a sourced script that sets its own replaces the
+# caller's. Everything registers its cleanup here instead.
 #
-# THE LOCK'S AGE IS STORED INSIDE IT, not read with stat. BSD stat has no -c, gstat
-# is a process, and a process is the thing being rationed -- so mkdir writes the
-# epoch into the directory and a reaper reads it with the `read` builtin.
+# The lock's age is written inside it and read with the `read` builtin, because BSD
+# stat has no -c and gstat would cost a process.
 CLAUDE_LOCKS=()
 CLAUDE_RMFILES=()
 
-claude_lock() {                      # <dir> [stale_seconds] -> 0 taken, 1 give up
+claude_lock() {                      # DIR [STALE_SECONDS] -> 0 taken, 1 busy
     local d="$1" stale="${2:-30}" now born
     printf -v now '%(%s)T' -1
     if [ -d "$d" ]; then
@@ -167,10 +151,9 @@ claude_lock() {                      # <dir> [stale_seconds] -> 0 taken, 1 give 
 
 claude_rm_on_exit() { CLAUDE_RMFILES+=("$1"); trap claude_cleanup EXIT INT TERM; }
 
-# EVERY FILE STARTING WITH THIS PREFIX, for the diff picker's render cache: one file
-# per rendered diff, named by width, status and path, and there is no knowing at
-# registration time how many there will be. The prefix carries the picker's pid, so a
-# second picker's files are never in the sweep.
+# Every file starting with PREFIX, for caches whose file count is unknown up front
+# (the diff picker's renders). The prefix carries the owner's pid, so one picker
+# never sweeps another's files.
 CLAUDE_RMPREFIXES=()
 claude_rm_prefix_on_exit() { CLAUDE_RMPREFIXES+=("$1"); trap claude_cleanup EXIT INT TERM; }
 
@@ -178,9 +161,8 @@ claude_cleanup() {
     local d f
     for d in "${CLAUDE_LOCKS[@]}";   do [ -n "$d" ] && { rm -f "$d/born" 2>/dev/null; rmdir "$d" 2>/dev/null; }; done
     for d in "${CLAUDE_RMFILES[@]}"; do [ -n "$d" ] && rm -f "$d" 2>/dev/null; done
-    # The glob is unquoted on purpose and the prefix is quoted: a prefix with a space
-    # in it must still be one pattern. A prefix that matches nothing leaves the
-    # pattern unexpanded, which `rm -f` on a non-existent path ignores.
+    # The prefix is quoted and the glob is not, so a prefix with a space is still one
+    # pattern. An unmatched glob stays literal, which `[ -f ]` rejects.
     for d in "${CLAUDE_RMPREFIXES[@]}"; do
         [ -n "$d" ] || continue
         for f in "$d"*; do [ -f "$f" ] && rm -f "$f" 2>/dev/null; done
@@ -188,9 +170,8 @@ claude_cleanup() {
     CLAUDE_LOCKS=(); CLAUDE_RMFILES=(); CLAUDE_RMPREFIXES=()
 }
 
-# claude_dirs -- every runtime directory, made once. mkdir -p on a directory that
-# exists is still a process, so the test is a builtin.
+# Creates the runtime directories, spawning mkdir only when one is missing.
 claude_dirs() {
-    [ -d "$CLAUDE_MARKERS" ] && [ -d "$CLAUDE_HB" ] && [ -d "$CLAUDE_LOCKS_DIR" ] && return 0
-    mkdir -p "$CLAUDE_MARKERS" "$CLAUDE_HB" "$CLAUDE_LOCKS_DIR" 2>/dev/null
+    [ -d "$CLAUDE_MARKERS" ] && [ -d "$CLAUDE_HEARTBEATS" ] && [ -d "$CLAUDE_LOCKS_DIR" ] && return 0
+    mkdir -p "$CLAUDE_MARKERS" "$CLAUDE_HEARTBEATS" "$CLAUDE_LOCKS_DIR" 2>/dev/null
 }
