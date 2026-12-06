@@ -16,8 +16,9 @@ either.
 | `lib/`      | Sourced, never run: paths, locale, palette, state reader, lock, pane resolver |
 | `sessions/` | Claude Code's hooks: per-session state, the fleet bar, notifications, tab labels |
 | `pickers/` | The fzf popups: Alt a, Alt s, Alt /                              |
-| `review/`  | Alt d: the read-only changed-files panel                         |
-| `editor/`  | Alt e, Alt . and Alt ,: each window's own Neovim, in a pane      |
+| `review/`    | Alt d: the read-only changed-files panel                         |
+| `editor/`    | Alt e, Alt . and Alt ,: each window's own Neovim, in a pane      |
+| `artifacts/` | Alt v and Alt V: Live-DOM HTML & SVG artifact viewer (`WKWebView`) |
 
 ## How a script finds the others
 

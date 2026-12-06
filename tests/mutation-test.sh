@@ -208,6 +208,25 @@ mut state-newest hooks-test.sh claude/hooks/lib/claude-lib.sh \
 mut lib-ghcup-path hooks-test.sh claude/hooks/lib/claude-lib.sh \
     'for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do' 'for _d in; do' \
     'left a bare PATH without'
+# Live-DOM HTML & SVG artifacts (Alt v / Alt V).
+mut artifact-tab-guard artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    $'                body="${body#|}"\n' '' \
+    'leading tab was stripped from extracted block'
+mut artifact-user-turn artifacts-test.sh claude/hooks/lib/claude-artifacts.jq \
+    'select(.type == "assistant")' 'select(.type != "none")' \
+    'transcript rows wrong'
+mut artifact-stamp-cache artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    '[ "$stamp" != "$want_stamp" ]' 'true' \
+    'transcript cache missed'
+mut artifact-sunpath artifacts-test.sh claude/hooks/artifacts/claude-artifact-open.sh \
+    'if [ "${#sock}" -gt 103 ]; then' 'if [ "${#sock}" -gt 250 ]; then' \
+    'overlong socket path (>103 bytes) was accepted'
+mut artifact-role-step artifacts-test.sh claude/hooks/artifacts/claude-artifact-popup.sh \
+    'if [ -n "$role" ]; then' 'if false; then' \
+    'popup did not step off the editor pane onto %3'
+mut artifact-single-open artifacts-test.sh claude/hooks/artifacts/claude-artifact-toggle.sh \
+    'if [ "${#rows[@]}" -eq 1 ]; then' 'if [ "${#rows[@]}" -eq 999 ]; then' \
+    'single-artifact toggle did not go straight to open'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

@@ -201,7 +201,7 @@ done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/pickers/claude-menu.sh")
 # and stayed green with the binding deleted. The binding is built by
 # ct_fzf_close_bind (claude-theme.sh), which ignores the key while it is still the
 # repeat of the press that opened the picker -- section 8 drives that for real.
-for fk in pickers/claude-switcher.sh:alt-a pickers/claude-launcher.sh:alt-s review/claude-diff-picker.sh:alt-d; do
+for fk in pickers/claude-switcher.sh:alt-a pickers/claude-launcher.sh:alt-s review/claude-diff-picker.sh:alt-d artifacts/claude-artifact-picker.sh:alt-v artifacts/claude-artifact-picker.sh:alt-V; do
     f="${fk%%:*}"; k="${fk#*:}"
     grep -qF -- "--bind \"\$(ct_fzf_close_bind $k)\"" "$REPO/claude/hooks/$f" \
       && ok "$f carries its own close-again binding for $k (a popup is modal)" \

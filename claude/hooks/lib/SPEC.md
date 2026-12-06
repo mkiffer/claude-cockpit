@@ -104,6 +104,20 @@ message as one line.
 
 ---
 
+## claude-artifacts.jq
+
+**Supposed to:** extract fenced ```` ```html ```` and ```` ```svg ```` code blocks
+from assistant messages in a Claude Code `.jsonl` session transcript.
+
+- **Used as:** `jq -j -L <hooks>/lib 'include "claude-artifacts"; artifact_records'`,
+  by `artifacts/claude-artifact-list.sh`.
+- **Defines:** `artifact_blocks` and `artifact_records` (NUL-terminated
+  `<ext>\t<title>\t|<body-text>\0` records, inferring a title from `<title>`,
+  `<h1>`, `<h2>` or leading HTML comment).
+- **Checked:** preflight section 2 compiles it.
+
+---
+
 ## claude-resolve-pane.sh
 
 **Supposed to:** answer "which pane was the key pressed in, and what repo is it?"

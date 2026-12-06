@@ -32,6 +32,8 @@ tmux|previous-window|NAVIGATION|Alt Space [|previous window (Alt h crosses only 
 tmux|last-pane|NAVIGATION|Alt Space ;|back to the previous pane
 tmux|last-window|NAVIGATION|Alt Space '|back to the previous window
 pick|review/claude-diff-picker.sh|TOGGLES|Alt d|review changed files (press again to close)
+pick|artifacts/claude-artifact-toggle.sh|TOGGLES|Alt v|view HTML/SVG artifact in Live-DOM (or focus viewer)
+pick|artifacts/claude-artifact-picker.sh|TOGGLES|Alt V|pick an HTML/SVG artifact (repo files & chat blocks)
 pick|editor/claude-editor-toggle.sh|TOGGLES|Alt e|editor: this window's own, beside the conversation / back
 hook|editor/claude-divider.sh right|TOGGLES|Alt .|centre line right -- Claude gains, the editor gives
 hook|editor/claude-divider.sh left|TOGGLES|Alt ,|centre line left -- the editor gains, Claude gives

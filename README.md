@@ -27,6 +27,11 @@ the code disagree, the code is right.
 - **Diff review, Alt d.** A read-only list of the repo's changed files with a delta
   preview, laid exactly over Claude's pane. Tab marks files and Enter opens them in
   the editor.
+- **Live-DOM artifacts, Alt v / Alt V.** Opens HTML and SVG artifacts — both `.html`/
+  `.svg` files in the repo and fenced ```` ```html ```` / ```` ```svg ```` blocks from
+  the active conversation transcript — in a native macOS `WKWebView` window styled in
+  Outback Dusk, with live auto-reload on save and Option chords (`Alt v`/`Alt h` back
+  to iTerm2, `Alt e` into Neovim, `Alt [`/`Alt ]` to cycle).
 - **An editor per window, Alt e.** The first Alt e in a window splits a Neovim off
   on the right of the conversation. Alt e moves the keyboard between the two, and
   **Alt ,** / **Alt .** move the centre line in every window at once. The editor
@@ -105,6 +110,7 @@ applications.
 | Alt s | start Claude in a repo |
 | Alt / | every binding, runnable |
 | Alt d | review changed files (press again, or Esc, to close) |
+| Alt v / Alt V | Live-DOM HTML & SVG artifact viewer / artifact picker |
 | Alt e | this window's editor, and back |
 | Alt , / Alt . | move the centre line left / right, in every window |
 | Alt Space | the prefix |
@@ -177,8 +183,10 @@ claude/
     sessions/              the hooks: state, heartbeat, fleet bar, notifications, tab labels
     pickers/               Alt a, Alt s, Alt / and the startup dashboard
     review/                Alt d
+    artifacts/             Alt v and Alt V: Live-DOM HTML & SVG viewer
     editor/                Alt e, Alt , and Alt .
 tmux/tmux.conf             the tmux layer: options, bar, bindings
+webview/                   claude-webview.swift, the native WKWebView host
 iterm/cockpit-window.sh    the iTerm2 profile command
 nvim/lua/claude/           init.lua, the editor's RPC module; cockpit.lua, opt-in keymaps
 nvim/extras/dashboard/     an opt-in dashboard header for LazyVim

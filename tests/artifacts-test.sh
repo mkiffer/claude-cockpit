@@ -1,0 +1,336 @@
+#!/opt/homebrew/bin/bash
+# The Live-DOM artifact viewer (Alt v / Alt V). Four rigs:
+#
+#   A. NO TMUX            artifact discovery, transcript extraction and stamp cache
+#   B. NO TMUX            delta source preview, dry-run RPC and 103-byte socket guard
+#   C. A RECORDING STUB   popup geometry, @claude-role step-off and 1-vs-many toggle
+#   D. LIVE WKWEBVIEW     real WebKit DOM, JS click state, fallback CSS and live-reload
+
+set -u
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+BASH5=/opt/homebrew/bin/bash
+PASS=0; FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  \033[31mFAIL\033[0m %s\n' "$1"; [ $# -gt 1 ] && printf '       %s\n' "$2"; }
+T=$'\t'
+
+TMP=$(mktemp -d)
+SOCK_LIVE="/tmp/cwv-test-$$.sock"
+cleanup() {
+    if [ -x "$TMP/status/bin/claude-webview" ] && [ -S "$SOCK_LIVE" ]; then
+        "$TMP/status/bin/claude-webview" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
+    fi
+    pkill -f "claude-webview --listen $SOCK_LIVE" 2>/dev/null || :
+    i=0
+    while [ "$i" -lt 10 ] && pgrep -f "claude-webview --listen $SOCK_LIVE" >/dev/null 2>&1; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    rm -f "$SOCK_LIVE"
+    rm -rf "$TMP" 2>/dev/null
+}
+trap cleanup EXIT
+
+# Copy hooks + webview into $TMP/tree so CLAUDE_STATUS_DIR can be isolated cleanly.
+mkdir -p "$TMP/tree/claude" "$TMP/tree/webview" "$TMP/status"
+cp -R "$REPO/claude/hooks" "$TMP/tree/claude/hooks"
+cp "$REPO/webview/claude-webview.swift" "$TMP/tree/webview/claude-webview.swift"
+perl -pi -e "s|^CLAUDE_STATUS_DIR=.*|CLAUDE_STATUS_DIR=\"$TMP/status\"|" \
+    "$TMP/tree/claude/hooks/lib/claude-lib.sh"
+
+HOOKS="$TMP/tree/claude/hooks"
+
+# --- Rig A: discovery & transcript extraction --------------------------------------
+printf '\n\033[1mA. artifact discovery and transcript extraction\033[0m\n'
+
+FIX="$TMP/repo"; mkdir -p "$FIX/node_modules" "$FIX/sub"
+(
+    cd "$FIX" && git init -q . \
+    && printf '<!doctype html><title>Clean</title><h1>Clean</h1>\n' > clean.html \
+    && printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>\n' > diagram.svg \
+    && printf '<!doctype html><h1>Modified v1</h1>\n' > modified.html \
+    && printf '<!doctype html><h1>Doomed</h1>\n' > deleted.html \
+    && git add . && git commit -q -m init
+) >/dev/null 2>&1
+
+printf '<!doctype html><h1>Modified v2</h1>\n' > "$FIX/modified.html"
+rm -f "$FIX/deleted.html"
+printf '<!doctype html><h1>Spaced</h1>\n' > "$FIX/spaced card.html"
+printf '<!doctype html><h1>Nested</h1>\n' > "$FIX/sub/proto.html"
+printf '<!doctype html><h1>Ignored</h1>\n' > "$FIX/node_modules/ignored.html"
+
+TX="$TMP/sid-1.jsonl"
+cat > "$TX" <<'JSONL'
+{"type":"user","message":{"content":"```html\n<h1>User prompt block must not count</h1>\n```"}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"First draft:\n```html\n\t<title>Pricing Slider</title>\n\t<div id=\"p\">v1</div>\n```"}]}}
+{"type":"assistant","message":{"content":"Diagram:\n```svg\n<!-- System Topology -->\n<svg viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8\"/></svg>\n```"}}
+JSONL
+
+rows=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "$TX" "sid-1")
+
+n=$(printf '%s\n' "$rows" | awk -F"$T" 'NF==3' | wc -l | tr -d ' ')
+tot=$(printf '%s\n' "$rows" | wc -l | tr -d ' ')
+[ "$n" -eq "$tot" ] && [ "$tot" -ge 6 ] \
+    && ok "every row is <kind><TAB><path><TAB><display> ($tot rows)" \
+    || bad "malformed or missing rows ($n of $tot valid)" "$rows"
+
+# Group order: changed -> transcript -> repo
+kinds=$(printf '%s\n' "$rows" | awk -F"$T" '{print $1}' | uniq | tr '\n' ' ')
+[ "$kinds" = "changed transcript repo " ] \
+    && ok "priority order holds: changed, then transcript, then repo" \
+    || bad "unexpected group order: [$kinds]" "$rows"
+
+# Tracked modification precedes untracked additions inside changed
+m_line=$(printf '%s\n' "$rows" | grep -n 'modified.html' | head -1 | cut -d: -f1)
+u_line=$(printf '%s\n' "$rows" | grep -n 'spaced card.html' | head -1 | cut -d: -f1)
+[ "${m_line:-99}" -lt "${u_line:-0}" ] \
+    && ok "tracked HTML edits precede untracked HTML files" \
+    || bad "tracked and untracked changed files out of order" "$rows"
+
+# -z keeps spaces unquoted
+spaced_path=$(printf '%s\n' "$rows" | awk -F"$T" '$2 ~ /spaced/ {print $2}')
+[ "$spaced_path" = "$FIX/spaced card.html" ] \
+    && ok "a path with a space comes back unquoted (-z guard)" \
+    || bad "spaced path mangled: [$spaced_path]"
+
+# Deleted and node_modules files excluded; modified.html not duplicated under repo
+! printf '%s\n' "$rows" | grep -q 'deleted.html' \
+    && ! printf '%s\n' "$rows" | grep -q 'node_modules' \
+    && [ "$(printf '%s\n' "$rows" | grep -c '/modified.html')" -eq 1 ] \
+    && ok "deleted and vendor files excluded, and changed files are not listed twice" \
+    || bad "exclusion or deduplication failed" "$rows"
+
+# Transcript: user blocks ignored, newest assistant block first, leading tab preserved
+tx_count=$(printf '%s\n' "$rows" | awk -F"$T" '$1=="transcript"' | wc -l | tr -d ' ')
+tx_first=$(printf '%s\n' "$rows" | awk -F"$T" '$1=="transcript" {print $3; exit}')
+[ "$tx_count" -eq 2 ] && [[ "$tx_first" == *"System Topology (.svg)"* ]] \
+    && ok "transcript extracts assistant blocks only, newest first, with inferred titles" \
+    || bad "transcript rows wrong (count=$tx_count, first=[$tx_first])" "$rows"
+
+block1="$TMP/status/artifacts/sid-1/block-001.html"
+first_char=$(head -n 1 "$block1" 2>/dev/null | cut -c1)
+[ "$first_char" = "$T" ] \
+    && ok "leading tabs inside extracted HTML blocks survive intact" \
+    || bad "leading tab was stripped from extracted block" "$(cat "$block1" 2>/dev/null)"
+
+# Transcript cache: second call with unchanged mtime+size does not spawn jq
+mkdir -p "$TMP/jqstub"
+JQ_COUNT="$TMP/jq.count"
+: > "$JQ_COUNT"
+REAL_JQ=/usr/bin/jq
+[ -x /opt/homebrew/bin/jq ] && REAL_JQ=/opt/homebrew/bin/jq
+cat > "$TMP/jqstub/jq" <<EOF
+#!/opt/homebrew/bin/bash
+printf '1\n' >> "$JQ_COUNT"
+exec "$REAL_JQ" "\$@"
+EOF
+chmod +x "$TMP/jqstub/jq"
+rm -rf "$TMP/status/artifacts/sid-cache"
+CLAUDE_JQ="$TMP/jqstub/jq" "$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "$TX" "sid-cache" >/dev/null
+c1=$(wc -l < "$JQ_COUNT" | tr -d ' ')
+CLAUDE_JQ="$TMP/jqstub/jq" "$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "$TX" "sid-cache" >/dev/null
+c2=$(wc -l < "$JQ_COUNT" | tr -d ' ')
+[ "$c1" -eq 1 ] && [ "$c2" -eq 1 ] \
+    && ok "transcript stamp cache hits on warm run (jq spawns: $c1 cold, $c2 warm)" \
+    || bad "transcript cache missed or stub bypassed (cold=$c1, warm=$c2)"
+
+# --- Rig B: preview, dry-run RPC and socket length guard ---------------------------
+printf '\n\033[1mB. preview, dry-run RPC and socket guard\033[0m\n'
+
+hex_in_preview=$(grep -c -E '#[0-9a-fA-F]{6}' "$REPO/claude/hooks/artifacts/claude-artifact-preview.sh" || :)
+[ "${hex_in_preview:-0}" -eq 0 ] \
+    && ok "claude-artifact-preview.sh carries zero literal hexes (sources claude-theme.sh)" \
+    || bad "claude-artifact-preview.sh has $hex_in_preview literal hexes"
+
+pv_out=$(FZF_PREVIEW_COLUMNS=90 "$BASH5" -c ". '$HOOKS/artifacts/claude-artifact-preview.sh' changed '$FIX/modified.html'")
+printf '%s' "$pv_out" | perl -pe 's/\e\[[0-9;]*m//g' | grep -q 'Modified v2' \
+    && ok "preview renders HTML content through delta" \
+    || bad "preview output missing expected HTML text" "$pv_out"
+
+dry=$(CLAUDE_ARTIFACT_OPEN_DRYRUN=1 "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" \
+    --origin %3 "$FIX" modified.html "spaced card.html")
+want_dry="OPEN${T}1${T}%3${T}${FIX}${T}${FIX}/modified.html${T}${FIX}/spaced card.html"
+[ "$dry" = "$want_dry" ] \
+    && ok "dry-run builds tab-separated OPEN RPC with repo-relative paths resolved" \
+    || bad "unexpected dry-run RPC" "got:  [$dry] want: [$want_dry]"
+
+long_sock="$TMP/$(python3 -c "print('s'*110)").sock"
+sock_err=$(CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$long_sock" \
+    "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" "$FIX" modified.html 2>&1)
+sock_rc=$?
+if [ "$sock_rc" -ne 0 ] && [[ "$sock_err" == *"claude-artifact-open: socket path exceeds 103 bytes"* ]]; then
+    ok "socket path over 103 bytes is refused before sun_path can truncate it"
+else
+    bad "overlong socket path (>103 bytes) was accepted" "rc=$sock_rc err=[$sock_err]"
+fi
+
+# --- Rig C: recording stub for popup & toggle routing ------------------------------
+printf '\n\033[1mC. popup and toggle routing against a recording stub\033[0m\n'
+
+mkdir -p "$TMP/stubbin"
+TMUX_LOG="$TMP/tmux.log"
+cat > "$TMP/stubbin/tmux" <<'STUB'
+#!/opt/homebrew/bin/bash
+printf '%s\n' "$*" >> "$TMUX_CALL_LOG"
+T=$'\t'
+tgt=""; prev=""
+for a in "$@"; do [ "$prev" = "-t" ] && { tgt="$a"; break; }; prev="$a"; done
+case "$1" in
+  list-clients) printf '/dev/ttys001\n'; exit 0 ;;
+  display|display-message)
+    fmt="${*: -1}"
+    case "$fmt" in
+      '#{window_id}') printf '@3\n' ;;
+      '#{@claude-role}') [ "$tgt" = "%4" ] && printf 'editor\n' || printf '\n' ;;
+      '#{pane_current_path}') printf '%s\n' "$STUB_REPO" ;;
+      '#{pid}') printf '99991\n' ;;
+      *'#{pane_left}'*) printf '0 0 120 45 200 48\n' ;;
+      *) printf '%%3\n' ;;
+    esac
+    exit 0 ;;
+  list-panes)
+    printf '%s\n' "%3${T}" "%4${T}editor"
+    exit 0 ;;
+  display-popup)
+    exit 0 ;;
+esac
+exit 0
+STUB
+chmod +x "$TMP/stubbin/tmux"
+
+cp -R "$HOOKS" "$TMP/stubhooks"
+perl -pi -e "s|^CLAUDE_TMUX=.*|CLAUDE_TMUX=\"$TMP/stubbin/tmux\"|" "$TMP/stubhooks/lib/claude-lib.sh"
+
+: > "$TMUX_LOG"
+TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$FIX" \
+    "$BASH5" "$TMP/stubhooks/artifacts/claude-artifact-popup.sh" %4
+[ -s "$TMUX_LOG" ] \
+    && ok "the tmux stub is active and recording" \
+    || bad "the tmux stub logged nothing; checks below would be inert"
+
+grep -q 'display-popup .*claude-artifact-picker.sh %3' "$TMUX_LOG" \
+    && ok "pressed in an editor pane (%4), the popup anchors on the conversation pane (%3)" \
+    || bad "popup did not step off the editor pane onto %3" "$(cat "$TMUX_LOG")"
+
+# 1-artifact repo: Alt v opens directly without display-popup
+ONE="$TMP/one"; mkdir -p "$ONE"
+( cd "$ONE" && git init -q . && printf '<h1>Sole</h1>\n' > sole.html ) >/dev/null 2>&1
+OPEN_LOG="$TMP/open.log"
+cat > "$TMP/stubhooks/artifacts/claude-artifact-open.sh" <<EOF
+#!/opt/homebrew/bin/bash
+claude_webview_sock() { WEBVIEW_SOCK="$TMP/none.sock"; }
+claude_artifact_open() { printf '%s\n' "\$*" >> "$OPEN_LOG"; }
+if [ "\${BASH_SOURCE[0]}" = "\$0" ]; then claude_artifact_open "\$@"; fi
+EOF
+chmod +x "$TMP/stubhooks/artifacts/claude-artifact-open.sh"
+
+: > "$TMUX_LOG"; : > "$OPEN_LOG"
+TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$ONE" \
+    "$BASH5" "$TMP/stubhooks/artifacts/claude-artifact-toggle.sh" %3 </dev/null >/dev/null 2>&1
+[ -s "$OPEN_LOG" ] && ! grep -q 'display-popup' "$TMUX_LOG" \
+    && ok "with a single artifact, Alt v opens Live-DOM directly with no intermediate popup" \
+    || bad "single-artifact toggle did not go straight to open" "open=[$(cat "$OPEN_LOG")] tmux=[$(cat "$TMUX_LOG")]"
+
+: > "$TMUX_LOG"; : > "$OPEN_LOG"
+TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$FIX" \
+    "$BASH5" "$TMP/stubhooks/artifacts/claude-artifact-toggle.sh" %3 </dev/null >/dev/null 2>&1
+[ ! -s "$OPEN_LOG" ] && grep -q 'display-popup' "$TMUX_LOG" \
+    && ok "with multiple artifacts, Alt v opens the chooser popup" \
+    || bad "multi-artifact toggle did not open the chooser popup" "open=[$(cat "$OPEN_LOG")] tmux=[$(cat "$TMUX_LOG")]"
+
+# --- Rig D: live WKWebView DOM, JS clicks, fallback CSS and atomic live-reload -----
+printf '\n\033[1mD. live WKWebView DOM, JS interaction and live auto-reload\033[0m\n'
+
+BIN=$("$BASH5" "$HOOKS/artifacts/claude-webview-build.sh" --print-bin)
+[ -x "${BIN:-}" ] \
+    && ok "claude-webview compiles cleanly ($BIN)" \
+    || { bad "claude-webview failed to compile"; printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"; exit 1; }
+
+# Warm build check: stubbing swiftc to exit 99 proves mtime gate spawns nothing when up to date
+cp "$HOOKS/artifacts/claude-webview-build.sh" "$HOOKS/artifacts/build-warm.sh"
+perl -pi -e 's|^SWIFTC=.*|SWIFTC=/usr/bin/false|' "$HOOKS/artifacts/build-warm.sh"
+CLAUDE_WEBVIEW_SRC="$TMP/tree/webview/claude-webview.swift" \
+CLAUDE_WEBVIEW_BIN="$BIN" \
+    "$BASH5" "$HOOKS/artifacts/build-warm.sh" \
+    && ok "warm claude-webview-build.sh exits 0 without invoking swiftc" \
+    || bad "warm claude-webview-build.sh tried to recompile an up-to-date binary"
+rm -f "$HOOKS/artifacts/build-warm.sh"
+
+DOM_DIR="$TMP/dom"; mkdir -p "$DOM_DIR"
+cat > "$DOM_DIR/interactive.html" <<'HTML'
+<!doctype html>
+<html>
+<head><title>Counter v1</title></head>
+<body>
+  <button id="btn" onclick="window.__c=(window.__c||0)+1; document.getElementById('val').textContent='clicks:'+window.__c">Tap</button>
+  <span id="val">clicks:0</span>
+</body>
+</html>
+HTML
+
+cat > "$DOM_DIR/styled.html" <<'HTML'
+<!doctype html>
+<html>
+<head><title>Styled Light</title></head>
+<body style="background: rgb(255, 255, 255); color: rgb(17, 17, 17);">
+  <h1>Explicitly White</h1>
+</body>
+</html>
+HTML
+
+if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$SOCK_LIVE" CLAUDE_WEBVIEW_BIN="$BIN" \
+    "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" --no-focus --origin %3 \
+    "$DOM_DIR" interactive.html styled.html; then
+    ok "hidden WKWebView server started and bound $SOCK_LIVE"
+
+    click_res=$("$BIN" --send "$SOCK_LIVE" EVAL "document.getElementById('btn').click(); document.getElementById('btn').click(); document.getElementById('val').textContent")
+    [ "$click_res" = "OK${T}clicks:2" ] \
+        && ok "live DOM executes JS click handlers and mutates state ($click_res)" \
+        || bad "live DOM click evaluation failed" "$click_res"
+
+    fb_bare=$("$BIN" --send "$SOCK_LIVE" EVAL "Boolean(document.getElementById('__claude_cockpit_fallback'))")
+    [ "$fb_bare" = "OK${T}1" ] || [ "$fb_bare" = "OK${T}true" ] \
+        && ok "unstyled HTML receives the Outback Dusk fallback stylesheet" \
+        || bad "unstyled HTML did not receive Outback Dusk fallback" "$fb_bare"
+
+    "$BIN" --send "$SOCK_LIVE" NEXT >/dev/null
+    fb_styled=$("$BIN" --send "$SOCK_LIVE" EVAL "Boolean(document.getElementById('__claude_cockpit_fallback'))")
+    [ "$fb_styled" = "OK${T}0" ] || [ "$fb_styled" = "OK${T}false" ] \
+        && ok "NEXT switches artifacts and preserves pages that style their own background" \
+        || bad "styled HTML was overridden by fallback stylesheet" "$fb_styled"
+
+    "$BIN" --send "$SOCK_LIVE" PREV >/dev/null
+
+    # Atomic save-by-rename (how nvim and Claude's Write tool save files)
+    cat > "$DOM_DIR/interactive.html.tmp" <<'HTML'
+<!doctype html>
+<html><head><title>Counter v2 Live</title></head><body><h1 id="live">reloaded</h1></body></html>
+HTML
+    mv -f "$DOM_DIR/interactive.html.tmp" "$DOM_DIR/interactive.html"
+
+    reloaded=0
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.15
+        t_res=$("$BIN" --send "$SOCK_LIVE" EVAL "document.title" 2>/dev/null || :)
+        if [ "$t_res" = "OK${T}Counter v2 Live" ]; then
+            reloaded=1
+            break
+        fi
+    done
+    [ "$reloaded" -eq 1 ] \
+        && ok "atomic rename over the HTML file auto-reloads the live DOM without RPC" \
+        || bad "live auto-reload did not pick up atomic file replacement (last title: $t_res)"
+
+    "$BIN" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
+    sleep 0.2
+    [ ! -S "$SOCK_LIVE" ] \
+        && ok "CLOSE unlinks the Unix socket and exits cleanly" \
+        || bad "socket $SOCK_LIVE survived CLOSE"
+else
+    bad "could not bind Unix socket $SOCK_LIVE (sandbox or display restriction)"
+fi
+
+printf '\n----------------------------------------\n'
+printf '%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]

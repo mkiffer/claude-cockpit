@@ -1041,3 +1041,16 @@ used to anchor on a comment; it now anchors on the code around the Esc branch.
 `launcher-owner` now deletes the `[ -z "$owner" ] || continue` guard. Every row's
 anchor was checked to occur exactly once, and the rig was run over all of them:
 **49 killed, 0 not**. That run was made from a throwaway clone with the pass committed, because `fresh_copy` puts HEAD's `settings.json` into every copy: run from the uncommitted worktree, HEAD still names `fleet/`, so `hooks-test.sh` (and preflight, which runs it) fail at baseline with `the fleet updater wrote no .rendered` and every row on them reads BASELINE. Once the pass is committed, the rig runs from the checkout as before.
+
+---
+
+## Live-DOM HTML & SVG artifacts (`tests/artifacts-test.sh`)
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` A, leading tabs inside extracted HTML blocks survive intact | drop `body="${body#\|}"` in `claude-artifact-list.sh` (`artifact-tab-guard`) | killed: `leading tab was stripped from extracted block` (the `\|` stays in front of `\t`) |
+| `artifacts-test.sh` A, transcript extracts assistant blocks only, newest first | change `select(.type == "assistant")` to `select(.type != "none")` in `claude-artifacts.jq` (`artifact-user-turn`) | killed: `transcript rows wrong` (user prompt blocks enter the list) |
+| `artifacts-test.sh` A, transcript stamp cache hits on warm run | replace `[ "$stamp" != "$want_stamp" ]` with `true` (`artifact-stamp-cache`) | killed: `transcript cache missed` (`jq` respawns on an unchanged transcript) |
+| `artifacts-test.sh` B, socket path over 103 bytes is refused | raise the guard to `-gt 250` in `claude-artifact-open.sh` (`artifact-sunpath`) | killed: `overlong socket path (>103 bytes) was accepted` (or fails later; Swift also guards it, so test checks the script's own gate) |
+| `artifacts-test.sh` C, pressed in an editor pane (`%4`), the popup anchors on `%3` | turn `if [ -n "$role" ]` into `if false` in `claude-artifact-popup.sh` (`artifact-role-step`) | killed: `popup did not step off the editor pane onto %3` |
+| `artifacts-test.sh` C, with a single artifact, Alt v opens Live-DOM directly | change `-eq 1` to `-eq 999` in `claude-artifact-toggle.sh` (`artifact-single-open`) | killed: `single-artifact toggle did not go straight to open` |

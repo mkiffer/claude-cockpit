@@ -146,12 +146,28 @@ for f in $(cockpit_find -name '*.jq' -type f -print | sort); do
     fi
 done
 
+# The Live-DOM WKWebView host typechecks under Apple Swift.
+SWIFTF="$REPO/webview/claude-webview.swift"
+if [ ! -r "$SWIFTF" ]; then
+    skip "webview/claude-webview.swift not built yet"
+elif [ -x /usr/bin/swiftc ]; then
+    scache="${CLAUDE_SWIFT_CACHE:-/tmp/claude-swift-cache-$(id -u)}"
+    mkdir -p "$scache" 2>/dev/null
+    if err=$(/usr/bin/swiftc -typecheck -module-cache-path "$scache" "$SWIFTF" 2>&1); then
+        ok "webview/claude-webview.swift typechecks"
+    else
+        bad "webview/claude-webview.swift failed to typecheck" "$err"
+    fi
+else
+    skip "swiftc missing, cannot typecheck webview/claude-webview.swift"
+fi
+
 # No literal tab anywhere: the tooling that maintains this repo turns a real tab in a
 # command string into an underscore (CLAUDE.md). Write $'\t'. The tab here is built,
 # not typed, and found with plain grep, because `grep -P` differs between the ugrep
 # and BSD grep this script may get.
 TAB_CHAR=$(printf '\t')
-tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' \) -type f -print0 \
+tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' -o -name '*.swift' \) -type f -print0 \
          | xargs -0 grep -l -- "$TAB_CHAR" 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
                  || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
@@ -225,11 +241,11 @@ EOF
     # The editor and review keys are bound: a binding that silently failed to parse
     # would leave them reachable only through the Alt / menu.
     missing=""
-    for k in M-e M-. M-, M-d; do
+    for k in M-e M-. M-, M-d M-v M-V; do
         "$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -qxF "$k" || missing="$missing $k"
     done
-    [ -z "$missing" ] && ok "Alt e, Alt ., Alt , and Alt d are bound in the root table" \
-                      || bad "editor keys missing from the root table:$missing"
+    [ -z "$missing" ] && ok "Alt e, Alt ., Alt ,, Alt d, Alt v and Alt V are bound in the root table" \
+                      || bad "editor/viewer keys missing from the root table:$missing"
 
     # Alt Up / Alt Down belong to Claude Code (2.1.260's diff-panel file list).
     au=$("$TMUX_BIN" -L "$SOCK" list-keys -T root 2>/dev/null | awk '{print $4}' | grep -c -E '^M-(Up|Down)$')
@@ -444,6 +460,18 @@ if [ -x "$REPO/tests/statusline-notify-label-test.sh" ] && [ -x "$BREW_BASH" ]; 
     fi
 else
     skip "statusline-notify-label-test.sh needs brew bash"
+fi
+
+# --- 6f. Live-DOM HTML & SVG artifacts (Alt v / Alt V) ------------------------------
+sect "6f. Live-DOM HTML & SVG artifacts"
+if [ -x "$REPO/tests/artifacts-test.sh" ] && [ -x "$BREW_BASH" ]; then
+    if out=$("$BREW_BASH" "$REPO/tests/artifacts-test.sh" 2>&1); then
+        ok "artifacts-test.sh: $(printf '%s' "$out" | tail -1)"
+    else
+        bad "artifacts-test.sh failed" "$(printf '%s' "$out" | grep FAIL | head -3)"
+    fi
+else
+    skip "artifacts-test.sh needs brew bash"
 fi
 
 # --- 7. settings.json wiring -------------------------------------------------------
