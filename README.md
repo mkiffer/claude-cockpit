@@ -30,7 +30,7 @@ the code disagree, the code is right.
 - **Live-DOM artifacts, Alt v / Alt V.** Opens HTML and SVG artifacts — both `.html`/
   `.svg` files in the repo and fenced ```` ```html ```` / ```` ```svg ```` blocks from
   the active conversation transcript — in a native macOS `WKWebView` window styled in
-  Outback Dusk, with live auto-reload on save and Option chords (`Alt v`/`Alt h` back
+  Outback Dusk. Pages run offline (decision 31). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
   to iTerm2, `Alt e` into Neovim, `Alt [`/`Alt ]` to cycle).
 - **An editor per window, Alt e.** The first Alt e in a window splits a Neovim off
   on the right of the conversation. Alt e moves the keyboard between the two, and

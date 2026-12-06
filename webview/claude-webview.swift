@@ -4,7 +4,12 @@
 //   claude-webview --ping <sock>
 //   claude-webview --send <sock> <command-line>
 //   claude-webview --listen <sock> [--theme <claude-theme.sh>] [--hooks <dir>]
-//                  [--origin <%N>] [--repo <dir>] [--no-activate] [--hidden] [file...]
+//                  [--origin <%N>] [--repo <dir>] [--no-activate] [--hidden]
+//                  [--allow-eval] [file...]
+//
+// Pages run offline: a content rule list blocks every load that is not file:, about:,
+// data: or blob: (decision 31). EVAL over the socket is refused unless the viewer was
+// started with --allow-eval, which only tests/artifacts-test.sh passes.
 //
 // Built on demand into ~/.claude/status/bin/claude-webview by
 // claude/hooks/artifacts/claude-webview-build.sh using /usr/bin/swiftc.
@@ -158,6 +163,7 @@ struct Config {
     var repoPath: String = ""
     var noActivate: Bool = false
     var hidden: Bool = false
+    var allowEval: Bool = false
     var files: [String] = []
 }
 
@@ -183,6 +189,8 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
     var isPageReady: Bool = false
     var pendingReadyCallbacks: [() -> Void] = []
     var pendingReloadScroll: (Double, Double)?
+    var offlineReady: Bool = false
+    var loadWhenOffline: Bool = false
 
     var serverFD: Int32 = -1
     var dirWatchFD: Int32 = -1
@@ -210,6 +218,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildWindow()
+        installOfflineRules()
         installKeyMonitor()
         startSocketServer()
 
@@ -323,6 +332,8 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 
         let wkConfig = WKWebViewConfiguration()
         wkConfig.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // Safe only with the offline rules: a page may read the repo (relative CSS and
+        // images), but nothing it reads can leave the machine (decision 31).
         wkConfig.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
 
         let fallbackJS = """
@@ -382,6 +393,47 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         return b
     }
 
+    // MARK: Offline Rules (decision 31)
+
+    // Block every load, then let file:, about:, data: and blob: back in. An allowlist
+    // rather than "block http(s)", so ws:, ftp: and whatever comes next are covered too.
+    // One rule per scheme: the url-filter regex has no `|`, and a list using it does not
+    // compile (measured: the viewer then showed only its failure page).
+    private static let offlineRules = """
+    [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
+     {"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}},
+     {"trigger":{"url-filter":"^about:"},"action":{"type":"ignore-previous-rules"}},
+     {"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}},
+     {"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}}]
+    """
+
+    // Compiling is asynchronous, so loadArtifact waits on offlineReady. If the list does
+    // not compile, no artifact is ever shown: the viewer fails closed.
+    private func installOfflineRules() {
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "claude-webview-offline",
+            encodedContentRuleList: Self.offlineRules
+        ) { [weak self] list, error in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                guard let list = list else {
+                    let why = error?.localizedDescription ?? "unknown error"
+                    fputs("claude-webview: offline rules did not compile: \(why)\n", stderr)
+                    self.webView.loadHTMLString(
+                        "<p>claude-webview: the offline rules did not compile, so no artifact is shown.</p>",
+                        baseURL: nil)
+                    return
+                }
+                self.webView.configuration.userContentController.add(list)
+                self.offlineReady = true
+                if self.loadWhenOffline {
+                    self.loadWhenOffline = false
+                    self.loadArtifact(at: self.currentIndex, preserveScroll: false)
+                }
+            }
+        }
+    }
+
     // MARK: Artifact Loading & File Watching
 
     private var currentFile: String? {
@@ -393,6 +445,11 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         guard !files.isEmpty else { return }
         let clamped = ((index % files.count) + files.count) % files.count
         currentIndex = clamped
+        // Nothing loads before the offline rules are in place (installOfflineRules).
+        guard offlineReady else {
+            loadWhenOffline = true
+            return
+        }
         guard let path = currentFile else { return }
 
         let proceedLoad = { [weak self] (scroll: (Double, Double)?) in
@@ -821,6 +878,12 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
             finishRPC(clientFD, "OK")
 
         case "EVAL":
+            // Runs any script it is sent, so only a viewer started with --allow-eval
+            // (the test rig) accepts it (decision 31).
+            guard config.allowEval else {
+                finishRPC(clientFD, "ERR\tEVAL is disabled; start the viewer with --allow-eval")
+                return
+            }
             let js = parts.dropFirst().joined(separator: "\t")
             whenReady { [weak self] in
                 guard let self = self else {
@@ -888,6 +951,8 @@ while i < argv.count {
     case "--hidden":
         cfg.hidden = true
         cfg.noActivate = true
+    case "--allow-eval":
+        cfg.allowEval = true
     case "--":
         i += 1
         while i < argv.count { cfg.files.append(argv[i]); i += 1 }

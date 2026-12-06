@@ -92,6 +92,8 @@ window with `delta`, sourcing `lib/claude-theme.sh` so no literal hexes live her
 - **Live server (`--ping` exits 0):** sends `OPEN` over the socket in one call.
 - **No server:** builds `claude-webview` if needed (`claude-webview-build.sh`),
   starts it detached on `--listen <sock>`, and waits up to 2s for `--ping`.
+- **`CLAUDE_WEBVIEW_ALLOW_EVAL=1`:** adds `--allow-eval` when it starts a viewer. Only
+  `tests/artifacts-test.sh` sets it; a viewer started by Alt v refuses `EVAL`.
 
 ## claude-webview-build.sh
 
@@ -102,3 +104,24 @@ when the Swift source is newer than the binary.
 - **Warm cost:** zero processes (`[ -x "$bin" ] && [ ! "$src" -nt "$bin" ]`).
 - **Cold cost:** one `swiftc -O` into `<bin>.tmp-$$` and atomic `mv`, behind
   `claude_lock webview-build`.
+
+## The viewer itself: `webview/claude-webview.swift`
+
+**Supposed to:** show the artifacts it was given in a `WKWebView` window, offline, and
+take commands over its socket (decision 31).
+
+- **Run as:** `claude-webview --listen <sock> [--theme <file>] [--hooks <dir>]
+  [--origin %N] [--repo <dir>] [--no-activate] [--hidden] [--allow-eval] [file...]`,
+  by `claude-artifact-open.sh` only. `--ping <sock>` and `--send <sock> <cmd...>` are
+  the client side.
+- **Offline:** a content rule list blocks every load that is not `file:`, `about:`,
+  `data:` or `blob:`. Nothing loads until the list has compiled; if it fails to
+  compile, no artifact is shown.
+- **File access:** a page may read its repo through file URLs, so relative CSS and
+  images load; with the network blocked, nothing it reads can leave the machine.
+- **Socket commands:** `PING`, `STATE` (JSON), `FOCUS`, `OPEN`, `NEXT`, `PREV`,
+  `RELOAD`, `CLOSE`, and `EVAL`, which answers `ERR` unless started with
+  `--allow-eval`.
+- **Reload:** watches the open file's folder with kqueue, so a save by rename reloads
+  the page. A save that writes the file in place is missed (`docs/macos-traps.md`,
+  *The artifact viewer*).

@@ -227,6 +227,16 @@ mut artifact-role-step artifacts-test.sh claude/hooks/artifacts/claude-artifact-
 mut artifact-single-open artifacts-test.sh claude/hooks/artifacts/claude-artifact-toggle.sh \
     'if [ "${#rows[@]}" -eq 1 ]; then' 'if [ "${#rows[@]}" -eq 999 ]; then' \
     'single-artifact toggle did not go straight to open'
+# The viewer runs offline and refuses EVAL unless started for a test (decision 31).
+mut artifact-offline-rules artifacts-test.sh webview/claude-webview.swift \
+    'self.webView.configuration.userContentController.add(list)' '_ = list' \
+    'page reached the network past the offline rules'
+mut artifact-offline-file artifacts-test.sh webview/claude-webview.swift \
+    $'     {"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}},\n' '' \
+    'a relative file: asset did not load under the offline rules'
+mut artifact-eval-gate artifacts-test.sh webview/claude-webview.swift \
+    'guard config.allowEval else {' 'guard true else {' \
+    'EVAL ran on a viewer started without --allow-eval'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

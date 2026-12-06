@@ -27,6 +27,9 @@ What is left for you:
   then draws the thing is a permission on your machine, not a branch in a script.
 - **Whether 24 characters of tab topic is the right width** (Round 5c), which is the
   same kind of judgement as the diff width.
+- **The artifact viewer's keys** (Round 3d). The page, its scripts, the offline rules
+  and reload on save are driven in `tests/artifacts-test.sh` against a hidden window;
+  the Option keys go to a Cocoa window, which `expect` cannot type into.
 
 Tick these in order. Where a step fails, `bash tests/doctor.sh` first — its job is
 to tell "this is broken" from "this state is stale".
@@ -182,6 +185,30 @@ server; what is left here is what needs your eye and hand.
       closing. Outside a repo entirely: "Not a git repository", and any key closes.
 - [ ] Watch for a **second box inside the popup border** — if fzf has drawn one, the
       `--border=none` in the shared options has been lost.
+
+## Round 3d — the artifact viewer
+
+The viewer is a Cocoa window, and `expect` can only type into a terminal, so its keys
+have been pressed by nobody. Decision 31; `claude/hooks/artifacts/SPEC.md`.
+
+- [ ] In a repo with exactly one changed `.html`, **`Alt v`** → a window opens on the
+      right half of the screen showing that page, and its scripts run (click
+      something on it).
+- [ ] **`Alt v`** inside the viewer → back to iTerm2. **`Alt v`** in tmux → the viewer
+      comes to the front again, with no picker.
+- [ ] Inside the viewer: **`Alt h`** → iTerm2; **`Alt e`** → the file in this window's
+      editor; **`Alt d`** → the review panel; **`Alt V`** → the picker;
+      **`Alt [`** / **`Alt ]`** → previous / next artifact; **`Cmd R`** reloads;
+      **`Cmd W`** closes.
+- [ ] Save the page from the editor → the viewer reloads and keeps its scroll
+      position. If it does not, check `:set backupcopy?` in nvim: `yes` writes in
+      place, which the viewer is known to miss (`docs/macos-traps.md`).
+- [ ] With several artifacts, **`Alt v`** → the picker laid over Claude's pane.
+      **Enter** opens the marked rows in the viewer, **ctrl-e** in the editor,
+      **ctrl-o** in the default browser. **`Alt v`** or **Esc** closes it.
+- [ ] A page linking to a website: the link does nothing in the viewer (pages run
+      offline). **`Cmd O`** opens the page in the default browser, where it works.
+- [ ] Over **Jump Desktop from the iPad**: the Option chords above reach the viewer.
 
 ## Round 4 — keys
 

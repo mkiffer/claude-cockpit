@@ -238,6 +238,36 @@ switch moved the editor was never reported either way. All of it, including
 `claude-edit-window.sh`, `-attach`, `-back`, `-follow` and the
 `session-window-changed` hook, was deleted by decision 30.
 
+## The artifact viewer
+
+**31. HTML and SVG artifacts open in a native WebKit window, offline** (2026-12-06;
+built on `feat/html-artifacts` by another agent, then reviewed and hardened). Alt v
+and Alt V. The contract is `claude/hooks/artifacts/SPEC.md`.
+
+- **A window of its own, not a pane or a browser tab.** A terminal pane cannot run a
+  page's scripts. `open` hands the file to the default browser, which no script here
+  can focus, reload, or step to the next artifact. `webview/claude-webview.swift` is a
+  `WKWebView` the scripts drive over a Unix socket, and its Option keys call back into
+  the same scripts (Alt e, Alt d, Alt V).
+- **Swift, compiled on first use.** The first compiled program in the repo.
+  `/usr/bin/swiftc` comes with the Command Line Tools, so there is no package manager
+  and no checked-in binary. `claude-webview-build.sh` rebuilds into
+  `~/.claude/status/bin` when the source is newer; a warm press starts no process.
+  Preflight typechecks the source.
+- **One viewer per tmux server**, at `~/.claude/status/view-<server pid>.sock`.
+  Nothing polls: it watches the open file's folder with kqueue
+  ([macos-traps.md](macos-traps.md), *The artifact viewer*).
+- **Pages run offline.** A content rule list blocks every load that is not `file:`,
+  `about:`, `data:` or `blob:`. A page may still read its repo through file URLs, so
+  relative CSS and images load; with the network blocked, nothing it reads can leave
+  the machine. An artifact can come from a conversation, and a conversation can quote
+  a web page, so a page is not trusted. Nothing loads until the list has compiled,
+  and if it does not compile no artifact is shown.
+- **`EVAL` only for tests.** The socket's `EVAL` runs any script it is sent. Only a
+  viewer started with `--allow-eval` accepts it, and `claude-artifact-open.sh` passes
+  that only when `CLAUDE_WEBVIEW_ALLOW_EVAL` is set, which only
+  `tests/artifacts-test.sh` does.
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

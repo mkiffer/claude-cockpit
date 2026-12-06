@@ -4,7 +4,8 @@
 #   A. NO TMUX            artifact discovery, transcript extraction and stamp cache
 #   B. NO TMUX            delta source preview, dry-run RPC and 103-byte socket guard
 #   C. A RECORDING STUB   popup geometry, @claude-role step-off and 1-vs-many toggle
-#   D. LIVE WKWEBVIEW     real WebKit DOM, JS click state, fallback CSS and live-reload
+#   D. LIVE WKWEBVIEW     real WebKit DOM, JS click state, fallback CSS, live-reload,
+#                         offline rules and the EVAL gate (decision 31)
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -17,17 +18,21 @@ T=$'\t'
 
 TMP=$(mktemp -d)
 SOCK_LIVE="/tmp/cwv-test-$$.sock"
+SOCK_NOEVAL="/tmp/cwv-noeval-$$.sock"
 cleanup() {
     if [ -x "$TMP/status/bin/claude-webview" ] && [ -S "$SOCK_LIVE" ]; then
         "$TMP/status/bin/claude-webview" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
     fi
     pkill -f "claude-webview --listen $SOCK_LIVE" 2>/dev/null || :
+    [ -S "$SOCK_NOEVAL" ] && "$TMP/status/bin/claude-webview" --send "$SOCK_NOEVAL" CLOSE >/dev/null 2>&1
+    pkill -f "claude-webview --listen $SOCK_NOEVAL" 2>/dev/null || :
+    [ -n "${NC_PID:-}" ] && kill "$NC_PID" 2>/dev/null
     i=0
     while [ "$i" -lt 10 ] && pgrep -f "claude-webview --listen $SOCK_LIVE" >/dev/null 2>&1; do
         sleep 0.2
         i=$((i + 1))
     done
-    rm -f "$SOCK_LIVE"
+    rm -f "$SOCK_LIVE" "$SOCK_NOEVAL"
     rm -rf "$TMP" 2>/dev/null
 }
 trap cleanup EXIT
@@ -279,7 +284,7 @@ cat > "$DOM_DIR/styled.html" <<'HTML'
 </html>
 HTML
 
-if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$SOCK_LIVE" CLAUDE_WEBVIEW_BIN="$BIN" \
+if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_ALLOW_EVAL=1 CLAUDE_WEBVIEW_SOCK="$SOCK_LIVE" CLAUDE_WEBVIEW_BIN="$BIN" \
     "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" --no-focus --origin %3 \
     "$DOM_DIR" interactive.html styled.html; then
     ok "hidden WKWebView server started and bound $SOCK_LIVE"
@@ -322,6 +327,55 @@ HTML
         && ok "atomic rename over the HTML file auto-reloads the live DOM without RPC" \
         || bad "live auto-reload did not pick up atomic file replacement (last title: $t_res)"
 
+    # Offline rules (decision 31). A one-shot nc listener on loopback that answers 200:
+    # the page fetches it and records whether the fetch got an answer, then curl tries
+    # it as a control. The listener takes ONE connection, so curl getting the answer
+    # proves the page never connected AND the listener was alive while it tried.
+    NC_PORT=$((40000 + $$ % 20000))
+    NC_OUT="$TMP/nc.out"
+    { printf 'HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nhi'; sleep 3; } \
+        | nc -l 127.0.0.1 "$NC_PORT" > "$NC_OUT" 2>/dev/null &
+    NC_PID=$!
+    printf '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>\n' \
+        > "$DOM_DIR/dot.svg"
+    cat > "$DOM_DIR/net.html" <<HTML
+<!doctype html>
+<html><head><title>Offline</title></head><body>
+<img id="local" src="dot.svg">
+<script>
+window.__net = 'pending';
+fetch('http://127.0.0.1:$NC_PORT/from-page', {mode: 'no-cors'})
+  .then(function () { window.__net = 'reached'; }, function () { window.__net = 'blocked'; });
+</script>
+</body></html>
+HTML
+    "$BIN" --send "$SOCK_LIVE" OPEN 0 %3 "$DOM_DIR" "$DOM_DIR/net.html" >/dev/null
+    local_ok=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.15
+        local_ok=$("$BIN" --send "$SOCK_LIVE" EVAL "document.title + ':' + document.getElementById('local').naturalWidth" 2>/dev/null || :)
+        [ "$local_ok" = "OK${T}Offline:4" ] && break
+    done
+    [ "$local_ok" = "OK${T}Offline:4" ] \
+        && ok "offline rules still let a page load a file beside it (relative assets)" \
+        || bad "a relative file: asset did not load under the offline rules" "$local_ok"
+
+    net=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.15
+        net=$("$BIN" --send "$SOCK_LIVE" EVAL "window.__net" 2>/dev/null || :)
+        [ "$net" = "OK${T}pending" ] || break
+    done
+    answer=$(/opt/homebrew/bin/gtimeout 3 curl -s -m 2 "http://127.0.0.1:$NC_PORT/from-curl" 2>/dev/null)
+    if [ "$net" = "OK${T}reached" ] || grep -q 'from-page' "$NC_OUT" 2>/dev/null; then
+        bad "page reached the network past the offline rules" "$net"
+    elif [ "$net" = "OK${T}blocked" ] && [ "$answer" = "hi" ]; then
+        ok "offline rules block a page's fetch (the listener answered curl afterwards)"
+    else
+        bad "the loopback listener never answered, so the offline check proves nothing" "page: $net, curl: $answer"
+    fi
+    kill "$NC_PID" 2>/dev/null; NC_PID=""
+
     "$BIN" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
     sleep 0.2
     [ ! -S "$SOCK_LIVE" ] \
@@ -329,6 +383,21 @@ HTML
         || bad "socket $SOCK_LIVE survived CLOSE"
 else
     bad "could not bind Unix socket $SOCK_LIVE (sandbox or display restriction)"
+fi
+
+# The EVAL gate (decision 31): a viewer started the way Alt v starts it, without
+# CLAUDE_WEBVIEW_ALLOW_EVAL, refuses EVAL but still answers PING.
+if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$SOCK_NOEVAL" CLAUDE_WEBVIEW_BIN="$BIN" \
+    "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" --no-focus --origin %3 \
+    "$DOM_DIR" styled.html; then
+    ev=$("$BIN" --send "$SOCK_NOEVAL" EVAL "6 * 7" 2>/dev/null || :)
+    case "$ev" in
+        ERR*) ok "a viewer started without --allow-eval refuses EVAL" ;;
+        *)    bad "EVAL ran on a viewer started without --allow-eval" "$ev" ;;
+    esac
+    "$BIN" --send "$SOCK_NOEVAL" CLOSE >/dev/null 2>&1 || :
+else
+    bad "could not start the no-EVAL viewer on $SOCK_NOEVAL"
 fi
 
 printf '\n----------------------------------------\n'

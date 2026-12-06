@@ -86,6 +86,8 @@ claude_artifact_open() {
 
     [ "$focus" = "0" ] && extra_flags+=(--no-activate)
     [ -n "${CLAUDE_WEBVIEW_HEADLESS:-}" ] && extra_flags+=(--hidden)
+    # EVAL runs any script sent over the socket; only the test rig turns it on (decision 31).
+    [ -n "${CLAUDE_WEBVIEW_ALLOW_EVAL:-}" ] && extra_flags+=(--allow-eval)
 
     {
         "$CLAUDE_WEBVIEW_BIN" \

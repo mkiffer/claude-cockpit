@@ -328,6 +328,43 @@ match the tabpage it had just set, so every open made another. `mktemp -d` and
 anything under `/tmp` produce such paths. `norm()` resolves before comparing, which
 still matters for comparing a repo with the editor's cwd now that tabpages are gone.
 
+## The artifact viewer
+
+### The folder watch
+
+Measured 2026-12-06 with a throwaway Swift program: one file, `a.html`, a kqueue
+watch (`DispatchSource.makeFileSystemObjectSource`) on the file and another on its
+folder, three saves 0.3s apart.
+
+| save | file watch | folder watch |
+|---|---|---|
+| first save by rename (write `a.html.tmp`, `rename` over `a.html`) | 1 event | 2 events |
+| second save by rename | **0** | 2 |
+| write in place | 0 | **0** |
+
+A file watch holds the inode. After the first save by rename it watches a file that no
+longer has a name, and it stays quiet for good. A folder watch sees every rename and
+no write in place: the folder changes when an entry does, not when a file's contents
+do. The viewer watches only the folder (`watchFile`), so it reloads on a save by
+rename and **misses a save that writes in place**. Watching the file as well, and
+re-arming that watch after each reload, should cover both; that is not built or
+measured yet (status.md).
+
+### Content rule lists
+
+- **The `url-filter` regex has no alternation.** `^(file|about):` fails to compile
+  with `WKErrorDomain` error 6; `^file:` compiles (measured 2026-12-06, Darwin 24.6).
+  The viewer has one rule per scheme. Before that was found, the failed compile left
+  the viewer on its failure page, and `artifacts-test.sh` D failed four checks at once.
+- **Compiling is asynchronous.** A page loaded before the list is in place runs without
+  it, so `loadArtifact` waits on `offlineReady`.
+
+### The socket
+
+The 104-byte `sun_path` limit in *Neovim, The socket* applies here too. nvim truncates
+silently; the viewer refuses instead, in `claude-artifact-open.sh` (over 103 bytes,
+`artifacts-test.sh` B) and again in `makeUnixAddr`. The path here is about 40 bytes.
+
 ## delta
 
 - The preview passes `--syntax-theme ansi` over this machine's
