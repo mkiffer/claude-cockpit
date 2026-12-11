@@ -340,6 +340,27 @@ and nothing stopped two from overlapping on the same repo.
 - **What it costs:** a commit can sit unpushed until the next reply that publishes
   after the window. A turn that published nothing still starts nothing (the perl
   that reads the transcript is the whole cost), so it does not push either.
+  SessionEnd's push (decision 35) is the backstop.
+
+**35. The archive runs again at SessionEnd** (2026-12-12, from the review of decision
+33). A Stop hook does not fire when a session is closed, killed or cleared before
+its reply ends, and a Stop that finds the lock busy leaves its work to the next
+turn, of which the last turn has none. Either way a publish waited until the session
+was resumed, if ever.
+
+- **The same script, registered twice.** It reads only what it has not read, so a
+  second run after a Stop that did the work costs one perl and archives nothing
+  twice. `/clear` ends the session too (SessionEnd with reason `clear`), so it is
+  covered.
+- **SessionEnd pushes without the debounce** (decision 34), still behind the lock,
+  and does so even when it archived nothing, so a commit the debounce held back goes
+  up when the session ends rather than sitting until the next session publishes.
+- **Inside SessionEnd's budget.** Claude Code gives the whole SessionEnd batch 1.5s
+  (see `claude-fleet-bar.sh`). A run with nothing new is one perl; the push is
+  detached. **Unconfirmed:** whether a detached push outlives Claude Code exiting,
+  as opposed to a `/clear`. MANUAL-TEST Round 3d has the check.
+- **Not a sweep at SessionStart.** It would have to find the previous session's
+  transcript, which SessionEnd is handed.
 
 ## The status line
 

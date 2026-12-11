@@ -224,6 +224,10 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       last push was five minutes ago or more, else with the first push after that
       (decision 34). **`Alt v`** offers it as a `claude.ai` row and opens it in the
       viewer, not the browser.
+- [ ] Decision 35, SessionEnd. Have Claude publish two pages a minute apart, then quit
+      Claude Code (`/exit`) straight after the second reply. Within a minute both
+      commits are on GitHub. If the second is not, the detached push did not outlive
+      Claude Code; it goes up with the next session's first push instead.
 
 ## Round 4 — keys
 

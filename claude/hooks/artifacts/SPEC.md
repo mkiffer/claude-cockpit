@@ -80,8 +80,11 @@ popup otherwise.
 **Supposed to:** keep every page published with the Artifact tool in the artifacts
 repo, commit it, push it, and list it for Alt v (decision 33).
 
-- **Run as:** a `Stop` hook in `settings.json`, with the hook payload on stdin
-  (`session_id`, `transcript_path`, `cwd`, read with bash regexes, not jq).
+- **Run as:** a `Stop` hook and a `SessionEnd` hook in `settings.json` (decision
+  35), with the hook payload on stdin (`session_id`, `transcript_path`, `cwd`,
+  `hook_event_name`, read with bash regexes, not jq).
+- **At SessionEnd** (a `/clear` included): the same catch-up, then a push that skips
+  the debounce but not the lock, whether or not the run archived anything.
 - **Archive:** `$CLAUDE_ARTIFACT_ARCHIVE` (default `~/projects/claude-artifacts`).
   Without a `.git` there it exits at once.
 - **Reads only what is new:** a byte offset per session in
@@ -106,7 +109,8 @@ repo, commit it, push it, and list it for Alt v (decision 33).
   attempt was `$CLAUDE_ARTIFACT_PUSH_EVERY` seconds ago or more (300 if unset). The
   stamp, `~/.claude/status/artifacts/.push-stamp`, holds that attempt's time and the
   commit last pushed; a HEAD already pushed starts nothing. A push held back or
-  failed goes up with a later one. A turn that published nothing does not push.
+  failed goes up with a later one. A turn that published nothing does not push,
+  except at SessionEnd.
 - **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offset
   where it was, so the next turn redoes the work.
 
