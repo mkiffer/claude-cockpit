@@ -465,8 +465,9 @@ mkdir -p "$TMP/jqcount"
 printf '#!/bin/sh\necho call >> "%s"\nexec %s "$@"\n' "$ARC_LOG" "$REAL_JQ" > "$TMP/jqcount/jq"
 chmod +x "$TMP/jqcount/jq"
 # ARC_PUSH_EVERY stands in for the push debounce; unset, it is the hook's own 300s.
+# ARC_SEND replaces the Stop payload, for the SessionEnd run.
 run_archive() {
-    printf '%s' "$ARC_PAYLOAD" | CLAUDE_ARTIFACT_ARCHIVE="$ARC" CLAUDE_JQ="$TMP/jqcount/jq" \
+    printf '%s' "${ARC_SEND:-$ARC_PAYLOAD}" | CLAUDE_ARTIFACT_ARCHIVE="$ARC" CLAUDE_JQ="$TMP/jqcount/jq" \
         CLAUDE_ARTIFACT_PUSH_EVERY="${ARC_PUSH_EVERY:-300}" \
         "$BASH5" "$HOOKS/artifacts/claude-artifact-archive.sh"
 }
@@ -554,6 +555,38 @@ ARC_PUSH_EVERY=0 run_archive
 remote_settles "$(git -C "$ARC" rev-parse HEAD)" \
     && ok "once the window has passed, the next push carries every commit held back" \
     || bad "a push after the window did not carry the commits held back" "remote: $(remote_head)"
+# SessionEnd (decision 35): the same script, registered a second time. A publish no
+# Stop saw (the session was closed before its reply ended) is archived, and pushed at
+# once though the last push was seconds ago.
+"$REAL_JQ" -e '[.hooks.SessionEnd[]?.hooks[]?.command] | any(test("artifacts/claude-artifact-archive\\.sh"))' \
+    "$REPO/claude/settings.json" >/dev/null 2>&1 \
+    && ok "settings.json runs the archive at SessionEnd as well as at Stop" \
+    || bad "the archive is not registered on SessionEnd"
+ARC_END=$("$REAL_JQ" -cn --arg t "$TXA" --arg c "$SCR" '{session_id:"sid-arc", transcript_path:$t, cwd:$c, hook_event_name:"SessionEnd", reason:"clear"}')
+printf '<html><head><title>Test Page v5</title></head></html>\n' > "$SCR/page.html"
+publish_turn tu6 5
+ARC_SEND="$ARC_END" run_archive
+grep -q 'Test Page v5' "$ADIR/page.html" && [ "$(git -C "$ARC" rev-list --count HEAD)" = 5 ] \
+    && ok "SessionEnd archives a publish that no Stop saw" \
+    || bad "SessionEnd did not archive the publish the last Stop missed" "commits: $(git -C "$ARC" rev-list --count HEAD)"
+remote_settles "$(git -C "$ARC" rev-parse HEAD)" \
+    && ok "SessionEnd pushes without waiting out the debounce" \
+    || bad "SessionEnd's push waited for the debounce" "remote: $(remote_head)"
+# A commit the debounce held back goes up at SessionEnd though nothing new was
+# published since.
+printf '<html><head><title>Test Page v6</title></head></html>\n' > "$SCR/page.html"
+publish_turn tu7 6
+run_archive
+sleep 2
+held=$(git -C "$ARC" rev-parse HEAD)
+if [ "$(remote_head)" != "$held" ]; then
+    ARC_SEND="$ARC_END" run_archive
+    remote_settles "$held" \
+        && ok "SessionEnd pushes a commit held back, with nothing new to archive" \
+        || bad "SessionEnd with nothing new left a held-back commit unpushed" "remote: $(remote_head)"
+else
+    bad "the debounce did not hold back the commit this check needs" "remote: $(remote_head)"
+fi
 
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"

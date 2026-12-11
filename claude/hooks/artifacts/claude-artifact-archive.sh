@@ -1,5 +1,6 @@
 #!/opt/homebrew/bin/bash
-# The Stop hook that keeps every published artifact (decision 33). Reads the part of
+# The Stop hook that keeps every published artifact (decision 33), run again at
+# SessionEnd to catch what the last Stop missed (decision 35). Reads the part of
 # the transcript it has not read yet, finds each page published with the Artifact
 # tool, and copies it into the artifacts repo, then commits and pushes.
 #
@@ -41,7 +42,8 @@ case "$PUSH_EVERY" in ''|*[!0-9]*) PUSH_EVERY=300 ;; esac
 # succession never push at once; and at most one attempt every $PUSH_EVERY seconds,
 # so a run of replies that each publish makes one push, not one each. The stamp holds
 # the time of the last attempt and the commit last pushed, read with the builtin; a
-# HEAD already pushed starts nothing.
+# HEAD already pushed starts nothing. `archive_push now` skips the debounce but not
+# the lock: SessionEnd's push, the last chance this session gets (decision 35).
 archive_push() {
     local stamp="$CLAUDE_STATUS_DIR/artifacts/.push-stamp" now tried=0 pushed="" head
     "$CLAUDE_TIMEOUT" 3 git -C "$ARCHIVE" remote get-url origin >/dev/null 2>&1 || return 0
@@ -50,7 +52,7 @@ archive_push() {
     case "$tried" in ''|*[!0-9]*) tried=0 ;; esac
     [ "$head" = "$pushed" ] && return 0
     printf -v now '%(%s)T' -1
-    [ "$(( now - tried ))" -ge "$PUSH_EVERY" ] || return 0
+    [ "${1:-}" = now ] || [ "$(( now - tried ))" -ge "$PUSH_EVERY" ] || return 0
     (
         # Not the hook: on its way out it must not free the hook's archive lock.
         CLAUDE_LOCKS=() CLAUDE_RMFILES=()
@@ -67,6 +69,11 @@ payload=$(cat)
 transcript="${BASH_REMATCH[1]}"
 [[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] || exit 0
 sid="${BASH_REMATCH[1]//[^a-zA-Z0-9_-]/_}"
+# SessionEnd (a /clear included) runs this too: the same catch-up, then a push that
+# does not wait out the debounce, since this session will not reply again.
+event=""
+[[ $payload =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] && event="${BASH_REMATCH[1]}"
+session_push() { [ "$event" = SessionEnd ] && archive_push now; exit 0; }
 cwd=""
 [[ $payload =~ \"cwd\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] && cwd="${BASH_REMATCH[1]}"
 [ -n "$sid" ] && [ -r "$transcript" ] || exit 0
@@ -103,7 +110,7 @@ case "$new_offset" in ''|*[!0-9]*) exit 0 ;; esac
 
 if [ ! -s "$chunk" ]; then
     printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
-    exit 0
+    session_push
 fi
 
 # Each successful file publish, paired with its result by tool_use id, in fields
@@ -213,7 +220,7 @@ while IFS=$'\x1f' read -r kind aid a b c d; do
 done <<< "$records"
 
 printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
-[ "${#titles[@]}" -gt 0 ] || exit 0
+[ "${#titles[@]}" -gt 0 ] || session_push
 
 # INDEX.md, newest first, rebuilt from every meta.json in one jq.
 "$CLAUDE_TIMEOUT" 5 "$CLAUDE_JQ" -n -r --arg root "$ARCHIVE/" '
@@ -232,7 +239,7 @@ summary="${summary//,/, }"
 [ "${#summary}" -gt 60 ] && summary="${summary:0:57}..."
 "$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" add -A -- "$project" INDEX.md >/dev/null 2>&1
 "$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" commit -q -m "$project: $summary" \
-    -m "Archived from session $sid." >/dev/null 2>&1 || exit 0
+    -m "Archived from session $sid." >/dev/null 2>&1 || session_push
 
-archive_push
+if [ "$event" = SessionEnd ]; then archive_push now; else archive_push; fi
 exit 0

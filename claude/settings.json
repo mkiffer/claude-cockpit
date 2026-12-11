@@ -114,6 +114,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-fleet-bar.sh --session-end"
+          },
+          {
+            "type": "command",
+            "command": "/opt/homebrew/bin/bash ~/.claude/hooks/artifacts/claude-artifact-archive.sh"
           }
         ]
       }
