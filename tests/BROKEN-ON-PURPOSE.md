@@ -1057,5 +1057,21 @@ anchor was checked to occur exactly once, and the rig was run over all of them:
 | `artifacts-test.sh` D, offline rules block a page's fetch | replace `self.webView.configuration.userContentController.add(list)` with `_ = list` in `claude-webview.swift` (`artifact-offline-rules`) | killed: `page reached the network past the offline rules`. A first version of this check listened with a one-shot `nc` and looked for the page's request line; under this mutation WebKit took the only connection without sending one, so the check failed with `the loopback listener never answered` instead. The listener now answers 200 and the page records whether its fetch got through. |
 | `artifacts-test.sh` D, offline rules still let a page load a file beside it | delete the `^file:` `ignore-previous-rules` line in `claude-webview.swift` (`artifact-offline-file`) | killed: `a relative file: asset did not load under the offline rules` (the page itself does not load either) |
 | `artifacts-test.sh` D, a viewer started without `--allow-eval` refuses EVAL | change `guard config.allowEval else {` to `guard true else {` (`artifact-eval-gate`) | killed: `EVAL ran on a viewer started without --allow-eval` |
+| `artifacts-test.sh` D, PLACE left docks over the terminal window's left half | shift the left frame to `anchor.minX + 40` in `placedFrame` (`artifact-place-left`) | killed: `PLACE left did not dock over the left half` |
+| `artifacts-test.sh` D, PLACE right docks over the right half | start the right frame at `anchor.minX` (`artifact-place-right`) | killed: `PLACE right did not dock over the right half` |
+| `artifacts-test.sh` D, PLACE centre floats inside the terminal window | make the centred frame the whole anchor (`artifact-place-centre`) | killed: `PLACE centre did not float inside the terminal window` |
+| `artifacts-test.sh` D, PLACE refuses an unknown placement | fall back to `.centre` on an unknown name (`artifact-place-refuse`) | killed: `PLACE accepted 'middle'` |
+| `artifacts-test.sh` D, a hidden viewer quits once idle | multiply the idle limit by 1000 (`artifact-idle-exit`) | killed: `a hidden viewer was still running 6s after its 2s idle exit`. The check sends no `CLOSE` to that viewer, so nothing but the idle exit can end it inside the 6s. |
 
-All nine artifact rows were run on 2026-12-06 from the uncommitted worktree, whose `settings.json` matches HEAD: **9 killed, 0 not**.
+The first nine artifact rows were run on 2026-12-06 from the uncommitted worktree, whose `settings.json` matches HEAD: **9 killed, 0 not**. The five placement and idle rows were run on 2026-12-12 from the working tree: **5 killed, 0 not**.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` E, a refused publish is not archived | `select($m != null)` → `select(true)` in `claude-artifact-archive.sh` (`archive-result-gate`) | killed: `a publish the tool refused was archived`. The first run of this row **survived**: the records were TAB-separated, `read` folded the empty fields of a result-less record together, and the garbled record was skipped for the wrong reason. That was a real bug too: a publish without `root`, the usual kind, had its timestamp read as the root. The records now use the unit separator, and the check's publish has no `root`. |
+| `artifacts-test.sh` E, the page's published files are archived beside it | tag the `files` records `X` instead of `F` (`archive-files-map`) | killed: `the published page or its file was not archived` |
+| `artifacts-test.sh` E, the commit reaches the remote | `push -q --dry-run` (`archive-push`) | killed: `the archive commit never reached the remote` (a local bare repo stands in for GitHub) |
+| `artifacts-test.sh` E, a turn with nothing new starts no jq | seek to 0, not the offset (`archive-offset`) | killed: `the archive re-read a transcript it had already read` (a jq wrapper counts calls) |
+| `artifacts-test.sh` E, Alt v's list offers the archived page | read `.published` from `/dev/null` in `claude-artifact-list.sh` (`archive-list-source`) | killed: `the archived page is not in Alt v's list` |
+| `artifacts-test.sh` E, a republish updates the same folder | append `$RANDOM` to the folder name (`archive-same-folder`) | killed: `a republish did not update the archived page in place` |
+
+The six archive rows were run on 2026-12-12 from the working tree: **6 killed, 0 not**.

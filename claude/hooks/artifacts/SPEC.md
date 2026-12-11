@@ -2,8 +2,9 @@
 
 **Purpose.** Render HTML and SVG artifacts produced in a Claude Code session in a
 real interactive WebKit (`WKWebView`) Live-DOM window (`webview/claude-webview.swift`),
-discovering both `.html`/`.svg` files in the repo and fenced ```` ```html ```` /
-```` ```svg ```` blocks from the session transcript without any `PostToolUse` hook.
+discovering `.html`/`.svg` files in the repo, pages the session published with the
+Artifact tool (archived by a Stop hook, decision 33), and fenced ```` ```html ```` /
+```` ```svg ```` blocks from the session transcript, without any `PostToolUse` hook.
 
 The flow:
 - `tmux M-v` → `claude-artifact-toggle.sh`:
@@ -63,13 +64,46 @@ popup otherwise.
 1. `changed`: modified or untracked `*.html`, `*.htm`, `*.svg` in `<repo>` via
    `git status --porcelain=v1 -uall --no-renames -z` (tracked edits first, then
    untracked; deleted and ignored entries skipped).
-2. `transcript`: fenced ```` ```html ```` / ```` ```svg ```` blocks extracted from
+2. `published`: the rows `claude-artifact-archive.sh` wrote to
+   `~/.claude/status/artifacts/<sid>/.published`, newest first, skipping any whose
+   archived file is gone. Read with builtins.
+3. `transcript`: fenced ```` ```html ```` / ```` ```svg ```` blocks extracted from
    `<transcript>` via `lib/claude-artifacts.jq` into
    `~/.claude/status/artifacts/<sid>/block-<NNN>.<ext>`, newest block first,
    cached against `<mtime>|<size>` in `.stamp`.
-3. `repo`: clean `*.html`, `*.htm`, `*.svg` files in `<repo>` (skipping `changed`
+4. `repo`: clean `*.html`, `*.htm`, `*.svg` files in `<repo>` (skipping `changed`
    paths and build/vendor folders), sorted newest mtime first, capped at
    `CLAUDE_ARTIFACT_REPO_MAX` (40).
+
+## claude-artifact-archive.sh (the Stop hook)
+
+**Supposed to:** keep every page published with the Artifact tool in the artifacts
+repo, commit it, push it, and list it for Alt v (decision 33).
+
+- **Run as:** a `Stop` hook in `settings.json`, with the hook payload on stdin
+  (`session_id`, `transcript_path`, `cwd`, read with bash regexes, not jq).
+- **Archive:** `$CLAUDE_ARTIFACT_ARCHIVE` (default `~/projects/claude-artifacts`).
+  Without a `.git` there it exits at once.
+- **Reads only what is new:** a byte offset per session in
+  `~/.claude/status/artifacts/<sid>/.archived-offset`; perl reads the complete lines
+  after it and writes them out only if they mention the Artifact tool. A transcript
+  shorter than the offset is read again from the start.
+- **What counts:** an Artifact `publish` with a `.html`, `.htm` or `.md`
+  `file_path`, no `asset` and no `type_url`, whose result says
+  `Published … at https://claude.ai/…artifact/<id>`. Anything else, a refused publish
+  included, is skipped, as is a publish whose file no longer exists.
+- **Writes:** `<archive>/<project>/<page name>-<id>/<page>`, each `files` entry
+  whose source is a path (relative ones against `root`, else the session's `cwd`;
+  `null` removes it; no path may climb out of the folder), and `meta.json` (`title`
+  from the page's `<title>`, `url`, `page`, `published`, `project`, `session`,
+  `source`). `<project>` is the basename of `cwd`'s git top level. Then rebuilds
+  `INDEX.md` from every `meta.json` in one jq.
+- **Lists for Alt v:** `published<TAB><archived page><TAB>claude.ai  <title>` at the
+  top of `.published`, replacing the page's older row. HTML pages only.
+- **Commits** the project folder and `INDEX.md` once, and if `origin` exists pushes
+  detached under a 60s timeout. A failed push goes up with the next one.
+- **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offset
+  where it was, so the next turn redoes the work.
 
 ## claude-artifact-preview.sh
 
@@ -94,6 +128,9 @@ window with `delta`, sourcing `lib/claude-theme.sh` so no literal hexes live her
   starts it detached on `--listen <sock>`, and waits up to 2s for `--ping`.
 - **`CLAUDE_WEBVIEW_ALLOW_EVAL=1`:** adds `--allow-eval` when it starts a viewer. Only
   `tests/artifacts-test.sh` sets it; a viewer started by Alt v refuses `EVAL`.
+- **`CLAUDE_WEBVIEW_HEADLESS=1`:** starts the viewer `--hidden` with `--idle-exit`
+  `CLAUDE_WEBVIEW_IDLE_EXIT` seconds (300 if unset), so a test rig killed outright
+  leaves no viewer running.
 
 ## claude-webview-build.sh
 
@@ -111,7 +148,8 @@ when the Swift source is newer than the binary.
 take commands over its socket (decision 31).
 
 - **Run as:** `claude-webview --listen <sock> [--theme <file>] [--hooks <dir>]
-  [--origin %N] [--repo <dir>] [--no-activate] [--hidden] [--allow-eval] [file...]`,
+  [--origin %N] [--repo <dir>] [--no-activate] [--hidden] [--allow-eval]
+  [--idle-exit <seconds>] [file...]`,
   by `claude-artifact-open.sh` only. `--ping <sock>` and `--send <sock> <cmd...>` are
   the client side.
 - **Offline:** a content rule list blocks every load that is not `file:`, `about:`,
@@ -120,8 +158,20 @@ take commands over its socket (decision 31).
 - **File access:** a page may read its repo through file URLs, so relative CSS and
   images load; with the network blocked, nothing it reads can leave the machine.
 - **Socket commands:** `PING`, `STATE` (JSON), `FOCUS`, `OPEN`, `NEXT`, `PREV`,
-  `RELOAD`, `CLOSE`, and `EVAL`, which answers `ERR` unless started with
-  `--allow-eval`.
+  `RELOAD`, `CLOSE`, `PLACE <left|centre|right>` (anything else is `ERR`), and `EVAL`,
+  which answers `ERR` unless started with `--allow-eval`. `STATE` carries `place`,
+  `anchor` (the terminal window's frame) and `target` (the frame the placement gives
+  inside it), each `[x, y, w, h]` in Cocoa coordinates.
+- **The float (decision 32):** borderless, at floating level, framed inside the
+  terminal's frontmost on-screen window: centred at 80%, or docked over its left or
+  right half at full height. With no terminal window on screen, the screen is the
+  frame. Alt , / Alt . (or Alt ← / Alt →) step left and right; Alt e from centred
+  docks left. It hides when another app comes to the front and returns with the
+  terminal.
+- **Keys:** Alt v hides it and activates the terminal; Alt h activates the terminal
+  and leaves it showing; Alt V and Alt d hide it, then open their popups; Alt e opens
+  the editor; Alt [ / Alt ] step artifacts; Cmd R, Cmd O, Cmd W (and Alt x), Cmd +/-/0.
+- **Idle exit:** with `--idle-exit N`, quits N seconds after the last socket command.
 - **Reload:** watches the open file's folder with kqueue, so a save by rename reloads
   the page. A save that writes the file in place is missed (`docs/macos-traps.md`,
   *The artifact viewer*).

@@ -1,0 +1,211 @@
+#!/opt/homebrew/bin/bash
+# The Stop hook that keeps every published artifact (decision 33). Reads the part of
+# the transcript it has not read yet, finds each page published with the Artifact
+# tool, and copies it into the artifacts repo, then commits and pushes.
+#
+#   ~/projects/claude-artifacts/<project>/<page name>-<artifact id>/
+#       <page>.html            the published file, as it is on disk at the turn's end
+#       <published paths>      the publish's `files`, at the paths the page asks for
+#       meta.json              title, claude.ai link, session, source path, time
+#   ~/projects/claude-artifacts/INDEX.md   every page, newest first
+#
+# It also lists each archived page for Alt v, in
+# ~/.claude/status/artifacts/<session>/.published, so the viewer opens the archived
+# copy, which outlives the scratchpad it was written in.
+#
+# A Stop hook, not PostToolUse: tool-use hooks are banned here (CLAUDE.md). Costs one
+# perl per turn when no Artifact call is new; jq and git run only when one is.
+#
+# The archive repo must already exist ($CLAUDE_ARTIFACT_ARCHIVE to move it); without
+# it this exits at once. The push is detached with a timeout, so a slow network never
+# holds up a reply; a failed push goes up with the next one.
+
+set -u
+. "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
+claude_dirs
+
+ARCHIVE="${CLAUDE_ARTIFACT_ARCHIVE:-$HOME/projects/claude-artifacts}"
+[ -d "$ARCHIVE/.git" ] || exit 0
+if [ -z "${CLAUDE_JQ:-}" ]; then
+    CLAUDE_JQ=/usr/bin/jq
+    [ -x /opt/homebrew/bin/jq ] && CLAUDE_JQ=/opt/homebrew/bin/jq
+fi
+CLAUDE_PERL=/usr/bin/perl
+
+payload=$(cat)
+# Read with bash, not jq: this runs after every reply, and usually finds nothing.
+[[ $payload =~ \"transcript_path\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] || exit 0
+transcript="${BASH_REMATCH[1]}"
+[[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] || exit 0
+sid="${BASH_REMATCH[1]//[^a-zA-Z0-9_-]/_}"
+cwd=""
+[[ $payload =~ \"cwd\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] && cwd="${BASH_REMATCH[1]}"
+[ -n "$sid" ] && [ -r "$transcript" ] || exit 0
+
+# One archiver at a time across sessions, or two commits race for git's index lock.
+# A busy lock exits without moving the offset, so the next turn picks the work up.
+claude_lock "$CLAUDE_LOCKS_DIR/artifact-archive" 120 || exit 0
+
+state_dir="$CLAUDE_STATUS_DIR/artifacts/$sid"
+[ -d "$state_dir" ] || mkdir -p "$state_dir" 2>/dev/null
+offset=0
+[ -r "$state_dir/.archived-offset" ] && { IFS= read -r offset < "$state_dir/.archived-offset" || :; }
+case "$offset" in ''|*[!0-9]*) offset=0 ;; esac
+
+chunk="$state_dir/.archive-chunk-$$"
+claude_rm_on_exit "$chunk"
+# Complete lines after the offset; the new offset goes to fd 3. The chunk is written
+# only if it mentions the Artifact tool, so most turns end here. A transcript shorter
+# than the offset was replaced, and is read again from the start.
+new_offset=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_PERL" -e '
+    my ($path, $off, $out) = @ARGV;
+    open(my $f, "<", $path) or exit 1;
+    $off = 0 if -s $f < $off;
+    seek($f, $off, 0);
+    local $/; my $d = <$f>; $d = "" unless defined $d;
+    my $n = rindex($d, "\n") + 1;
+    $d = substr($d, 0, $n);
+    if (index($d, q("name":"Artifact")) >= 0) {
+        open(my $o, ">", $out) or exit 1; print $o $d; close $o;
+    }
+    print $off + $n;
+' "$transcript" "$offset" "$chunk")
+case "$new_offset" in ''|*[!0-9]*) exit 0 ;; esac
+
+if [ ! -s "$chunk" ]; then
+    printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
+    exit 0
+fi
+
+# Each successful file publish, paired with its result by tool_use id, in fields
+# split by the unit separator (0x1f). Not TAB: TAB is IFS whitespace, so `read`
+# folds an empty field (no `root`, a removal) into its neighbour and shifts the rest.
+#   P <id> <url> <file_path> <root> <time>
+#   F <id> <published path> <source path, empty to remove>
+# A publish whose result does not say "Published ... at <url>" failed, and is skipped.
+records=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_JQ" -n -R -r '
+    [inputs | fromjson? // empty] as $rows
+    | ([$rows[] | select(.type == "user") | .message.content[]?
+        | select(type == "object" and .type == "tool_result")
+        | {key: .tool_use_id,
+           value: (.content | if type == "array" then (map(.text? // "") | join("\n"))
+                              else (. // "" | tostring) end)}]
+       | from_entries) as $results
+    | $rows[] | select(.type == "assistant") | (.timestamp // "") as $ts
+    | .message.content[]?
+    | select(type == "object" and .type == "tool_use" and .name == "Artifact")
+    | .input as $in
+    | select((($in.action // "publish") == "publish") and ($in.asset | not)
+             and ($in.type_url | not) and (($in.file_path // "") | test("\\.(html?|md)$")))
+    | (($results[.id] // "")
+       | capture("Published .* at (?<url>https://claude\\.ai/[^ ]*artifact/(?<aid>[A-Za-z0-9_-]+))")
+       // null) as $m
+    | select($m != null)
+    | (["P", $m.aid, $m.url, $in.file_path, ($in.root // ""), $ts] | join("\u001f")),
+      ( $in.files // {} | if type == "object" then to_entries[] else empty end
+        | (.value | if type == "string" then .
+                    elif type == "object" and has("from") then .from
+                    elif . == null then ""
+                    else empty end) as $src
+        | ["F", $m.aid, .key, $src] | join("\u001f") )
+' < "$chunk")
+
+project=""
+if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+    project=$("$CLAUDE_TIMEOUT" 3 git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+    [ -n "$project" ] || project="$cwd"
+    project="${project##*/}"
+fi
+project="${project//[^a-zA-Z0-9._-]/_}"
+[ -n "$project" ] || project="unknown"
+
+# Paths inside an artifact's folder: relative, and never climbing out of it.
+_safe_rel() { case "/$1/" in */../*|//*) return 1 ;; esac; [ -n "$1" ] && [ "${1:0:1}" != "/" ]; }
+
+declare -A dest_of=() root_of=()
+titles=()
+rows_file="$state_dir/.published"
+while IFS=$'\x1f' read -r kind aid a b c d; do
+    case "$kind" in
+    P)
+        url="$a" src="$b" root="$c" when="$d"
+        [ -f "$src" ] || continue           # the scratchpad was cleared: nothing to keep
+        base="${src##*/}"
+        name="${base%.*}"
+        name="${name//[^a-zA-Z0-9._-]/_}"
+        dest="$ARCHIVE/$project/$name-$aid"
+        mkdir -p "$dest" 2>/dev/null || continue
+        cp -f "$src" "$dest/$base" 2>/dev/null || continue
+        dest_of[$aid]="$dest"
+        root_of[$aid]="${root:-${cwd:-${src%/*}}}"
+        [ "${root_of[$aid]:0:1}" = "/" ] || root_of[$aid]="${cwd}/${root_of[$aid]}"
+
+        title=""
+        if [[ $base == *.htm* ]]; then
+            IFS= read -r -d '' -n 8192 head < "$dest/$base" || :
+            [[ $head =~ \<title[^\>]*\>([^\<]*)\</title\> ]] && title="${BASH_REMATCH[1]}"
+        fi
+        [ -n "$title" ] || title="$name"
+        titles+=("$title")
+
+        "$CLAUDE_TIMEOUT" 3 "$CLAUDE_JQ" -n --arg title "$title" --arg url "$url" \
+            --arg page "$base" --arg session "$sid" --arg project "$project" \
+            --arg source "$src" --arg published "$when" \
+            '{title: $title, url: $url, page: $page, published: $published,
+              project: $project, session: $session, source: $source}' \
+            > "$dest/meta.json" 2>/dev/null
+
+        # Alt v's list for this session: newest first, one row per page.
+        if [[ $base == *.htm* ]]; then
+            row="published"$'\t'"$dest/$base"$'\t'"claude.ai  $title"
+            {
+                printf '%s\n' "$row"
+                if [ -r "$rows_file" ]; then
+                    while IFS= read -r old; do
+                        [[ $old == "published"$'\t'"$dest/$base"$'\t'* ]] || printf '%s\n' "$old"
+                    done < "$rows_file"
+                fi
+            } > "$rows_file.tmp-$$"
+            mv -f "$rows_file.tmp-$$" "$rows_file"
+        fi
+        ;;
+    F)
+        dest="${dest_of[$aid]:-}" rel="$a" src="$b"
+        [ -n "$dest" ] && _safe_rel "$rel" || continue
+        if [ -z "$src" ]; then
+            rm -f "$dest/$rel" 2>/dev/null
+            continue
+        fi
+        [ "${src:0:1}" = "/" ] || src="${root_of[$aid]}/$src"
+        [ -f "$src" ] || continue
+        mkdir -p "$(dirname "$dest/$rel")" 2>/dev/null && cp -f "$src" "$dest/$rel" 2>/dev/null
+        ;;
+    esac
+done <<< "$records"
+
+printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
+[ "${#titles[@]}" -gt 0 ] || exit 0
+
+# INDEX.md, newest first, rebuilt from every meta.json in one jq.
+"$CLAUDE_TIMEOUT" 5 "$CLAUDE_JQ" -n -r --arg root "$ARCHIVE/" '
+    def cell: tostring | gsub("\\|"; "\\|") | gsub("[\r\n]+"; " ");
+    [inputs as $m | $m + {dir: (input_filename | ltrimstr($root) | sub("/meta\\.json$"; ""))}]
+    | "# Artifacts\n",
+      "Every page published with the Artifact tool, newest first. Written by",
+      "claude-cockpit'"'"'s `claude-artifact-archive.sh` (its decision 33).\n",
+      "| Published (UTC) | Project | Page | claude.ai |", "|---|---|---|---|",
+      (sort_by(.published) | reverse | .[]
+       | "| \(.published[0:16] | sub("T"; " ")) | \(.project | cell) | [\(.title | cell)](\(.dir)/\(.page)) | [link](\(.url)) |")
+' "$ARCHIVE"/*/*/meta.json > "$ARCHIVE/INDEX.md" 2>/dev/null
+
+summary=$(IFS=,; printf '%s' "${titles[*]}")
+summary="${summary//,/, }"
+[ "${#summary}" -gt 60 ] && summary="${summary:0:57}..."
+"$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" add -A -- "$project" INDEX.md >/dev/null 2>&1
+"$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" commit -q -m "$project: $summary" \
+    -m "Archived from session $sid." >/dev/null 2>&1 || exit 0
+
+if "$CLAUDE_TIMEOUT" 3 git -C "$ARCHIVE" remote get-url origin >/dev/null 2>&1; then
+    ( "$CLAUDE_TIMEOUT" 60 git -C "$ARCHIVE" push -q origin HEAD >/dev/null 2>&1 & ) 2>/dev/null
+fi
+exit 0

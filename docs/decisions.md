@@ -268,6 +268,62 @@ and Alt V. The contract is `claude/hooks/artifacts/SPEC.md`.
   that only when `CLAUDE_WEBVIEW_ALLOW_EVAL` is set, which only
   `tests/artifacts-test.sh` does.
 
+**32. The viewer floats over the terminal window, like a tmux popup** (2026-12-12).
+It used to open as an ordinary window on the right 48% of the screen, so whether
+yabai tiled it decided the layout: tiled, it squeezed iTerm2; untiled, it sat taller
+than iTerm2 and over the editor pane. yabai often did not tile it at all
+([macos-traps.md](macos-traps.md), *The artifact viewer*).
+
+- **A popup's float, not a pane.** tmux's `display-popup` holds only a terminal, and
+  a popup is modal, so a page there could neither run scripts nor sit beside the
+  editor. The viewer stays a native window, borderless and at floating level, framed
+  inside iTerm2's frontmost window. iTerm2's frame comes from the window list, which
+  gives bounds without a Screen Recording grant.
+- **Three places.** Centred at 80% of the terminal window, or docked over its left or
+  right half at full height so the other half's pane stays in view. Alt , and Alt .
+  (or Alt ← / Alt →) step between them, mirroring tmux's Alt , / Alt . that move the
+  editor divider. Alt e from a centred float steps it left, since the editor opens in
+  the right-hand pane.
+- **It belongs to the terminal.** At floating level it would sit over every app, so it
+  hides when another app comes to the front and returns with the terminal. Alt v
+  inside it hides it and hands the keys back, like closing a popup; Alt h hands the
+  keys back and leaves it where it is, to read beside the editor.
+- **yabai is told not to tile it**, by a rule in mac-desktop-dotfiles' `yabairc`, so the
+  viewer's own placement is the only one.
+- **Not solved: tmux's own popups draw under it.** They are drawn inside iTerm2, which
+  the float covers. The viewer's Pick and Diff buttons hide it first; Alt Space or
+  Alt d pressed in tmux beside a docked float is half covered.
+
+**33. Every published artifact is archived in a git repo, by a Stop hook**
+(2026-12-12). Pages published with the Artifact tool were written to the session's
+scratchpad, which a reboot can clear, and Alt v could not find them: it looks in the
+repo and in the transcript's code blocks, and a claude.ai link is neither (nor could
+the offline viewer load one, decision 31).
+
+- **Where:** `~/projects/claude-artifacts`, its own repo with a **private** GitHub
+  remote (the user's choice: backed up, and pages can hold anything from a
+  conversation). One folder per page, `<project>/<page>-<artifact id>/`, with the
+  files it published and a `meta.json`; a republish updates the same folder, so the
+  folder's `git log` is the page's history. `INDEX.md` lists them all.
+- **A Stop hook, not PostToolUse.** A hook on the Artifact tool alone would only run
+  on a publish, but tool-use hooks are banned outright here and preflight enforces
+  it. The Stop hook gets the same facts from the transcript (path, link, `files`) at
+  the end of the reply, reading only what it has not read: one perl per turn when
+  there is nothing new, jq and git only when there is. The user chose this over
+  reopening the ban.
+- **No instruction to write anywhere else.** Pages are still written to the
+  scratchpad and published from there, which is where the Artifact tool expects them
+  (it refuses files outside the working folder and the scratchpad). The hook copies
+  them afterwards.
+- **Commits and pushes on its own.** One commit per reply that published something;
+  the push is detached under a timeout so a slow network never holds up a reply. This
+  repo's code is reviewed commit by commit; the archive's history is a record, not code
+  under review.
+- **Alt v opens the archived copy.** The hook lists each page in
+  `~/.claude/status/artifacts/<session>/.published`, and `claude-artifact-list.sh`
+  offers those as `published` rows after the repo's changed files. The viewer still
+  runs offline, so a page that loads a library or a font from a CDN shows without it.
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

@@ -3,13 +3,15 @@
 #
 #   <kind><TAB><abs_path><TAB><display>
 #
-# Three groups, in priority order:
+# Four groups, in priority order:
 #   1. changed     modified or untracked *.html / *.htm / *.svg in <repo>
 #                  (tracked edits first, then untracked; git -z keeps spaces unquoted)
-#   2. transcript  fenced ```html / ```svg blocks in <transcript>, newest block first,
+#   2. published   pages this session published with the Artifact tool, as archived
+#                  by claude-artifact-archive.sh (decision 33), newest first
+#   3. transcript  fenced ```html / ```svg blocks in <transcript>, newest block first,
 #                  materialised under ~/.claude/status/artifacts/<sid>/ and cached by
 #                  transcript mtime+size
-#   3. repo        other *.html / *.htm / *.svg files in <repo>, newest mtime first
+#   4. repo        other *.html / *.htm / *.svg files in <repo>, newest mtime first
 #
 #   claude-artifact-list.sh [repo] [transcript] [sid]
 #   . claude-artifact-list.sh; claude_artifact_list "$repo" "$transcript" "$sid"
@@ -68,7 +70,22 @@ claude_artifact_list() {
         [ "${#untracked[@]}" -gt 0 ] && printf '%s\n' "${untracked[@]}"
     fi
 
-    # --- 2. fenced ```html / ```svg blocks in the session transcript ----------------
+    # --- 2. pages this session published, from the archive's list ------------------
+    # Written by the Stop hook claude-artifact-archive.sh; read here with builtins.
+    local psid="${sid//[^a-zA-Z0-9_-]/_}"
+    if [ -n "$psid" ] && [ -r "$CLAUDE_STATUS_DIR/artifacts/$psid/.published" ]; then
+        while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            path="${entry#*$tab}"
+            path="${path%%$tab*}"
+            [ -f "$path" ] || continue
+            [ -n "${seen[$path]+set}" ] && continue
+            seen["$path"]=1
+            printf '%s\n' "$entry"
+        done < "$CLAUDE_STATUS_DIR/artifacts/$psid/.published"
+    fi
+
+    # --- 3. fenced ```html / ```svg blocks in the session transcript ----------------
     if [ -n "$transcript" ] && [ -r "$transcript" ]; then
         # Sanitise sid so nothing outside artifacts/ can be addressed.
         sid="${sid//[^a-zA-Z0-9_-]/_}"
@@ -110,7 +127,7 @@ claude_artifact_list() {
         fi
     fi
 
-    # --- 3. clean HTML/SVG files in the repo, newest first --------------------------
+    # --- 4. clean HTML/SVG files in the repo, newest first --------------------------
     if [ -n "$repo" ] && [ -d "$repo" ] && [ -x "$CLAUDE_FD" ]; then
         while IFS= read -r -d '' rel; do
             case "$rel" in

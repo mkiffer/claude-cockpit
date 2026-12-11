@@ -85,7 +85,9 @@ claude_artifact_open() {
     fi
 
     [ "$focus" = "0" ] && extra_flags+=(--no-activate)
-    [ -n "${CLAUDE_WEBVIEW_HEADLESS:-}" ] && extra_flags+=(--hidden)
+    # A hidden viewer is a test rig's: it quits after idling, so a rig killed outright
+    # (no EXIT trap) cannot leave one running.
+    [ -n "${CLAUDE_WEBVIEW_HEADLESS:-}" ] && extra_flags+=(--hidden --idle-exit "${CLAUDE_WEBVIEW_IDLE_EXIT:-300}")
     # EVAL runs any script sent over the socket; only the test rig turns it on (decision 31).
     [ -n "${CLAUDE_WEBVIEW_ALLOW_EVAL:-}" ] && extra_flags+=(--allow-eval)
 

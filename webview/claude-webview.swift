@@ -5,7 +5,14 @@
 //   claude-webview --send <sock> <command-line>
 //   claude-webview --listen <sock> [--theme <claude-theme.sh>] [--hooks <dir>]
 //                  [--origin <%N>] [--repo <dir>] [--no-activate] [--hidden]
-//                  [--allow-eval] [file...]
+//                  [--allow-eval] [--idle-exit <seconds>] [file...]
+//
+// The window floats over the terminal's window like a tmux popup, in one of three
+// places: centred, or docked over its left or right half so the editor pane stays in
+// view (decision 32). Alt , and Alt . (or Alt Left and Alt Right) step between them,
+// and PLACE over the socket sets one. --idle-exit quits after that many seconds with
+// no socket command; the test rig's hidden viewers use it, so a run killed outright
+// cannot leave one behind.
 //
 // Pages run offline: a content rule list blocks every load that is not file:, about:,
 // data: or blob: (decision 31). EVAL over the socket is refused unless the viewer was
@@ -164,7 +171,47 @@ struct Config {
     var noActivate: Bool = false
     var hidden: Bool = false
     var allowEval: Bool = false
+    var idleExit: Int = 0
     var files: [String] = []
+}
+
+// MARK: - Placement (decision 32)
+
+/// Where the float sits over the terminal window. Stepping left goes right → centre →
+/// left; stepping right goes the other way.
+enum Placement: String {
+    case left, centre, right
+
+    func stepped(_ direction: Int) -> Placement {
+        let order: [Placement] = [.left, .centre, .right]
+        let i = order.firstIndex(of: self)! + direction
+        return order[max(0, min(order.count - 1, i))]
+    }
+}
+
+/// A borderless window refuses key status by default, which would leave the key
+/// monitor deaf. The float needs keys, so it says yes.
+private final class FloatWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+/// The frame a placement gives inside the terminal window's frame (Cocoa coordinates).
+/// Centred is 80% of the terminal in each direction; docked is its left or right half
+/// at full height, which uncovers the other half's pane.
+func placedFrame(_ place: Placement, in anchor: NSRect) -> NSRect {
+    switch place {
+    case .centre:
+        let w = floor(anchor.width * 0.8), h = floor(anchor.height * 0.8)
+        return NSRect(x: anchor.minX + floor((anchor.width - w) / 2),
+                      y: anchor.minY + floor((anchor.height - h) / 2), width: w, height: h)
+    case .left:
+        return NSRect(x: anchor.minX, y: anchor.minY,
+                      width: floor(anchor.width / 2), height: anchor.height)
+    case .right:
+        let w = floor(anchor.width / 2)
+        return NSRect(x: anchor.maxX - w, y: anchor.minY, width: w, height: anchor.height)
+    }
 }
 
 // MARK: - Main Viewer Controller
@@ -191,6 +238,10 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
     var pendingReloadScroll: (Double, Double)?
     var offlineReady: Bool = false
     var loadWhenOffline: Bool = false
+    var place: Placement = .centre
+    // Hidden because another app came to the front, so the terminal's return shows it.
+    var hiddenWithTerminal: Bool = false
+    var lastCommand = Date()
 
     var serverFD: Int32 = -1
     var dirWatchFD: Int32 = -1
@@ -220,16 +271,15 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         buildWindow()
         installOfflineRules()
         installKeyMonitor()
+        installFollowTerminal()
+        installIdleExit()
         startSocketServer()
 
         if !files.isEmpty {
             loadArtifact(at: 0, preserveScroll: false)
         }
         if !config.hidden {
-            window.makeKeyAndOrderFront(nil)
-            if !config.noActivate {
-                NSApp.activate(ignoringOtherApps: true)
-            }
+            showFloat()
         }
     }
 
@@ -263,30 +313,32 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
     // MARK: UI Construction
 
     private func buildWindow() {
-        let screenFrame = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let w = max(560, floor(screenFrame.width * 0.48))
-        let h = max(480, screenFrame.height)
-        let x = config.hidden ? -10_000 : (screenFrame.maxX - w)
-        let y = config.hidden ? -10_000 : screenFrame.minY
-        let rect = NSRect(x: x, y: y, width: w, height: h)
+        var rect = placedFrame(place, in: terminalFrame())
+        if config.hidden { rect.origin = NSPoint(x: -10_000, y: -10_000) }
+        let w = rect.width, h = rect.height
 
-        let style: NSWindow.StyleMask = config.hidden
-            ? [.borderless]
-            : [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-
-        window = NSWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
+        // Borderless and above normal windows: a float over the terminal, not a window
+        // beside it. yabai is told not to tile it (mac-desktop-dotfiles' yabairc).
+        window = FloatWindow(contentRect: rect, styleMask: [.borderless, .resizable],
+                             backing: .buffered, defer: false)
         window.delegate = self
         window.title = "Claude Artifact"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        window.backgroundColor = palette.bg
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.level = config.hidden ? .normal : .floating
+        window.isMovableByWindowBackground = true
         window.appearance = NSAppearance(named: .darkAqua)
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
 
         let root = NSView(frame: NSRect(x: 0, y: 0, width: w, height: h))
         root.wantsLayer = true
         root.layer?.backgroundColor = palette.bg.cgColor
+        root.layer?.cornerRadius = 10
+        root.layer?.masksToBounds = true
+        root.layer?.borderWidth = 1
+        root.layer?.borderColor = palette.border.cgColor
         root.autoresizingMask = [.width, .height]
 
         let barHeight: CGFloat = 34
@@ -316,8 +368,11 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         let editBtn = makeBarButton("Edit ⌥E", tip: "Open in window's Neovim (⌥E)", action: #selector(onEdit))
         let pickBtn = makeBarButton("Pick ⌥⇧V", tip: "Pick another artifact (⌥⇧V)", action: #selector(onPick))
         let openBtn = makeBarButton("Browser ⌘O", tip: "Open in default browser (⌘O)", action: #selector(onBrowser))
+        let dockLeftBtn = makeBarButton("⇠", tip: "Move the float left (⌥, or ⌥←)", action: #selector(onPlaceLeft))
+        let dockRightBtn = makeBarButton("⇢", tip: "Move the float right (⌥. or ⌥→)", action: #selector(onPlaceRight))
+        let closeBtn = makeBarButton("✕", tip: "Close the viewer (⌘W)", action: #selector(onClose))
 
-        let stack = NSStackView(views: [liveDot, titleField, countField, prevBtn, nextBtn, reloadBtn, editBtn, pickBtn, openBtn])
+        let stack = NSStackView(views: [liveDot, titleField, countField, prevBtn, nextBtn, reloadBtn, editBtn, pickBtn, openBtn, dockLeftBtn, dockRightBtn, closeBtn])
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 6
@@ -325,7 +380,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         header.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 78),
+            stack.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 12),
             stack.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -10),
             stack.centerYAnchor.constraint(equalTo: header.centerYAnchor)
         ])
@@ -610,11 +665,109 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
 
     // MARK: Cockpit Actions & Keybindings
 
-    private func activateTerminal() {
+    private func runningTerminal() -> NSRunningApplication? {
         for bid in terminalBundles {
             if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bid).first {
-                app.activate(options: [])
-                return
+                return app
+            }
+        }
+        return nil
+    }
+
+    private func activateTerminal() {
+        runningTerminal()?.activate(options: [])
+    }
+
+    // MARK: The float (decision 32)
+
+    /// The terminal's frontmost on-screen window, in Cocoa coordinates. Window bounds
+    /// need no Screen Recording grant (only titles do). Without a terminal window the
+    /// anchor is the screen.
+    private func terminalFrame() -> NSRect {
+        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        guard let term = runningTerminal(),
+              let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                     kCGNullWindowID) as? [[String: Any]] else {
+            return screen
+        }
+        // Front to back, so the first match is the terminal window in front.
+        for info in infos {
+            guard (info[kCGWindowOwnerPID as String] as? Int32) == term.processIdentifier,
+                  (info[kCGWindowLayer as String] as? Int) == 0,
+                  let b = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  let x = b["X"], let y = b["Y"], let w = b["Width"], let h = b["Height"],
+                  w > 200, h > 200 else { continue }
+            // CG counts y down from the top of the primary screen; Cocoa counts up.
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.maxY
+            return NSRect(x: x, y: primaryHeight - y - h, width: w, height: h)
+        }
+        return screen
+    }
+
+    private func applyPlacement() {
+        guard !config.hidden else { return }
+        window.setFrame(placedFrame(place, in: terminalFrame()), display: true)
+    }
+
+    private func showFloat() {
+        guard !config.hidden else { return }
+        hiddenWithTerminal = false
+        applyPlacement()
+        window.makeKeyAndOrderFront(nil)
+        if !config.noActivate {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    /// Alt v from inside the float: close it like a popup and hand the keys back.
+    private func hideFloat() {
+        hiddenWithTerminal = false
+        window.orderOut(nil)
+        activateTerminal()
+    }
+
+    private func step(_ direction: Int) {
+        place = place.stepped(direction)
+        applyPlacement()
+    }
+
+    /// A floating-level window would sit over every app. It belongs to the terminal, so
+    /// it leaves when another app comes to the front and returns with the terminal.
+    private func installFollowTerminal() {
+        guard !config.hidden else { return }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            let bid = app?.bundleIdentifier ?? ""
+            let pid = app?.processIdentifier ?? 0
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                if pid == ProcessInfo.processInfo.processIdentifier { return }
+                if self.terminalBundles.contains(bid) {
+                    if self.hiddenWithTerminal {
+                        self.hiddenWithTerminal = false
+                        self.applyPlacement()
+                        self.window.orderFront(nil)
+                    }
+                } else if self.window.isVisible {
+                    self.hiddenWithTerminal = true
+                    self.window.orderOut(nil)
+                }
+            }
+        }
+    }
+
+    private func installIdleExit() {
+        guard config.idleExit > 0 else { return }
+        let limit = TimeInterval(config.idleExit)
+        Timer.scheduledTimer(withTimeInterval: min(1, limit / 2), repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self = self else { return }
+                if Date().timeIntervalSince(self.lastCommand) > limit {
+                    self.cleanupSocketAndWatch()
+                    NSApp.terminate(nil)
+                }
             }
         }
     }
@@ -642,17 +795,24 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         let repo = repoPath.isEmpty ? URL(fileURLWithPath: path).deletingLastPathComponent().path : repoPath
         args += [repo, path]
         runHook("editor/claude-editor-open.sh", args)
+        // The editor opens in the right-hand pane, so a centred float steps left off it.
+        if place == .centre { place = .left; applyPlacement() }
         activateTerminal()
     }
 
+    @objc private func onPlaceLeft() { step(-1) }
+    @objc private func onPlaceRight() { step(1) }
+    @objc private func onClose() { window.close() }
+
+    // Both open a tmux popup, which the terminal draws under the float: get out of its way.
     @objc private func onPick() {
-        activateTerminal()
+        hideFloat()
         let args = originPane.isEmpty ? [] : [originPane]
         runHook("artifacts/claude-artifact-popup.sh", args)
     }
 
     @objc private func onDiff() {
-        activateTerminal()
+        hideFloat()
         let args = originPane.isEmpty ? [] : [originPane]
         runHook("review/claude-diff-popup.sh", args)
     }
@@ -675,10 +835,26 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         let raw = event.charactersIgnoringModifiers ?? ""
 
         // Option (Alt) chords mirror tmux root-table bindings so muscle memory works inside Live-DOM.
+        // Arrows carry .function and .numericPad, so they are matched by key code.
+        if flags.intersection([.command, .option, .control, .shift]) == .option {
+            if event.keyCode == 123 { step(-1); return true } // Left
+            if event.keyCode == 124 { step(1); return true }  // Right
+        }
+
         if flags == .option {
             switch raw {
-            case "v", "h":
+            case "v":
+                hideFloat()
+                return true
+            case "h":
+                // Back to the terminal with the float left where it is, to read beside it.
                 activateTerminal()
+                return true
+            case ",":
+                step(-1)
+                return true
+            case ".":
+                step(1)
                 return true
             case "e":
                 onEdit()
@@ -693,7 +869,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
                 onNext()
                 return true
             case "x":
-                window.performClose(nil)
+                window.close() // borderless: performClose would only beep
                 return true
             default:
                 break
@@ -714,7 +890,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
                 onBrowser()
                 return true
             case "w":
-                window.performClose(nil)
+                window.close()
                 return true
             case "=", "+":
                 webView.pageZoom = min(3.0, webView.pageZoom + 0.1)
@@ -793,6 +969,10 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         }
     }
 
+    private func rectArray(_ r: NSRect) -> [Double] {
+        return [Double(r.minX), Double(r.minY), Double(r.width), Double(r.height)]
+    }
+
     private func finishRPC(_ fd: Int32, _ reply: String) {
         writeAll(fd, reply + "\n")
         Darwin.close(fd)
@@ -809,6 +989,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
     private func dispatchRPC(line: String, clientFD: Int32) {
         let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
         let cmd = parts.first ?? ""
+        lastCommand = Date()
 
         switch cmd {
         case "PING":
@@ -823,7 +1004,10 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
                 "origin": originPane,
                 "repo": repoPath,
                 "title": webView.title ?? "",
-                "ready": isPageReady
+                "ready": isPageReady,
+                "place": place.rawValue,
+                "anchor": rectArray(terminalFrame()),
+                "target": rectArray(placedFrame(place, in: terminalFrame()))
             ]
             if let data = try? JSONSerialization.data(withJSONObject: dict),
                let json = String(data: data, encoding: .utf8) {
@@ -833,12 +1017,17 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
             }
 
         case "FOCUS":
-            if !config.hidden {
-                window.makeKeyAndOrderFront(nil)
-                if !config.noActivate {
-                    NSApp.activate(ignoringOtherApps: true)
-                }
+            showFloat()
+            finishRPC(clientFD, "OK")
+
+        case "PLACE":
+            // PLACE \t <left|centre|right>
+            guard parts.count >= 2, let p = Placement(rawValue: parts[1]) else {
+                finishRPC(clientFD, "ERR\tPLACE takes left, centre or right")
+                return
             }
+            place = p
+            applyPlacement()
             finishRPC(clientFD, "OK")
 
         case "RELOAD":
@@ -869,11 +1058,8 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
             }
             files = incoming
             loadArtifact(at: 0, preserveScroll: false)
-            if focus && !config.hidden {
-                window.makeKeyAndOrderFront(nil)
-                if !config.noActivate {
-                    NSApp.activate(ignoringOtherApps: true)
-                }
+            if focus {
+                showFloat()
             }
             finishRPC(clientFD, "OK")
 
@@ -953,6 +1139,8 @@ while i < argv.count {
         cfg.noActivate = true
     case "--allow-eval":
         cfg.allowEval = true
+    case "--idle-exit":
+        i += 1; if i < argv.count { cfg.idleExit = Int(argv[i]) ?? 0 }
     case "--":
         i += 1
         while i < argv.count { cfg.files.append(argv[i]); i += 1 }

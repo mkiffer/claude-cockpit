@@ -23,6 +23,7 @@ else
     case "$_ap_kind" in
         changed)    _ap_badge="working tree";     _ap_color="$CT_SGR_ORANGE" ;;
         transcript) _ap_badge="transcript block"; _ap_color="$CT_SGR_CYAN" ;;
+        published)  _ap_badge="published artifact"; _ap_color="$CT_SGR_MAGENTA" ;;
     esac
     _ap_sz=$("$CLAUDE_TIMEOUT" 2 /opt/homebrew/bin/gstat -c '%s' -- "$_ap_file" 2>/dev/null || printf '?')
     printf ' %s[%s]%s %s%s%s %s(%s bytes)%s\n\n' \

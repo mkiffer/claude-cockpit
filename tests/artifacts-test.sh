@@ -376,6 +376,29 @@ HTML
     fi
     kill "$NC_PID" 2>/dev/null; NC_PID=""
 
+    # The float (decision 32): docked left is the terminal window's left half, docked
+    # right its right half, and anything else is refused. A hidden viewer does not move,
+    # so STATE reports the frame a placement would give inside the terminal's frame.
+    "$BIN" --send "$SOCK_LIVE" PLACE left >/dev/null
+    geo=$("$BIN" --send "$SOCK_LIVE" STATE | "$REAL_JQ" -r '[.place, (.target[0] == .anchor[0] and .target[2] == (.anchor[2] / 2 | floor) and .target[3] == .anchor[3])] | @tsv')
+    [ "$geo" = "left${T}true" ] \
+        && ok "PLACE left docks the float over the terminal window's left half" \
+        || bad "PLACE left did not dock over the left half" "$geo"
+    "$BIN" --send "$SOCK_LIVE" PLACE right >/dev/null
+    geo=$("$BIN" --send "$SOCK_LIVE" STATE | "$REAL_JQ" -r '[.place, (.target[0] + .target[2] == .anchor[0] + .anchor[2] and .target[2] == (.anchor[2] / 2 | floor))] | @tsv')
+    [ "$geo" = "right${T}true" ] \
+        && ok "PLACE right docks the float over the right half" \
+        || bad "PLACE right did not dock over the right half" "$geo"
+    "$BIN" --send "$SOCK_LIVE" PLACE centre >/dev/null
+    geo=$("$BIN" --send "$SOCK_LIVE" STATE | "$REAL_JQ" -r '[.place, (.target[2] < .anchor[2] and .target[0] > .anchor[0] and .target[1] > .anchor[1])] | @tsv')
+    [ "$geo" = "centre${T}true" ] \
+        && ok "PLACE centre floats inside the terminal window on every side" \
+        || bad "PLACE centre did not float inside the terminal window" "$geo"
+    case "$("$BIN" --send "$SOCK_LIVE" PLACE middle)" in
+        ERR*) ok "PLACE refuses a placement it does not know" ;;
+        *)    bad "PLACE accepted 'middle'" ;;
+    esac
+
     "$BIN" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
     sleep 0.2
     [ ! -S "$SOCK_LIVE" ] \
@@ -387,7 +410,10 @@ fi
 
 # The EVAL gate (decision 31): a viewer started the way Alt v starts it, without
 # CLAUDE_WEBVIEW_ALLOW_EVAL, refuses EVAL but still answers PING.
-if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$SOCK_NOEVAL" CLAUDE_WEBVIEW_BIN="$BIN" \
+# It is also given a 2s idle exit and never sent CLOSE: a hidden viewer must quit on
+# its own, or a rig killed outright leaves it running (one did, 2026-12-12).
+if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_IDLE_EXIT=2 CLAUDE_WEBVIEW_SOCK="$SOCK_NOEVAL" \
+    CLAUDE_WEBVIEW_BIN="$BIN" \
     "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" --no-focus --origin %3 \
     "$DOM_DIR" styled.html; then
     ev=$("$BIN" --send "$SOCK_NOEVAL" EVAL "6 * 7" 2>/dev/null || :)
@@ -395,10 +421,97 @@ if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_SOCK="$SOCK_NOEVAL" CLAUDE_WEBVIEW_B
         ERR*) ok "a viewer started without --allow-eval refuses EVAL" ;;
         *)    bad "EVAL ran on a viewer started without --allow-eval" "$ev" ;;
     esac
-    "$BIN" --send "$SOCK_NOEVAL" CLOSE >/dev/null 2>&1 || :
+    i=0
+    while [ "$i" -lt 30 ] && pgrep -f "claude-webview --listen $SOCK_NOEVAL" >/dev/null 2>&1; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    pgrep -f "claude-webview --listen $SOCK_NOEVAL" >/dev/null 2>&1 \
+        && bad "a hidden viewer was still running 6s after its 2s idle exit" \
+        || ok "a hidden viewer quits by itself once idle"
 else
     bad "could not start the no-EVAL viewer on $SOCK_NOEVAL"
 fi
+
+# --- Rig E: the archive (decision 33) -----------------------------------------------
+printf '\n\033[1mE. the published-artifact archive\033[0m\n'
+ARC="$TMP/archive" SCR="$TMP/scratch" ARC_LOG="$TMP/jq-calls"
+mkdir -p "$ARC" "$SCR/img"
+git -C "$ARC" init -q -b main
+git -C "$ARC" config user.email test@example.invalid
+git -C "$ARC" config user.name test
+git init -q --bare "$TMP/remote.git"
+git -C "$ARC" remote add origin "$TMP/remote.git"
+printf '<html><head><title>Test Page</title></head><body><img src="img/dot.svg"></body></html>\n' > "$SCR/page.html"
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>\n' > "$SCR/img/dot.svg"
+printf '<title>Refused</title>\n' > "$SCR/fail.html"
+TXA="$TMP/archive-tx.jsonl"
+# One publish that worked, with a file beside it, and one the tool refused.
+{
+    # No `root`: the file beside it resolves against the session's folder, as it does
+    # for a real publish, and the empty field must not shift the ones after it.
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" '{type:"assistant", timestamp:"2026-12-12T09:00:00Z",
+        message:{content:[{type:"tool_use", id:"tu1", name:"Artifact",
+        input:{file_path:$p, files:{"img/dot.svg":"img/dot.svg"}}}]}}'
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" '{type:"user", message:{content:[{type:"tool_result", tool_use_id:"tu1",
+        content:("Published " + $p + " at https://claude.ai/artifact/AbC123 (Version 1, version id 1)")}]}}'
+    "$REAL_JQ" -cn --arg p "$SCR/fail.html" '{type:"assistant", timestamp:"2026-12-12T09:01:00Z",
+        message:{content:[{type:"tool_use", id:"tu2", name:"Artifact", input:{file_path:$p}}]}}'
+    "$REAL_JQ" -cn '{type:"user", message:{content:[{type:"tool_result", tool_use_id:"tu2",
+        content:"Publishing refused: the file is outside the working folder"}]}}'
+} > "$TXA"
+ARC_PAYLOAD=$("$REAL_JQ" -cn --arg t "$TXA" --arg c "$SCR" '{session_id:"sid-arc", transcript_path:$t, cwd:$c}')
+mkdir -p "$TMP/jqcount"
+printf '#!/bin/sh\necho call >> "%s"\nexec %s "$@"\n' "$ARC_LOG" "$REAL_JQ" > "$TMP/jqcount/jq"
+chmod +x "$TMP/jqcount/jq"
+run_archive() {
+    printf '%s' "$ARC_PAYLOAD" | CLAUDE_ARTIFACT_ARCHIVE="$ARC" CLAUDE_JQ="$TMP/jqcount/jq" \
+        "$BASH5" "$HOOKS/artifacts/claude-artifact-archive.sh"
+}
+run_archive
+ADIR="$ARC/scratch/page-AbC123"
+[ -f "$ADIR/page.html" ] && [ -f "$ADIR/img/dot.svg" ] \
+    && ok "a published page is archived with the files it published beside it" \
+    || bad "the published page or its file was not archived" "$(cd "$ARC" && find . -path ./.git -prune -o -type f -print | tr '\n' ' ')"
+meta=$("$REAL_JQ" -r '[.title, .url] | @tsv' "$ADIR/meta.json" 2>/dev/null)
+[ "$meta" = "Test Page${T}https://claude.ai/artifact/AbC123" ] \
+    && ok "meta.json records the page's title and its claude.ai link" \
+    || bad "meta.json is wrong" "$meta"
+ls -d "$ARC"/scratch/fail-* >/dev/null 2>&1 \
+    && bad "a publish the tool refused was archived" \
+    || ok "a publish the tool refused is not archived"
+[ "$(git -C "$ARC" rev-list --count HEAD 2>/dev/null)" = 1 ] && grep -q 'Test Page' "$ARC/INDEX.md" 2>/dev/null \
+    && ok "the archive is committed once, with the page in INDEX.md" \
+    || bad "the archive was not committed with an index"
+i=0
+while [ "$i" -lt 25 ] && [ "$(git -C "$TMP/remote.git" rev-parse -q --verify main 2>/dev/null)" != "$(git -C "$ARC" rev-parse HEAD)" ]; do
+    sleep 0.2; i=$((i + 1))
+done
+[ "$(git -C "$TMP/remote.git" rev-parse -q --verify main 2>/dev/null)" = "$(git -C "$ARC" rev-parse HEAD)" ] \
+    && ok "the commit is pushed to the remote" \
+    || bad "the archive commit never reached the remote"
+listed=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "" "" "sid-arc")
+[ "$listed" = "published${T}$ADIR/page.html${T}claude.ai  Test Page" ] \
+    && ok "Alt v's list offers the archived page as this session's published artifact" \
+    || bad "the archived page is not in Alt v's list" "$listed"
+rm -f "$ARC_LOG"
+run_archive
+[ ! -e "$ARC_LOG" ] && [ "$(git -C "$ARC" rev-list --count HEAD)" = 1 ] \
+    && ok "a turn with nothing new starts no jq and makes no commit" \
+    || bad "the archive re-read a transcript it had already read" "jq calls: $(wc -l < "$ARC_LOG" 2>/dev/null)"
+# A republish of the same page lands in the same folder, as a second commit.
+printf '<html><head><title>Test Page v2</title></head></html>\n' > "$SCR/page.html"
+{
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" '{type:"assistant", timestamp:"2026-12-12T09:05:00Z",
+        message:{content:[{type:"tool_use", id:"tu3", name:"Artifact", input:{file_path:$p}}]}}'
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" '{type:"user", message:{content:[{type:"tool_result", tool_use_id:"tu3",
+        content:("Published " + $p + " at https://claude.ai/artifact/AbC123 (Version 2, version id 2)")}]}}'
+} >> "$TXA"
+run_archive
+grep -q 'Test Page v2' "$ADIR/page.html" && [ "$(git -C "$ARC" rev-list --count HEAD)" = 2 ] \
+    && [ "$(ls -d "$ARC"/scratch/page-* | wc -l | tr -d ' ')" = 1 ] \
+    && ok "a republish updates the same folder as a new commit" \
+    || bad "a republish did not update the archived page in place"
 
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"

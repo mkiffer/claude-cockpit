@@ -55,7 +55,7 @@ whole suite could not reach.
 5. **Round 3c: how the review panel reads.** 118 columns of side-by-side delta is a
    judgement for the eye.
 
-6. **The artifact viewer (decision 31)**, on `feat/html-artifacts` until it is merged.
+6. **The artifact viewer (decisions 31 to 33)**, merged 2026-12-12.
    - Round 3d of MANUAL-TEST.md is unrun. The Option keys go to a Cocoa window, which
      `expect` cannot reach, so nothing else has pressed them.
    - The viewer misses a save that writes the file in place
@@ -63,6 +63,12 @@ whole suite could not reach.
    - Two follow-ups from the review are not built: read the transcript path from the
      hook's `transcript_path` rather than rebuilding it from the pane's folder, and
      move the Swift module cache from `/tmp` to `~/.claude/status`.
+   - The float (decision 32) covers tmux's own popups when they are pressed in tmux
+     beside it. Its placement lines in Round 3d are unrun.
+   - The archive (decision 33) lives in `~/projects/claude-artifacts`, with a private
+     GitHub remote. Only pages published after it was set up are in it, plus this
+     conversation's, archived when the hook was first run; earlier transcripts were
+     not scanned.
 
 7. **Commit the 2026-11 clarity pass** (the renames in
    [history/renames.md](history/renames.md)). Until it is committed,

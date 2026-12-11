@@ -237,6 +237,41 @@ mut artifact-offline-file artifacts-test.sh webview/claude-webview.swift \
 mut artifact-eval-gate artifacts-test.sh webview/claude-webview.swift \
     'guard config.allowEval else {' 'guard true else {' \
     'EVAL ran on a viewer started without --allow-eval'
+# The float sits over the terminal window, docked to a half or centred (decision 32).
+mut artifact-place-left artifacts-test.sh webview/claude-webview.swift \
+    'return NSRect(x: anchor.minX, y: anchor.minY,' 'return NSRect(x: anchor.minX + 40, y: anchor.minY,' \
+    'PLACE left did not dock over the left half'
+mut artifact-place-right artifacts-test.sh webview/claude-webview.swift \
+    'return NSRect(x: anchor.maxX - w, y: anchor.minY,' 'return NSRect(x: anchor.minX, y: anchor.minY,' \
+    'PLACE right did not dock over the right half'
+mut artifact-place-centre artifacts-test.sh webview/claude-webview.swift \
+    'let w = floor(anchor.width * 0.8), h = floor(anchor.height * 0.8)' 'let w = anchor.width, h = anchor.height' \
+    'PLACE centre did not float inside the terminal window'
+mut artifact-place-refuse artifacts-test.sh webview/claude-webview.swift \
+    'let p = Placement(rawValue: parts[1]) else {' 'let p = Placement(rawValue: parts[1]) ?? Optional(Placement.centre) else {' \
+    "PLACE accepted 'middle'"
+mut artifact-idle-exit artifacts-test.sh webview/claude-webview.swift \
+    'if Date().timeIntervalSince(self.lastCommand) > limit {' 'if Date().timeIntervalSince(self.lastCommand) > limit * 1000 {' \
+    'a hidden viewer was still running 6s after its 2s idle exit'
+# Every published page is archived, committed and pushed by the Stop hook (decision 33).
+mut archive-result-gate artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '    | select($m != null)' '    | select(true)' \
+    'a publish the tool refused was archived'
+mut archive-files-map artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '["F", $m.aid, .key, $src]' '["X", $m.aid, .key, $src]' \
+    'the published page or its file was not archived'
+mut archive-push artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'push -q origin HEAD' 'push -q --dry-run origin HEAD' \
+    'the archive commit never reached the remote'
+mut archive-offset artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'seek($f, $off, 0);' 'seek($f, 0, 0);' \
+    'the archive re-read a transcript it had already read'
+mut archive-list-source artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    'done < "$CLAUDE_STATUS_DIR/artifacts/$psid/.published"' 'done < /dev/null' \
+    "the archived page is not in Alt v's list"
+mut archive-same-folder artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'dest="$ARCHIVE/$project/$name-$aid"' 'dest="$ARCHIVE/$project/$name-$aid-$RANDOM"' \
+    'a republish did not update the archived page in place'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

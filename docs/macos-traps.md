@@ -359,6 +359,31 @@ measured yet (status.md).
 - **Compiling is asynchronous.** A page loaded before the list is in place runs without
   it, so `loadArtifact` waits on `offlineReady`.
 
+### yabai and the viewer's window
+
+Measured 2026-12-12 against the viewer of decision 31, yabai v7 with bsp: launched
+from a background process, the viewer's window was in `yabai -m query --windows` with
+an empty `role` and `subrole`, `is-visible: false` and `can-resize: false`, and stayed
+that way after the viewer brought itself to the front. yabai left it where it was
+drawn (`y 0, h 1012`, against iTerm2 tiled at `y 38, h 964`). Other launches were
+tiled, which squeezed iTerm2. The cause is not confirmed; the guess is that yabai
+reads the window before the app has finished launching. Decision 32 takes the
+question away: the viewer places itself and a `manage=off` rule keeps yabai out.
+
+### Placing a float over another app's window
+
+- **`CGWindowListCopyWindowInfo` gives any window's bounds with no grant.** Only
+  `kCGWindowName` needs Screen Recording. The list runs front to back, so the first
+  layer-0 window owned by the terminal's pid is the one in front.
+- **`.optionOnScreenOnly` means the current Space.** With iTerm2 on another Space
+  there is no match, and the viewer falls back to the screen (seen 2026-12-12 while
+  the user was on another Space).
+- **CG counts y down from the top of the primary screen; Cocoa counts up.** Cocoa's
+  y is the primary screen's height minus CG's y minus the height.
+- **A borderless window refuses key status** unless `canBecomeKey` is overridden, and
+  then no key reaches the key monitor. **`performClose` on it only beeps**, because
+  it has no close button to press; `close()` does it.
+
 ### The socket
 
 The 104-byte `sun_path` limit in *Neovim, The socket* applies here too. nvim truncates

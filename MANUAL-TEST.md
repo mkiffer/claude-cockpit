@@ -189,17 +189,26 @@ server; what is left here is what needs your eye and hand.
 ## Round 3d — the artifact viewer
 
 The viewer is a Cocoa window, and `expect` can only type into a terminal, so its keys
-have been pressed by nobody. Decision 31; `claude/hooks/artifacts/SPEC.md`.
+have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md`.
 
-- [ ] In a repo with exactly one changed `.html`, **`Alt v`** → a window opens on the
-      right half of the screen showing that page, and its scripts run (click
-      something on it).
-- [ ] **`Alt v`** inside the viewer → back to iTerm2. **`Alt v`** in tmux → the viewer
-      comes to the front again, with no picker.
+- [ ] In a repo with exactly one changed `.html`, **`Alt v`** → a borderless float
+      opens centred over the iTerm2 window, showing that page, and its scripts run
+      (click something on it). iTerm2 keeps its size; yabai does not tile the float.
+- [ ] **`Alt v`** inside the viewer → it disappears and iTerm2 has the keys. **`Alt v`**
+      in tmux → it comes back where it was, with no picker.
+- [ ] Decision 32, the placement. **`Alt ,`** steps it left (centre → left half),
+      **`Alt .`** steps it right (→ centre → right half); **`Alt ←`** / **`Alt →`** and
+      the ⇠ ⇢ buttons do the same. Docked left with an editor open, **`Alt h`** →
+      iTerm2 has the keys, and the float stays over Claude's half while you type in
+      the editor. Is half the right width, and does it read well?
+- [ ] With the float showing, switch to another app (Cmd Tab) → the float goes; back
+      to iTerm2 → it returns.
 - [ ] Inside the viewer: **`Alt h`** → iTerm2; **`Alt e`** → the file in this window's
       editor; **`Alt d`** → the review panel; **`Alt V`** → the picker;
       **`Alt [`** / **`Alt ]`** → previous / next artifact; **`Cmd R`** reloads;
-      **`Cmd W`** closes.
+      **`Cmd W`** and the ✕ button close it. A centred float steps left on **`Alt e`**,
+      off the editor's pane. **`Alt d`** and **`Alt V`** hide it, so their popups are
+      not drawn under it.
 - [ ] Save the page from the editor → the viewer reloads and keeps its scroll
       position. If it does not, check `:set backupcopy?` in nvim: `yes` writes in
       place, which the viewer is known to miss (`docs/macos-traps.md`).
@@ -209,6 +218,10 @@ have been pressed by nobody. Decision 31; `claude/hooks/artifacts/SPEC.md`.
 - [ ] A page linking to a website: the link does nothing in the viewer (pages run
       offline). **`Cmd O`** opens the page in the default browser, where it works.
 - [ ] Over **Jump Desktop from the iPad**: the Option chords above reach the viewer.
+- [ ] Decision 33, the archive. Ask Claude for a page it publishes as an artifact.
+      When the reply ends, the page is in `~/projects/claude-artifacts/<project>/`,
+      `INDEX.md` lists it, and it is on GitHub (private). **`Alt v`** offers it as a
+      `claude.ai` row and opens it in the viewer, not the browser.
 
 ## Round 4 — keys
 

@@ -30,7 +30,10 @@ the code disagree, the code is right.
 - **Live-DOM artifacts, Alt v / Alt V.** Opens HTML and SVG artifacts — both `.html`/
   `.svg` files in the repo and fenced ```` ```html ```` / ```` ```svg ```` blocks from
   the active conversation transcript — in a native macOS `WKWebView` window styled in
-  Outback Dusk. Pages run offline (decision 31). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
+  Outback Dusk. Pages run offline (decision 31). It floats over the iTerm2 window and
+  docks left or right beside the editor (decision 32). Every page published with the
+  Artifact tool is archived in a private repo, `~/projects/claude-artifacts`, and
+  Alt v offers it (decision 33). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
   to iTerm2, `Alt e` into Neovim, `Alt [`/`Alt ]` to cycle).
 - **An editor per window, Alt e.** The first Alt e in a window splits a Neovim off
   on the right of the conversation. Alt e moves the keyboard between the two, and
@@ -183,7 +186,7 @@ claude/
     sessions/              the hooks: state, heartbeat, fleet bar, notifications, tab labels
     pickers/               Alt a, Alt s, Alt / and the startup dashboard
     review/                Alt d
-    artifacts/             Alt v and Alt V: Live-DOM HTML & SVG viewer
+    artifacts/             Alt v and Alt V: Live-DOM HTML & SVG viewer; the artifact archive
     editor/                Alt e, Alt , and Alt .
 tmux/tmux.conf             the tmux layer: options, bar, bindings
 webview/                   claude-webview.swift, the native WKWebView host
