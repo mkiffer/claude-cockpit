@@ -464,9 +464,26 @@ ARC_PAYLOAD=$("$REAL_JQ" -cn --arg t "$TXA" --arg c "$SCR" '{session_id:"sid-arc
 mkdir -p "$TMP/jqcount"
 printf '#!/bin/sh\necho call >> "%s"\nexec %s "$@"\n' "$ARC_LOG" "$REAL_JQ" > "$TMP/jqcount/jq"
 chmod +x "$TMP/jqcount/jq"
+# ARC_PUSH_EVERY stands in for the push debounce; unset, it is the hook's own 300s.
 run_archive() {
     printf '%s' "$ARC_PAYLOAD" | CLAUDE_ARTIFACT_ARCHIVE="$ARC" CLAUDE_JQ="$TMP/jqcount/jq" \
+        CLAUDE_ARTIFACT_PUSH_EVERY="${ARC_PUSH_EVERY:-300}" \
         "$BASH5" "$HOOKS/artifacts/claude-artifact-archive.sh"
+}
+# The push is detached, so a check on the remote waits for it: up to 5s for one that
+# should arrive, a flat 2s for one that should not.
+remote_head() { git -C "$TMP/remote.git" rev-parse -q --verify main 2>/dev/null; }
+remote_settles() {   # <expected sha>
+    local i=0
+    while [ "$i" -lt 25 ] && [ "$(remote_head)" != "$1" ]; do sleep 0.2; i=$((i + 1)); done
+    [ "$(remote_head)" = "$1" ]
+}
+# Appends one successful publish of page.html to the transcript.
+publish_turn() {   # <tool_use id> <version>
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" --arg id "$1" '{type:"assistant", timestamp:"2026-12-12T09:10:00Z",
+        message:{content:[{type:"tool_use", id:$id, name:"Artifact", input:{file_path:$p}}]}}' >> "$TXA"
+    "$REAL_JQ" -cn --arg p "$SCR/page.html" --arg id "$1" --arg v "$2" '{type:"user", message:{content:[{type:"tool_result", tool_use_id:$id,
+        content:("Published " + $p + " at https://claude.ai/artifact/AbC123 (Version " + $v + ", version id " + $v + ")")}]}}' >> "$TXA"
 }
 run_archive
 ADIR="$ARC/scratch/page-AbC123"
@@ -512,6 +529,31 @@ grep -q 'Test Page v2' "$ADIR/page.html" && [ "$(git -C "$ARC" rev-list --count 
     && [ "$(ls -d "$ARC"/scratch/page-* | wc -l | tr -d ' ')" = 1 ] \
     && ok "a republish updates the same folder as a new commit" \
     || bad "a republish did not update the archived page in place"
+# The push debounce (decision 34): that republish came seconds after the first push,
+# so its commit waits for a later one.
+PUSHED_FIRST=$(git -C "$ARC" rev-parse HEAD~1)
+sleep 2
+[ "$(remote_head)" = "$PUSHED_FIRST" ] \
+    && ok "a second push inside the debounce window is held back" \
+    || bad "a second push went up inside the debounce window" "remote: $(remote_head)"
+# The push lock: with the debounce out of the way, a push already running (its lock
+# fresh) is not joined by a second one.
+mkdir -p "$TMP/status/locks/artifact-push"
+printf '%(%s)T\n' -1 > "$TMP/status/locks/artifact-push/born"
+printf '<html><head><title>Test Page v3</title></head></html>\n' > "$SCR/page.html"
+publish_turn tu4 3
+ARC_PUSH_EVERY=0 run_archive
+sleep 2
+[ "$(git -C "$ARC" rev-list --count HEAD)" = 3 ] && [ "$(remote_head)" = "$PUSHED_FIRST" ] \
+    && ok "a push is not started while another holds the push lock" \
+    || bad "a push started while another held the push lock" "commits: $(git -C "$ARC" rev-list --count HEAD), remote: $(remote_head)"
+rm -rf "$TMP/status/locks/artifact-push"
+printf '<html><head><title>Test Page v4</title></head></html>\n' > "$SCR/page.html"
+publish_turn tu5 4
+ARC_PUSH_EVERY=0 run_archive
+remote_settles "$(git -C "$ARC" rev-parse HEAD)" \
+    && ok "once the window has passed, the next push carries every commit held back" \
+    || bad "a push after the window did not carry the commits held back" "remote: $(remote_head)"
 
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
