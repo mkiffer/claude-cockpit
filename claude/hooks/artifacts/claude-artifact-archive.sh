@@ -10,6 +10,12 @@
 #       meta.json              title, claude.ai link, session, source path, time
 #   ~/projects/claude-artifacts/INDEX.md   every page, newest first
 #
+# An archived HTML page is made to work offline and to stay offline wherever it is
+# opened (decision 36): each library it loads from a CDN on the list below is fetched
+# once into a cache, copied into the page's folder as vendor/<host>/<path>, and the
+# page pointed at the copy; and a Content-Security-Policy tag that allows no network
+# source goes at the top of its <head>. The published file itself is not touched.
+#
 # It also lists each archived page for Alt v, in
 # ~/.claude/status/artifacts/<session>/.published, so the viewer opens the archived
 # copy, which outlives the scratchpad it was written in.
@@ -34,6 +40,7 @@ if [ -z "${CLAUDE_JQ:-}" ]; then
     [ -x /opt/homebrew/bin/jq ] && CLAUDE_JQ=/opt/homebrew/bin/jq
 fi
 CLAUDE_PERL=/usr/bin/perl
+CLAUDE_CURL="${CLAUDE_CURL:-/usr/bin/curl}"
 PUSH_EVERY="${CLAUDE_ARTIFACT_PUSH_EVERY:-300}"
 case "$PUSH_EVERY" in ''|*[!0-9]*) PUSH_EVERY=300 ;; esac
 
@@ -74,6 +81,84 @@ sid="${BASH_REMATCH[1]//[^a-zA-Z0-9_-]/_}"
 event=""
 [[ $payload =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] && event="${BASH_REMATCH[1]}"
 session_push() { [ "$event" = SessionEnd ] && archive_push now; exit 0; }
+# --- offline pages (decision 36) -----------------------------------------------------
+# The CDNs a page may name a library on. Anything else is left as it is, and the
+# policy blocks it.
+export CLAUDE_CDN_HOSTS='cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com'
+VENDOR="$CLAUDE_STATUS_DIR/artifacts/vendor"
+VENDOR_MAX=10   # new downloads per run, all in one curl
+# No network source at all: scripts, styles, fonts and images from the page's own
+# folder, data: and blob:, inline code (artifacts are mostly inline), and no form
+# posts or <base> rewrites. It does not stop a page navigating itself away, which no
+# policy can; the viewer's content rules do (decision 31).
+export CLAUDE_ARCHIVE_CSP="default-src 'self' file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'"
+
+# <page file>. Fetches what the cache lacks (never at SessionEnd: its 1.5s budget),
+# copies what the cache has into the page's folder, and rewrites the page.
+archive_offline() {
+    local page="$1" dir="${1%/*}" url rel code file cfg="" map="" n=0
+    local -A rel_of=() tmp_rel=()
+    # "<url> US <path under the cache>" for each quoted CDN URL in the page. A URL
+    # whose path climbs (/../) or ends in a folder is not one this can store.
+    while IFS=$'\x1f' read -r url rel; do
+        [ -n "$url" ] && rel_of[$url]="$rel"
+    done < <("$CLAUDE_TIMEOUT" 5 "$CLAUDE_PERL" -ne '
+        while (m{(?<=["\x27])https://(?:$ENV{CLAUDE_CDN_HOSTS})/[^"\x27\s<>]+}g) {
+            my $u = $&; (my $r = $u) =~ s{^https://}{}; $r =~ s{#.*}{};
+            $r =~ s{\?}{_q_}g; $r =~ s{[^A-Za-z0-9._\@/+~-]}{_}g;
+            next if $r =~ m{(^|/)\.\.?(/|$)} || $r =~ m{/$};
+            print "$u\x1f$r\n" unless $seen{$u}++;
+        }' "$page")
+
+    if [ "$event" != SessionEnd ]; then
+        cfg="$dir/.curl-$$"
+        claude_rm_on_exit "$cfg"
+        : > "$cfg"
+        for url in "${!rel_of[@]}"; do
+            rel="${rel_of[$url]}"
+            [ -s "$VENDOR/$rel" ] && continue
+            [ "$n" -lt "$VENDOR_MAX" ] || break
+            n=$((n + 1))
+            tmp_rel["$VENDOR/.fetch-$$-$n"]="$rel"
+            claude_rm_on_exit "$VENDOR/.fetch-$$-$n"
+            printf 'url = "%s"\noutput = "%s"\n' "$url" "$VENDOR/.fetch-$$-$n" >> "$cfg"
+        done
+        if [ "$n" -gt 0 ] && mkdir -p "$VENDOR" 2>/dev/null; then
+            while read -r code file; do
+                [ "$code" = 0 ] && [ -s "$file" ] && [ -n "${tmp_rel[$file]:-}" ] || continue
+                rel="${tmp_rel[$file]}"
+                mkdir -p "$VENDOR/${rel%/*}" 2>/dev/null && mv -f "$file" "$VENDOR/$rel"
+            done < <("$CLAUDE_TIMEOUT" 20 "$CLAUDE_CURL" -K "$cfg" --parallel --parallel-max 4 \
+                -fsSL --proto =https --proto-redir =https --max-time 15 --max-filesize 5000000 \
+                -w '%{exitcode} %{filename_effective}\n' 2>/dev/null)
+        fi
+    fi
+
+    map="$dir/.vendor-map-$$"
+    claude_rm_on_exit "$map"
+    : > "$map"
+    for url in "${!rel_of[@]}"; do
+        rel="${rel_of[$url]}"
+        [ -s "$VENDOR/$rel" ] || continue
+        mkdir -p "$dir/vendor/${rel%/*}" 2>/dev/null && cp -f "$VENDOR/$rel" "$dir/vendor/$rel" 2>/dev/null \
+            && printf '%s\x1f%s\n' "$url" "$rel" >> "$map"
+    done
+    "$CLAUDE_TIMEOUT" 5 "$CLAUDE_PERL" -e '
+        my ($page, $map) = @ARGV; my %to;
+        open(my $m, "<", $map) or exit 1;
+        while (<$m>) { chomp; my ($u, $r) = split /\x1f/; $to{$u} = $r }
+        local $/; open(my $f, "<", $page) or exit 1; my $d = <$f>; close $f;
+        for my $u (sort { length($b) <=> length($a) } keys %to) {
+            my $q = quotemeta $u; $d =~ s{(?<=["\x27])$q(?=["\x27])}{./vendor/$to{$u}}g;
+        }
+        my $tag = qq{<meta http-equiv="Content-Security-Policy" content="$ENV{CLAUDE_ARCHIVE_CSP}">};
+        $d =~ s{(<head\b[^>]*>)}{$1$tag}i or $d =~ s{(<html\b[^>]*>)}{$1<head>$tag</head>}i
+            or $d = "$tag\n$d";
+        open($f, ">", $page) or exit 1; print $f $d; close $f;
+    ' "$page" "$map" 2>/dev/null
+    rm -f ${cfg:+"$cfg"} "$map" 2>/dev/null
+}
+
 cwd=""
 [[ $payload =~ \"cwd\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] && cwd="${BASH_REMATCH[1]}"
 [ -n "$sid" ] && [ -r "$transcript" ] || exit 0
@@ -172,6 +257,7 @@ while IFS=$'\x1f' read -r kind aid a b c d; do
         dest="$ARCHIVE/$project/$name-$aid"
         mkdir -p "$dest" 2>/dev/null || continue
         cp -f "$src" "$dest/$base" 2>/dev/null || continue
+        [[ $base == *.htm* ]] && archive_offline "$dest/$base"
         dest_of[$aid]="$dest"
         root_of[$aid]="${root:-${cwd:-${src%/*}}}"
         [ "${root_of[$aid]:0:1}" = "/" ] || root_of[$aid]="${cwd}/${root_of[$aid]}"

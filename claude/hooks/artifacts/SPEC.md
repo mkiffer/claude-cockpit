@@ -101,6 +101,21 @@ repo, commit it, push it, and list it for Alt v (decision 33).
   from the page's `<title>`, `url`, `page`, `published`, `project`, `session`,
   `source`). `<project>` is the basename of `cwd`'s git top level. Then rebuilds
   `INDEX.md` from every `meta.json` in one jq.
+- **Makes an HTML page work offline, and stay offline** (decision 36), in the
+  archived copy only; the published file is not touched:
+  - each quoted `https://` URL on `cdn.jsdelivr.net`, `cdnjs.cloudflare.com` or
+    `unpkg.com` (a tag's `src`/`href` or a module `import` alike) is stored once in
+    `~/.claude/status/artifacts/vendor/<host>/<path>` (`?` written `_q_`; a path
+    that climbs or ends in `/` is skipped), copied to the page's folder as
+    `vendor/<host>/<path>`, and the URL rewritten to `./vendor/<host>/<path>`;
+  - what the cache lacks is fetched in one `curl -K` (`$CLAUDE_CURL`), at most 10
+    files a run, https only, 15s and 5 MB a file, under a 20s timeout overall, and
+    never at SessionEnd. A file is kept only if its transfer exited 0. A URL whose
+    file is not stored keeps its link, and the next archive of the page tries again;
+  - a `<meta http-equiv="Content-Security-Policy">` that allows no network source
+    goes first in `<head>` (a `<head>` is made inside `<html>` if there is none, and
+    the tag goes first in the file if there is neither). Other hosts are left as
+    they are, and the policy blocks them.
 - **Lists for Alt v:** `published<TAB><archived page><TAB>claude.ai  <title>` at the
   top of `.published`, replacing the page's older row. HTML pages only.
 - **Commits** the project folder and `INDEX.md` once.
