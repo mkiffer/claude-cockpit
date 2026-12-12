@@ -250,6 +250,9 @@ mut artifact-place-centre artifacts-test.sh webview/claude-webview.swift \
 mut artifact-place-refuse artifacts-test.sh webview/claude-webview.swift \
     'let p = Placement(rawValue: parts[1]) else {' 'let p = Placement(rawValue: parts[1]) ?? Optional(Placement.centre) else {' \
     "PLACE accepted 'middle'"
+mut artifact-place-next artifacts-test.sh webview/claude-webview.swift \
+    '        case .right:  return .centre' '        case .right:  return .right' \
+    'PLACE next did not go round centred, left, right'
 mut artifact-idle-exit artifacts-test.sh webview/claude-webview.swift \
     'if Date().timeIntervalSince(self.lastCommand) > limit {' 'if Date().timeIntervalSince(self.lastCommand) > limit * 1000 {' \
     'a hidden viewer was still running 6s after its 2s idle exit'

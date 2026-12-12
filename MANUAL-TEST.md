@@ -196,9 +196,9 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       (click something on it). iTerm2 keeps its size; yabai does not tile the float.
 - [ ] **`Alt v`** inside the viewer → it disappears and iTerm2 has the keys. **`Alt v`**
       in tmux → it comes back where it was, with no picker.
-- [ ] Decision 32, the placement. **`Alt ,`** steps it left (centre → left half),
-      **`Alt .`** steps it right (→ centre → right half); **`Alt ←`** / **`Alt →`** and
-      the ⇠ ⇢ buttons do the same. Docked left with an editor open, **`Alt h`** →
+- [ ] Decisions 32 and 38, the placement. **`Alt .`** moves it round: centred → left
+      half → right half → centred; the ⇄ button does the same, and **`Alt ,`** does
+      nothing in the viewer. Docked left with an editor open, **`Alt h`** →
       iTerm2 has the keys, and the float stays over Claude's half while you type in
       the editor. Is half the right width, and does it read well?
 - [ ] With the float showing, switch to another app (Cmd Tab) → the float goes; back

@@ -398,6 +398,16 @@ HTML
         ERR*) ok "PLACE refuses a placement it does not know" ;;
         *)    bad "PLACE accepted 'middle'" ;;
     esac
+    # Decision 38: PLACE next is Alt . and the ⇄ button, one key round all three.
+    "$BIN" --send "$SOCK_LIVE" PLACE centre >/dev/null
+    round=""
+    for _ in 1 2 3; do
+        "$BIN" --send "$SOCK_LIVE" PLACE next >/dev/null
+        round="$round $("$BIN" --send "$SOCK_LIVE" STATE | "$REAL_JQ" -r .place)"
+    done
+    [ "$round" = " left right centre" ] \
+        && ok "one key moves the float round: centred, left, right, centred" \
+        || bad "PLACE next did not go round centred, left, right" "$round"
 
     "$BIN" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
     sleep 0.2

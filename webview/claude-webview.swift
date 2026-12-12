@@ -9,8 +9,8 @@
 //
 // The window floats over the terminal's window like a tmux popup, in one of three
 // places: centred, or docked over its left or right half so the editor pane stays in
-// view (decision 32). Alt , and Alt . (or Alt Left and Alt Right) step between them,
-// and PLACE over the socket sets one. --idle-exit quits after that many seconds with
+// view (decision 32). Alt . moves it round them, centred, left, right (decision 38),
+// and PLACE over the socket sets one or moves it on. --idle-exit quits after that many seconds with
 // no socket command; the test rig's hidden viewers use it, so a run killed outright
 // cannot leave one behind.
 //
@@ -177,15 +177,18 @@ struct Config {
 
 // MARK: - Placement (decision 32)
 
-/// Where the float sits over the terminal window. Stepping left goes right → centre →
-/// left; stepping right goes the other way.
+/// Where the float sits over the terminal window. One key moves it round all three
+/// (decision 38): centred, then left, then right, then centred again. Left comes
+/// first because the editor opens in the right-hand pane.
 enum Placement: String {
     case left, centre, right
 
-    func stepped(_ direction: Int) -> Placement {
-        let order: [Placement] = [.left, .centre, .right]
-        let i = order.firstIndex(of: self)! + direction
-        return order[max(0, min(order.count - 1, i))]
+    var next: Placement {
+        switch self {
+        case .centre: return .left
+        case .left:   return .right
+        case .right:  return .centre
+        }
     }
 }
 
@@ -368,11 +371,10 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         let editBtn = makeBarButton("Edit ⌥E", tip: "Open in window's Neovim (⌥E)", action: #selector(onEdit))
         let pickBtn = makeBarButton("Pick ⌥⇧V", tip: "Pick another artifact (⌥⇧V)", action: #selector(onPick))
         let openBtn = makeBarButton("Browser ⌘O", tip: "Open in default browser (⌘O)", action: #selector(onBrowser))
-        let dockLeftBtn = makeBarButton("⇠", tip: "Move the float left (⌥, or ⌥←)", action: #selector(onPlaceLeft))
-        let dockRightBtn = makeBarButton("⇢", tip: "Move the float right (⌥. or ⌥→)", action: #selector(onPlaceRight))
+        let placeBtn = makeBarButton("⇄", tip: "Move the float: centred, left, right (⌥.)", action: #selector(onPlaceNext))
         let closeBtn = makeBarButton("✕", tip: "Close the viewer (⌘W)", action: #selector(onClose))
 
-        let stack = NSStackView(views: [liveDot, titleField, countField, prevBtn, nextBtn, reloadBtn, editBtn, pickBtn, openBtn, dockLeftBtn, dockRightBtn, closeBtn])
+        let stack = NSStackView(views: [liveDot, titleField, countField, prevBtn, nextBtn, reloadBtn, editBtn, pickBtn, openBtn, placeBtn, closeBtn])
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 6
@@ -726,8 +728,8 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         activateTerminal()
     }
 
-    private func step(_ direction: Int) {
-        place = place.stepped(direction)
+    private func placeNext() {
+        place = place.next
         applyPlacement()
     }
 
@@ -800,8 +802,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         activateTerminal()
     }
 
-    @objc private func onPlaceLeft() { step(-1) }
-    @objc private func onPlaceRight() { step(1) }
+    @objc private func onPlaceNext() { placeNext() }
     @objc private func onClose() { window.close() }
 
     // Both open a tmux popup, which the terminal draws under the float: get out of its way.
@@ -835,12 +836,6 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
         let raw = event.charactersIgnoringModifiers ?? ""
 
         // Option (Alt) chords mirror tmux root-table bindings so muscle memory works inside Live-DOM.
-        // Arrows carry .function and .numericPad, so they are matched by key code.
-        if flags.intersection([.command, .option, .control, .shift]) == .option {
-            if event.keyCode == 123 { step(-1); return true } // Left
-            if event.keyCode == 124 { step(1); return true }  // Right
-        }
-
         if flags == .option {
             switch raw {
             case "v":
@@ -850,11 +845,8 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
                 // Back to the terminal with the float left where it is, to read beside it.
                 activateTerminal()
                 return true
-            case ",":
-                step(-1)
-                return true
             case ".":
-                step(1)
+                placeNext()
                 return true
             case "e":
                 onEdit()
@@ -1021,7 +1013,12 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
             finishRPC(clientFD, "OK")
 
         case "PLACE":
-            // PLACE \t <left|centre|right>
+            // PLACE \t <left|centre|right|next>; next is what Alt . does (decision 38).
+            if parts.count >= 2 && parts[1] == "next" {
+                placeNext()
+                finishRPC(clientFD, "OK")
+                return
+            }
             guard parts.count >= 2, let p = Placement(rawValue: parts[1]) else {
                 finishRPC(clientFD, "ERR\tPLACE takes left, centre or right")
                 return

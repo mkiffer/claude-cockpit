@@ -184,15 +184,16 @@ take commands over its socket (decision 31).
 - **File access:** a page may read its repo through file URLs, so relative CSS and
   images load; with the network blocked, nothing it reads can leave the machine.
 - **Socket commands:** `PING`, `STATE` (JSON), `FOCUS`, `OPEN`, `NEXT`, `PREV`,
-  `RELOAD`, `CLOSE`, `PLACE <left|centre|right>` (anything else is `ERR`), and `EVAL`,
+  `RELOAD`, `CLOSE`, `PLACE <left|centre|right|next>` (`next` is Alt .; anything else
+  is `ERR`), and `EVAL`,
   which answers `ERR` unless started with `--allow-eval`. `STATE` carries `place`,
   `anchor` (the terminal window's frame) and `target` (the frame the placement gives
   inside it), each `[x, y, w, h]` in Cocoa coordinates.
 - **The float (decision 32):** borderless, at floating level, framed inside the
   terminal's frontmost on-screen window: centred at 80%, or docked over its left or
   right half at full height. With no terminal window on screen, the screen is the
-  frame. Alt , / Alt . (or Alt ← / Alt →) step left and right; Alt e from centred
-  docks left. It hides when another app comes to the front and returns with the
+  frame. Alt . (or the ⇄ button) moves it round: centred, left, right, centred
+  (decision 38); Alt e from centred docks left. It hides when another app comes to the front and returns with the
   terminal.
 - **Keys:** Alt v hides it and activates the terminal; Alt h activates the terminal
   and leaves it showing; Alt V and Alt d hide it, then open their popups; Alt e opens
