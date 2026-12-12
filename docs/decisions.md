@@ -281,18 +281,20 @@ than iTerm2 and over the editor pane. yabai often did not tile it at all
   gives bounds without a Screen Recording grant.
 - **Three places.** Centred at 80% of the terminal window, or docked over its left or
   right half at full height so the other half's pane stays in view. Alt , and Alt .
-  (or Alt ← / Alt →) step between them, mirroring tmux's Alt , / Alt . that move the
-  editor divider. Alt e from a centred float steps it left, since the editor opens in
-  the right-hand pane.
+  (or Alt ← / Alt →) stepped between them, until decision 38 put all three on Alt .
+  alone. Alt e from a centred float steps it left, since the editor opens in the
+  right-hand pane.
 - **It belongs to the terminal.** At floating level it would sit over every app, so it
   hides when another app comes to the front and returns with the terminal. Alt v
   inside it hides it and hands the keys back, like closing a popup; Alt h hands the
   keys back and leaves it where it is, to read beside the editor.
 - **yabai is told not to tile it**, by a rule in mac-desktop-dotfiles' `yabairc`, so the
   viewer's own placement is the only one.
-- **Not solved: tmux's own popups draw under it.** They are drawn inside iTerm2, which
-  the float covers. The viewer's Pick and Diff buttons hide it first; Alt Space or
-  Alt d pressed in tmux beside a docked float is half covered.
+- **Not solved, and accepted: tmux's own popups draw under it.** They are drawn
+  inside iTerm2, which the float covers. The viewer's Pick and Diff buttons hide it
+  first; Alt Space or Alt d pressed in tmux beside a docked float is half covered.
+  The user's call (2026-12-12): Alt v hides the float in one press, so no wrapper
+  round every popup binding.
 
 **33. Every published artifact is archived in a git repo, by a Stop hook**
 (2026-12-12). Pages published with the Artifact tool were written to the session's
@@ -405,6 +407,18 @@ place, so an archived page open in the viewer stayed on the old version.
   free.
 - **Files published beside the page** (images, stylesheets) are still copied in
   place: they reload with the page, not on their own.
+
+**38. One key moves the float round its three places** (2026-12-12, the user's
+choice). Alt , and Alt . stepped left and right and stopped at either end, with
+Alt ← / Alt → and two header buttons doing the same: four keys and two buttons for
+three places.
+
+- **Alt . alone**, and one ⇄ button: centred, then left, then right, then centred
+  again. Left comes first after centred because the editor opens in the right-hand
+  pane, so reading beside it is the common move (Alt e already docks left).
+- **Alt , and Alt ← / Alt → do nothing in the viewer now.** In tmux, Alt , and Alt .
+  still move the editor divider.
+- **`PLACE next`** over the socket is the same move, so rig D can drive it.
 
 ## The status line
 
