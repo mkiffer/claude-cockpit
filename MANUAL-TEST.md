@@ -228,6 +228,11 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       Claude Code (`/exit`) straight after the second reply. Within a minute both
       commits are on GitHub. If the second is not, the detached push did not outlive
       Claude Code; it goes up with the next session's first push instead.
+- [ ] Decision 36, offline pages. Ask for a page that draws a chart with Chart.js from
+      jsDelivr. When the reply ends, its archive folder has `vendor/cdn.jsdelivr.net/…`,
+      and **`Alt v`** shows the chart (the scratchpad copy, opened before, did not).
+      Open the archived page in Safari too: the chart draws, and Web Inspector's
+      console shows the policy refusing anything from another host.
 
 ## Round 4 — keys
 

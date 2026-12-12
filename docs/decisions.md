@@ -322,7 +322,8 @@ the offline viewer load one, decision 31).
 - **Alt v opens the archived copy.** The hook lists each page in
   `~/.claude/status/artifacts/<session>/.published`, and `claude-artifact-list.sh`
   offers those as `published` rows after the repo's changed files. The viewer still
-  runs offline, so a page that loads a library or a font from a CDN shows without it.
+  runs offline, so a page that loads a library or a font from a CDN shows without it
+  (decision 36 fixes that for the archived copy).
 
 **34. The archive pushes at most once every five minutes, one push at a time**
 (2026-12-12, from the review of decision 33). Every reply that published something
@@ -361,6 +362,34 @@ was resumed, if ever.
   as opposed to a `/clear`. MANUAL-TEST Round 3d has the check.
 - **Not a sweep at SessionStart.** It would have to find the previous session's
   transcript, which SessionEnd is handed.
+
+**36. Archived pages carry their CDN libraries and a policy that blocks the network**
+(2026-12-12, the user's choice over letting the viewer online). Artifacts often load
+a library (Chart.js, D3, React, Tailwind) from a CDN, and the viewer runs offline
+(decision 31), so those pages showed blank or unstyled. The archive also depended on
+the CDN keeping the file.
+
+- **Offline stays.** Opening the viewer to the network, even to a short list of
+  CDNs, lets an injected script send what it can read somewhere: a CDN serves
+  anyone's files and logs every request. Pages Claude builds are built from what
+  Claude read, and what it read can carry instructions (indirect prompt injection).
+- **The libraries come to the page instead.** The archive hook fetches each library
+  the page names on `cdn.jsdelivr.net`, `cdnjs.cloudflare.com` or `unpkg.com` once,
+  keeps it in a cache under `~/.claude/status`, copies it into the page's folder and
+  points the page at the copy. The folder then works on its own, in the viewer or a
+  browser, and git stores a library that several pages share once. Fetched only when
+  a publish is archived, in one `curl`, ten files at most, under a timeout.
+- **A policy tag in the archived copy.** `default-src 'self' file: data: blob:` plus
+  inline code, with no form posts or `<base>`: in a browser, where nothing else stops
+  it, the page can load nothing from the network. No policy stops a page navigating
+  itself to a URL that carries data; the viewer's content rules do, a browser does
+  not.
+- **The archived copy is no longer byte for byte what was published**: the URLs and
+  the tag differ. The claude.ai link in `meta.json` is the published version.
+- **Not covered:** a library that loads further files (a stylesheet's fonts, a
+  module importing another module by URL), CDNs off the list, and a page opened from
+  the scratchpad before its reply ends (it is not archived yet). Those show as they
+  do now.
 
 ## The status line
 

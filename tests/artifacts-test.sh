@@ -468,7 +468,7 @@ chmod +x "$TMP/jqcount/jq"
 # ARC_SEND replaces the Stop payload, for the SessionEnd run.
 run_archive() {
     printf '%s' "${ARC_SEND:-$ARC_PAYLOAD}" | CLAUDE_ARTIFACT_ARCHIVE="$ARC" CLAUDE_JQ="$TMP/jqcount/jq" \
-        CLAUDE_ARTIFACT_PUSH_EVERY="${ARC_PUSH_EVERY:-300}" \
+        CLAUDE_ARTIFACT_PUSH_EVERY="${ARC_PUSH_EVERY:-300}" CLAUDE_CURL="$TMP/curlstub" \
         "$BASH5" "$HOOKS/artifacts/claude-artifact-archive.sh"
 }
 # The push is detached, so a check on the remote waits for it: up to 5s for one that
@@ -479,13 +479,37 @@ remote_settles() {   # <expected sha>
     while [ "$i" -lt 25 ] && [ "$(remote_head)" != "$1" ]; do sleep 0.2; i=$((i + 1)); done
     [ "$(remote_head)" = "$1" ]
 }
-# Appends one successful publish of page.html to the transcript.
-publish_turn() {   # <tool_use id> <version>
-    "$REAL_JQ" -cn --arg p "$SCR/page.html" --arg id "$1" '{type:"assistant", timestamp:"2026-12-12T09:10:00Z",
+# Appends one successful publish to the transcript: page.html as AbC123 by default.
+publish_turn() {   # <tool_use id> <version> [page] [artifact id]
+    local page="${3:-$SCR/page.html}" aid="${4:-AbC123}"
+    "$REAL_JQ" -cn --arg p "$page" --arg id "$1" '{type:"assistant", timestamp:"2026-12-12T09:10:00Z",
         message:{content:[{type:"tool_use", id:$id, name:"Artifact", input:{file_path:$p}}]}}' >> "$TXA"
-    "$REAL_JQ" -cn --arg p "$SCR/page.html" --arg id "$1" --arg v "$2" '{type:"user", message:{content:[{type:"tool_result", tool_use_id:$id,
-        content:("Published " + $p + " at https://claude.ai/artifact/AbC123 (Version " + $v + ", version id " + $v + ")")}]}}' >> "$TXA"
+    "$REAL_JQ" -cn --arg p "$page" --arg id "$1" --arg v "$2" --arg a "$aid" '{type:"user", message:{content:[{type:"tool_result", tool_use_id:$id,
+        content:("Published " + $p + " at https://claude.ai/artifact/" + $a + " (Version " + $v + ", version id " + $v + ")")}]}}' >> "$TXA"
 }
+# Stands in for curl: reads the -K config the hook writes, logs each URL, writes a
+# body for each, and answers per transfer as -w does. Any unpkg.com URL fails as a
+# timeout does: part of a body written, exit code 28.
+CURL_LOG="$TMP/curl-calls"
+cat > "$TMP/curlstub" <<'STUB'
+#!/bin/sh
+cfg=""
+while [ $# -gt 0 ]; do [ "$1" = -K ] && { cfg="$2"; shift; }; shift; done
+url=""
+while IFS= read -r line; do
+    case "$line" in
+    url\ =\ *)    url=$(printf '%s' "$line" | sed 's/^url = "//; s/"$//') ;;
+    output\ =\ *) out=$(printf '%s' "$line" | sed 's/^output = "//; s/"$//')
+                  echo "$url" >> "$CURL_LOG"
+                  case "$url" in
+                  *unpkg.com*) printf 'partial' > "$out"; echo "28 $out" ;;
+                  *) printf '/* %s */\n' "$url" > "$out"; echo "0 $out" ;;
+                  esac ;;
+    esac
+done < "$cfg"
+STUB
+chmod +x "$TMP/curlstub"
+export CURL_LOG
 run_archive
 ADIR="$ARC/scratch/page-AbC123"
 [ -f "$ADIR/page.html" ] && [ -f "$ADIR/img/dot.svg" ] \
@@ -587,6 +611,54 @@ if [ "$(remote_head)" != "$held" ]; then
 else
     bad "the debounce did not hold back the commit this check needs" "remote: $(remote_head)"
 fi
+# Offline pages (decision 36). A page loads one library from a CDN on the list (once
+# by tag, once by module import), one from a CDN whose download fails, and one from
+# a host that is not a CDN.
+JSD='https://cdn.jsdelivr.net/npm/fake@1/fake.min.js'
+UPK='https://unpkg.com/thing@2/thing.css?v=1'
+cat > "$SCR/cdn.html" <<HTML
+<!doctype html>
+<html lang="en"><head><title>CDN Page</title>
+<script src="$JSD"></script>
+<link rel="stylesheet" href="$UPK">
+<script src="https://example.com/track.js"></script>
+<script type="module">import x from "$JSD";</script>
+</head><body></body></html>
+HTML
+cp "$SCR/cdn.html" "$TMP/cdn.published"
+publish_turn tu8 1 "$SCR/cdn.html" XyZ789
+rm -f "$CURL_LOG"
+run_archive
+CDIR="$ARC/scratch/cdn-XyZ789"
+[ "$(grep -c '"./vendor/cdn.jsdelivr.net/npm/fake@1/fake.min.js"' "$CDIR/cdn.html" 2>/dev/null)" = 2 ] \
+    && ! grep -qF "$JSD" "$CDIR/cdn.html" \
+    && grep -qF "/* $JSD */" "$CDIR/vendor/cdn.jsdelivr.net/npm/fake@1/fake.min.js" 2>/dev/null \
+    && ok "a CDN library the page loads is stored beside it, and the page points at the copy" \
+    || bad "the CDN library was not stored beside the page, or the page still names the CDN" "$(grep -o 'src="[^"]*"' "$CDIR/cdn.html" 2>/dev/null | tr '\n' ' ')"
+grep -qF 'src="https://example.com/track.js"' "$CDIR/cdn.html" && ! grep -q example.com "$CURL_LOG" 2>/dev/null \
+    && ok "a URL off the CDN list is left alone and never fetched" \
+    || bad "a URL off the CDN list was fetched or rewritten" "$(cat "$CURL_LOG" 2>/dev/null | tr '\n' ' ')"
+grep -qF "href=\"$UPK\"" "$CDIR/cdn.html" && [ ! -e "$CDIR/vendor/unpkg.com" ] \
+    && ok "a library that fails to download leaves the page's link as it was" \
+    || bad "a failed download changed the page or left a file behind"
+# The policy's content only: the tag's own name, http-equiv, says "http".
+csp=$(perl -0ne 'print $1 if m{<head><meta http-equiv="Content-Security-Policy" content="([^"]*)">}' "$CDIR/cdn.html")
+case "$csp" in
+    *"default-src 'self' file: data: blob:"*"form-action 'none'"*)
+        case "$csp" in *http*) bad "the archived page's policy allows a network source" "$csp" ;;
+                       *) ok "the archived page opens its <head> with a policy that allows no network source" ;; esac ;;
+    *) bad "the archived page carries no policy blocking outside requests" "$(head -c 300 "$CDIR/cdn.html")" ;;
+esac
+cmp -s "$SCR/cdn.html" "$TMP/cdn.published" \
+    && ok "the published file itself is left as it was" \
+    || bad "the archive changed the published file"
+# A republish fetches only what is not stored yet: the library that failed, again.
+publish_turn tu9 2 "$SCR/cdn.html" XyZ789
+rm -f "$CURL_LOG"
+run_archive
+[ "$(grep -c . "$CURL_LOG" 2>/dev/null)" = 1 ] && grep -qF "$UPK" "$CURL_LOG" \
+    && ok "a library already stored is not fetched again" \
+    || bad "a stored library was fetched again" "$(cat "$CURL_LOG" 2>/dev/null | tr '\n' ' ')"
 
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"

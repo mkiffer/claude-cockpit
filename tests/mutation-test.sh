@@ -289,6 +289,28 @@ mut archive-session-end-push artifacts-test.sh claude/hooks/artifacts/claude-art
 mut archive-session-end-idle artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     'session_push() { [ "$event" = SessionEnd ] && archive_push now; exit 0; }' 'session_push() { exit 0; }' \
     'SessionEnd with nothing new left a held-back commit unpushed'
+# Archived pages carry their CDN libraries and a policy that blocks the network (36).
+mut archive-vendor-rewrite artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '$d =~ s{(?<=["\x27])$q(?=["\x27])}{./vendor/$to{$u}}g;' '1;' \
+    'the CDN library was not stored beside the page, or the page still names the CDN'
+mut archive-vendor-hosts artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    "export CLAUDE_CDN_HOSTS='cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com'" "export CLAUDE_CDN_HOSTS='cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com|example\.com'" \
+    'a URL off the CDN list was fetched or rewritten'
+mut archive-vendor-exitcode artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '[ "$code" = 0 ] && [ -s "$file" ]' '[ -s "$file" ]' \
+    'a failed download changed the page or left a file behind'
+mut archive-vendor-cache artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    $'            [ -s "$VENDOR/$rel" ] && continue\n' '' \
+    'a stored library was fetched again'
+mut archive-csp-tag artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '$d =~ s{(<head\b[^>]*>)}{$1$tag}i or' '0 and' \
+    'the archived page carries no policy blocking outside requests'
+mut archive-csp-network artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    "file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action" "file: data: blob: https: 'unsafe-inline' 'unsafe-eval'; form-action" \
+    "the archived page's policy allows a network source"
+mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '        [[ $base == *.htm* ]] && archive_offline "$dest/$base"' '        [[ $base == *.htm* ]] && archive_offline "$src"' \
+    'the archive changed the published file'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

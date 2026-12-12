@@ -1084,14 +1084,25 @@ The six archive rows were run on 2026-12-12 from the working tree: **6 killed, 0
 | `artifacts-test.sh` E, SessionEnd pushes without waiting out the debounce | the final push at SessionEnd without `now` (`archive-session-end-push`) | killed: `SessionEnd's push waited for the debounce` |
 | `artifacts-test.sh` E, SessionEnd pushes a held-back commit with nothing new | `session_push` that only exits (`archive-session-end-idle`) | killed: `SessionEnd with nothing new left a held-back commit unpushed`. The check first confirms the debounce really held the commit back, and fails on its own if not, so it cannot pass on a commit that was already up. |
 
+| `artifacts-test.sh` E, a CDN library is stored beside the page and the page points at it | the rewrite becomes `1;` (`archive-vendor-rewrite`) | killed: `the CDN library was not stored beside the page, or the page still names the CDN` |
+| `artifacts-test.sh` E, a URL off the CDN list is left alone and never fetched | add `example.com` to the CDN list (`archive-vendor-hosts`) | killed: `a URL off the CDN list was fetched or rewritten` |
+| `artifacts-test.sh` E, a failed download leaves the page's link as it was | keep a fetched file whatever its exit code (`archive-vendor-exitcode`) | killed: `a failed download changed the page or left a file behind`. The first run **survived**: the curl stand-in wrote nothing for a failed transfer, so the size test downstream caught it instead. Real curl leaves part of a body on a timeout, and the stand-in now does too. |
+| `artifacts-test.sh` E, a stored library is not fetched again | drop the cache test (`archive-vendor-cache`) | killed: `a stored library was fetched again` |
+| `artifacts-test.sh` E, the archived page opens its `<head>` with the policy | no tag after `<head>` (`archive-csp-tag`) | killed: `the archived page carries no policy blocking outside requests` |
+| `artifacts-test.sh` E, the policy allows no network source | add `https:` to `default-src` (`archive-csp-network`) | killed: `the archived page's policy allows a network source`. The first version of this check matched `http` anywhere in the tag and failed on the tag's own name, `http-equiv`: a check that matched prose. It reads the `content` value now. |
+| `artifacts-test.sh` E, the published file is left as it was | rewrite the source instead of the copy (`archive-published-untouched`) | killed: `the archive changed the published file` |
+
 **Not yet confirmed on the Mac.** These rows were run on 2026-12-12 in a Linux
 stand-in that runs only rig E (GNU `timeout` for `gtimeout`, bash 5.2): **2 killed,
-0 not** for decision 34's two and **3 killed, 0 not** for decision 35's three, and
+0 not** for decision 34's two, **3 killed, 0 not** for decision 35's three and **7
+killed, 0 not** for decision 36's seven (curl is a stand-in that reads the hook's
+`-K` file), and
 the existing `archive-push` row still killed. *SessionEnd archives a publish that no
 Stop saw* has no row of its own: it is the same code path as every Stop, and what is
 new is the registration, which `archive-session-end-registered` breaks. The new check *once the
 window has passed, the next push carries every commit held back* has no row: the only
 thing it can lose is the push itself, which `archive-push` already breaks. Run
 `bash tests/mutation-test.sh archive-push-debounce archive-push-lock
-archive-session-end-registered archive-session-end-push archive-session-end-idle`
-on the Mac.
+archive-session-end-registered archive-session-end-push archive-session-end-idle
+archive-vendor-rewrite archive-vendor-hosts archive-vendor-exitcode archive-vendor-cache
+archive-csp-tag archive-csp-network archive-published-untouched` on the Mac.
