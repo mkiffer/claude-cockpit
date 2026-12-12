@@ -233,6 +233,9 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       and **`Alt v`** shows the chart (the scratchpad copy, opened before, did not).
       Open the archived page in Safari too: the chart draws, and Web Inspector's
       console shows the policy refusing anything from another host.
+- [ ] Decision 37. With an archived page open in the viewer and scrolled down, ask
+      Claude to change it and republish. When the reply ends the viewer shows the new
+      version, still scrolled where it was.
 
 ## Round 4 — keys
 

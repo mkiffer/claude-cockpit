@@ -653,9 +653,18 @@ cmp -s "$SCR/cdn.html" "$TMP/cdn.published" \
     && ok "the published file itself is left as it was" \
     || bad "the archive changed the published file"
 # A republish fetches only what is not stored yet: the library that failed, again.
+ino() { perl -e 'print((stat shift)[1])' "$1"; }
+ino_before=$(ino "$CDIR/cdn.html")
 publish_turn tu9 2 "$SCR/cdn.html" XyZ789
 rm -f "$CURL_LOG"
 run_archive
+# Decision 37: the viewer reloads an open page when its folder sees a rename, and
+# misses a write in place, so the republished copy must be a new file renamed over
+# the old one.
+[ -n "$ino_before" ] && [ "$(ino "$CDIR/cdn.html")" != "$ino_before" ] && grep -q 'CDN Page' "$CDIR/cdn.html" \
+    && ! ls -a "$CDIR" | grep -q '\.tmp-' \
+    && ok "a republished page replaces the archived copy by rename, which the viewer reloads on" \
+    || bad "a republish wrote the archived page in place, which the viewer misses" "inode $ino_before -> $(ino "$CDIR/cdn.html")"
 [ "$(grep -c . "$CURL_LOG" 2>/dev/null)" = 1 ] && grep -qF "$UPK" "$CURL_LOG" \
     && ok "a library already stored is not fetched again" \
     || bad "a stored library was fetched again" "$(cat "$CURL_LOG" 2>/dev/null | tr '\n' ' ')"

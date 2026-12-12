@@ -309,8 +309,12 @@ mut archive-csp-network artifacts-test.sh claude/hooks/artifacts/claude-artifact
     "file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action" "file: data: blob: https: 'unsafe-inline' 'unsafe-eval'; form-action" \
     "the archived page's policy allows a network source"
 mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
-    '        [[ $base == *.htm* ]] && archive_offline "$dest/$base"' '        [[ $base == *.htm* ]] && archive_offline "$src"' \
+    '        [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"' '        [[ $base == *.htm* ]] && archive_offline "$src"' \
     'the archive changed the published file'
+# A republish replaces the archived page by rename, which the viewer reloads on (37).
+mut archive-rename artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '        mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || continue' '        cat "$dest/.$base.tmp-$$" > "$dest/$base" 2>/dev/null || continue' \
+    'a republish wrote the archived page in place, which the viewer misses'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

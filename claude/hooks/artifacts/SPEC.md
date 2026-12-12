@@ -95,7 +95,9 @@ repo, commit it, push it, and list it for Alt v (decision 33).
   `file_path`, no `asset` and no `type_url`, whose result says
   `Published … at https://claude.ai/…artifact/<id>`. Anything else, a refused publish
   included, is skipped, as is a publish whose file no longer exists.
-- **Writes:** `<archive>/<project>/<page name>-<id>/<page>`, each `files` entry
+- **Writes:** `<archive>/<project>/<page name>-<id>/<page>`, made as
+  `.<page>.tmp-<pid>` beside it and renamed over it, never written in place, so a
+  viewer showing the page reloads it (decision 37); each `files` entry
   whose source is a path (relative ones against `root`, else the session's `cwd`;
   `null` removes it; no path may climb out of the folder), and `meta.json` (`title`
   from the page's `<title>`, `url`, `page`, `published`, `project`, `session`,
@@ -198,4 +200,6 @@ take commands over its socket (decision 31).
 - **Idle exit:** with `--idle-exit N`, quits N seconds after the last socket command.
 - **Reload:** watches the open file's folder with kqueue, so a save by rename reloads
   the page. A save that writes the file in place is missed (`docs/macos-traps.md`,
-  *The artifact viewer*).
+  *The artifact viewer*). The archive replaces a page by rename, so a republish
+  reloads an archived page the viewer is showing, at its scroll position (decision
+  37).

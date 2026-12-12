@@ -1092,11 +1092,13 @@ The six archive rows were run on 2026-12-12 from the working tree: **6 killed, 0
 | `artifacts-test.sh` E, the policy allows no network source | add `https:` to `default-src` (`archive-csp-network`) | killed: `the archived page's policy allows a network source`. The first version of this check matched `http` anywhere in the tag and failed on the tag's own name, `http-equiv`: a check that matched prose. It reads the `content` value now. |
 | `artifacts-test.sh` E, the published file is left as it was | rewrite the source instead of the copy (`archive-published-untouched`) | killed: `the archive changed the published file` |
 
+| `artifacts-test.sh` E, a republished page replaces the archived copy by rename | write the copy in place with `cat >` (`archive-rename`) | killed: `a republish wrote the archived page in place, which the viewer misses` (the check compares inodes, read with perl; that the viewer reloads on a rename is rig D's existing *atomic file replacement* check) |
+
 **Not yet confirmed on the Mac.** These rows were run on 2026-12-12 in a Linux
 stand-in that runs only rig E (GNU `timeout` for `gtimeout`, bash 5.2): **2 killed,
 0 not** for decision 34's two, **3 killed, 0 not** for decision 35's three and **7
 killed, 0 not** for decision 36's seven (curl is a stand-in that reads the hook's
-`-K` file), and
+`-K` file), **1 killed, 0 not** for decision 37's one, and
 the existing `archive-push` row still killed. *SessionEnd archives a publish that no
 Stop saw* has no row of its own: it is the same code path as every Stop, and what is
 new is the registration, which `archive-session-end-registered` breaks. The new check *once the
@@ -1105,4 +1107,5 @@ thing it can lose is the push itself, which `archive-push` already breaks. Run
 `bash tests/mutation-test.sh archive-push-debounce archive-push-lock
 archive-session-end-registered archive-session-end-push archive-session-end-idle
 archive-vendor-rewrite archive-vendor-hosts archive-vendor-exitcode archive-vendor-cache
-archive-csp-tag archive-csp-network archive-published-untouched` on the Mac.
+archive-csp-tag archive-csp-network archive-published-untouched archive-rename` on the
+Mac.
