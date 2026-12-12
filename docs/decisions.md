@@ -391,6 +391,21 @@ the CDN keeping the file.
   the scratchpad before its reply ends (it is not archived yet). Those show as they
   do now.
 
+**37. A republished page reloads in the viewer, by the archive renaming it into
+place** (2026-12-12). The viewer already reloads a page, keeping its scroll position,
+when the page's folder sees a rename (decision 31); it misses a write in place. The
+archive hook copied each republish over the archived page with `cp`, which writes in
+place, so an archived page open in the viewer stayed on the old version.
+
+- **The hook writes the new copy beside the page and renames it over it.** The
+  viewer's existing kqueue watch does the rest. No message to the viewer, no new
+  watcher, nothing new running.
+- **Rather than a `RELOAD` over the socket**, which would have needed the hook to find
+  the viewer's socket and ask what it is showing, for a result the rename gives for
+  free.
+- **Files published beside the page** (images, stylesheets) are still copied in
+  place: they reload with the page, not on their own.
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

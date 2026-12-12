@@ -256,8 +256,13 @@ while IFS=$'\x1f' read -r kind aid a b c d; do
         name="${name//[^a-zA-Z0-9._-]/_}"
         dest="$ARCHIVE/$project/$name-$aid"
         mkdir -p "$dest" 2>/dev/null || continue
-        cp -f "$src" "$dest/$base" 2>/dev/null || continue
-        [[ $base == *.htm* ]] && archive_offline "$dest/$base"
+        # Made beside the page and renamed over it, never written in place: the
+        # viewer watches the page's folder, sees the rename, and reloads where it was
+        # scrolled to (decision 37). A write in place it would miss.
+        claude_rm_on_exit "$dest/.$base.tmp-$$"
+        cp -f "$src" "$dest/.$base.tmp-$$" 2>/dev/null || continue
+        [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"
+        mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || continue
         dest_of[$aid]="$dest"
         root_of[$aid]="${root:-${cwd:-${src%/*}}}"
         [ "${root_of[$aid]:0:1}" = "/" ] || root_of[$aid]="${cwd}/${root_of[$aid]}"
