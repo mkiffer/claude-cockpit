@@ -1020,7 +1020,7 @@ private final class ViewerApp: NSObject, NSApplicationDelegate, NSWindowDelegate
                 return
             }
             guard parts.count >= 2, let p = Placement(rawValue: parts[1]) else {
-                finishRPC(clientFD, "ERR\tPLACE takes left, centre or right")
+                finishRPC(clientFD, "ERR\tPLACE takes left, centre, right or next")
                 return
             }
             place = p
