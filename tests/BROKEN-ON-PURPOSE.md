@@ -1080,10 +1080,18 @@ The six archive rows were run on 2026-12-12 from the working tree: **6 killed, 0
 |---|---|---|
 | `artifacts-test.sh` E, a second push inside the debounce window is held back | replace the debounce test with `true` (`archive-push-debounce`) | killed: `a second push went up inside the debounce window` |
 | `artifacts-test.sh` E, no push starts while another holds the push lock | replace `claude_lock ... artifact-push` with `:` (`archive-push-lock`) | killed: `a push started while another held the push lock` (the check holds a fresh lock by hand and sets the debounce to 0) |
+| `artifacts-test.sh` E, settings.json runs the archive at SessionEnd | delete the SessionEnd entry (`archive-session-end-registered`) | killed: `the archive is not registered on SessionEnd` |
+| `artifacts-test.sh` E, SessionEnd pushes without waiting out the debounce | the final push at SessionEnd without `now` (`archive-session-end-push`) | killed: `SessionEnd's push waited for the debounce` |
+| `artifacts-test.sh` E, SessionEnd pushes a held-back commit with nothing new | `session_push` that only exits (`archive-session-end-idle`) | killed: `SessionEnd with nothing new left a held-back commit unpushed`. The check first confirms the debounce really held the commit back, and fails on its own if not, so it cannot pass on a commit that was already up. |
 
-**Not yet confirmed on the Mac.** These two rows were run on 2026-12-12 in a Linux
+**Not yet confirmed on the Mac.** These rows were run on 2026-12-12 in a Linux
 stand-in that runs only rig E (GNU `timeout` for `gtimeout`, bash 5.2): **2 killed,
-0 not**, and the existing `archive-push` row still killed. The new check *once the
+0 not** for decision 34's two and **3 killed, 0 not** for decision 35's three, and
+the existing `archive-push` row still killed. *SessionEnd archives a publish that no
+Stop saw* has no row of its own: it is the same code path as every Stop, and what is
+new is the registration, which `archive-session-end-registered` breaks. The new check *once the
 window has passed, the next push carries every commit held back* has no row: the only
 thing it can lose is the push itself, which `archive-push` already breaks. Run
-`bash tests/mutation-test.sh archive-push-debounce archive-push-lock` on the Mac.
+`bash tests/mutation-test.sh archive-push-debounce archive-push-lock
+archive-session-end-registered archive-session-end-push archive-session-end-idle`
+on the Mac.

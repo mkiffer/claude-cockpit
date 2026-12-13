@@ -279,6 +279,16 @@ mut archive-push-debounce artifacts-test.sh claude/hooks/artifacts/claude-artifa
 mut archive-push-lock artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     'claude_lock "$CLAUDE_LOCKS_DIR/artifact-push" 90 || exit 0' ': || exit 0' \
     'a push started while another held the push lock'
+# The archive runs again at SessionEnd and pushes without the debounce (decision 35).
+mut archive-session-end-registered artifacts-test.sh claude/settings.json \
+    $'--session-end"\n          },\n          {\n            "type": "command",\n            "command": "/opt/homebrew/bin/bash ~/.claude/hooks/artifacts/claude-artifact-archive.sh"' '--session-end"' \
+    'the archive is not registered on SessionEnd'
+mut archive-session-end-push artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'if [ "$event" = SessionEnd ]; then archive_push now; else' 'if [ "$event" = SessionEnd ]; then archive_push; else' \
+    "SessionEnd's push waited for the debounce"
+mut archive-session-end-idle artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'session_push() { [ "$event" = SessionEnd ] && archive_push now; exit 0; }' 'session_push() { exit 0; }' \
+    'SessionEnd with nothing new left a held-back commit unpushed'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then
