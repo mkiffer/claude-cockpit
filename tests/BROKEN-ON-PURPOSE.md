@@ -1075,3 +1075,15 @@ The first nine artifact rows were run on 2026-12-06 from the uncommitted worktre
 | `artifacts-test.sh` E, a republish updates the same folder | append `$RANDOM` to the folder name (`archive-same-folder`) | killed: `a republish did not update the archived page in place` |
 
 The six archive rows were run on 2026-12-12 from the working tree: **6 killed, 0 not**.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` E, a second push inside the debounce window is held back | replace the debounce test with `true` (`archive-push-debounce`) | killed: `a second push went up inside the debounce window` |
+| `artifacts-test.sh` E, no push starts while another holds the push lock | replace `claude_lock ... artifact-push` with `:` (`archive-push-lock`) | killed: `a push started while another held the push lock` (the check holds a fresh lock by hand and sets the debounce to 0) |
+
+**Not yet confirmed on the Mac.** These two rows were run on 2026-12-12 in a Linux
+stand-in that runs only rig E (GNU `timeout` for `gtimeout`, bash 5.2): **2 killed,
+0 not**, and the existing `archive-push` row still killed. The new check *once the
+window has passed, the next push carries every commit held back* has no row: the only
+thing it can lose is the push itself, which `archive-push` already breaks. Run
+`bash tests/mutation-test.sh archive-push-debounce archive-push-lock` on the Mac.

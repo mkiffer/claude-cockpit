@@ -100,8 +100,13 @@ repo, commit it, push it, and list it for Alt v (decision 33).
   `INDEX.md` from every `meta.json` in one jq.
 - **Lists for Alt v:** `published<TAB><archived page><TAB>claude.ai  <title>` at the
   top of `.published`, replacing the page's older row. HTML pages only.
-- **Commits** the project folder and `INDEX.md` once, and if `origin` exists pushes
-  detached under a 60s timeout. A failed push goes up with the next one.
+- **Commits** the project folder and `INDEX.md` once.
+- **Pushes** (decision 34), if `origin` exists, detached under a 60s timeout: behind
+  the `artifact-push` lock, which exits rather than waits, and only when the last
+  attempt was `$CLAUDE_ARTIFACT_PUSH_EVERY` seconds ago or more (300 if unset). The
+  stamp, `~/.claude/status/artifacts/.push-stamp`, holds that attempt's time and the
+  commit last pushed; a HEAD already pushed starts nothing. A push held back or
+  failed goes up with a later one. A turn that published nothing does not push.
 - **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offset
   where it was, so the next turn redoes the work.
 

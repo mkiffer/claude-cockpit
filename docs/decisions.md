@@ -324,6 +324,23 @@ the offline viewer load one, decision 31).
   offers those as `published` rows after the repo's changed files. The viewer still
   runs offline, so a page that loads a library or a font from a CDN shows without it.
 
+**34. The archive pushes at most once every five minutes, one push at a time**
+(2026-12-12, from the review of decision 33). Every reply that published something
+started its own detached push, so a run of quick replies started a run of pushes,
+and nothing stopped two from overlapping on the same repo.
+
+- **Still a commit per reply.** Local commits are cheap and are the page's history;
+  only the network call is rationed.
+- **A lock, and a debounce.** The push takes the `artifact-push` lock, which exits
+  rather than waits (the house rule). It starts only if the last attempt was five
+  minutes ago or more (`CLAUDE_ARTIFACT_PUSH_EVERY`), counted from the attempt, not
+  the success, so a dead network costs one timed-out push every five minutes rather
+  than one a reply. A stamp file holds the attempt's time and the commit last pushed,
+  read with the builtin.
+- **What it costs:** a commit can sit unpushed until the next reply that publishes
+  after the window. A turn that published nothing still starts nothing (the perl
+  that reads the transcript is the whole cost), so it does not push either.
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

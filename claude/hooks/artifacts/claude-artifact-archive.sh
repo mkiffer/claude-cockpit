@@ -18,7 +18,9 @@
 #
 # The archive repo must already exist ($CLAUDE_ARTIFACT_ARCHIVE to move it); without
 # it this exits at once. The push is detached with a timeout, so a slow network never
-# holds up a reply; a failed push goes up with the next one.
+# holds up a reply; one runs at a time, and at most one starts every
+# $CLAUDE_ARTIFACT_PUSH_EVERY seconds (300). A push held back or failed goes up with
+# a later one (decision 34).
 
 set -u
 . "${BASH_SOURCE[0]%/*/*}/lib/claude-lib.sh"
@@ -31,6 +33,33 @@ if [ -z "${CLAUDE_JQ:-}" ]; then
     [ -x /opt/homebrew/bin/jq ] && CLAUDE_JQ=/opt/homebrew/bin/jq
 fi
 CLAUDE_PERL=/usr/bin/perl
+PUSH_EVERY="${CLAUDE_ARTIFACT_PUSH_EVERY:-300}"
+case "$PUSH_EVERY" in ''|*[!0-9]*) PUSH_EVERY=300 ;; esac
+
+# The push (decision 34). Detached under a timeout, so a slow network never holds up a
+# reply; behind its own lock, which exits rather than waits, so two replies in quick
+# succession never push at once; and at most one attempt every $PUSH_EVERY seconds,
+# so a run of replies that each publish makes one push, not one each. The stamp holds
+# the time of the last attempt and the commit last pushed, read with the builtin; a
+# HEAD already pushed starts nothing.
+archive_push() {
+    local stamp="$CLAUDE_STATUS_DIR/artifacts/.push-stamp" now tried=0 pushed="" head
+    "$CLAUDE_TIMEOUT" 3 git -C "$ARCHIVE" remote get-url origin >/dev/null 2>&1 || return 0
+    head=$("$CLAUDE_TIMEOUT" 3 git -C "$ARCHIVE" rev-parse -q --verify HEAD 2>/dev/null) || return 0
+    [ -r "$stamp" ] && { read -r tried pushed < "$stamp" || :; }
+    case "$tried" in ''|*[!0-9]*) tried=0 ;; esac
+    [ "$head" = "$pushed" ] && return 0
+    printf -v now '%(%s)T' -1
+    [ "$(( now - tried ))" -ge "$PUSH_EVERY" ] || return 0
+    (
+        # Not the hook: on its way out it must not free the hook's archive lock.
+        CLAUDE_LOCKS=() CLAUDE_RMFILES=()
+        claude_lock "$CLAUDE_LOCKS_DIR/artifact-push" 90 || exit 0
+        printf '%s %s\n' "$now" "$pushed" > "$stamp"
+        "$CLAUDE_TIMEOUT" 60 git -C "$ARCHIVE" push -q origin HEAD >/dev/null 2>&1 \
+            && printf '%s %s\n' "$now" "$head" > "$stamp"
+    ) </dev/null >/dev/null 2>&1 &
+}
 
 payload=$(cat)
 # Read with bash, not jq: this runs after every reply, and usually finds nothing.
@@ -205,7 +234,5 @@ summary="${summary//,/, }"
 "$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" commit -q -m "$project: $summary" \
     -m "Archived from session $sid." >/dev/null 2>&1 || exit 0
 
-if "$CLAUDE_TIMEOUT" 3 git -C "$ARCHIVE" remote get-url origin >/dev/null 2>&1; then
-    ( "$CLAUDE_TIMEOUT" 60 git -C "$ARCHIVE" push -q origin HEAD >/dev/null 2>&1 & ) 2>/dev/null
-fi
+archive_push
 exit 0

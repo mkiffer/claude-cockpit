@@ -272,6 +272,13 @@ mut archive-list-source artifacts-test.sh claude/hooks/artifacts/claude-artifact
 mut archive-same-folder artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     'dest="$ARCHIVE/$project/$name-$aid"' 'dest="$ARCHIVE/$project/$name-$aid-$RANDOM"' \
     'a republish did not update the archived page in place'
+# The push is locked and debounced (decision 34).
+mut archive-push-debounce artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '[ "$(( now - tried ))" -ge "$PUSH_EVERY" ]' 'true' \
+    'a second push went up inside the debounce window'
+mut archive-push-lock artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'claude_lock "$CLAUDE_LOCKS_DIR/artifact-push" 90 || exit 0' ': || exit 0' \
+    'a push started while another held the push lock'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

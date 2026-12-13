@@ -220,8 +220,10 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
 - [ ] Over **Jump Desktop from the iPad**: the Option chords above reach the viewer.
 - [ ] Decision 33, the archive. Ask Claude for a page it publishes as an artifact.
       When the reply ends, the page is in `~/projects/claude-artifacts/<project>/`,
-      `INDEX.md` lists it, and it is on GitHub (private). **`Alt v`** offers it as a
-      `claude.ai` row and opens it in the viewer, not the browser.
+      `INDEX.md` lists it, and it is on GitHub (private): at once if the archive's
+      last push was five minutes ago or more, else with the first push after that
+      (decision 34). **`Alt v`** offers it as a `claude.ai` row and opens it in the
+      viewer, not the browser.
 
 ## Round 4 — keys
 
