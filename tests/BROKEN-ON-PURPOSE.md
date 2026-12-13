@@ -1061,10 +1061,10 @@ anchor was checked to occur exactly once, and the rig was run over all of them:
 | `artifacts-test.sh` D, PLACE right docks over the right half | start the right frame at `anchor.minX` (`artifact-place-right`) | killed: `PLACE right did not dock over the right half` |
 | `artifacts-test.sh` D, PLACE centre floats inside the terminal window | make the centred frame the whole anchor (`artifact-place-centre`) | killed: `PLACE centre did not float inside the terminal window` |
 | `artifacts-test.sh` D, PLACE refuses an unknown placement | fall back to `.centre` on an unknown name (`artifact-place-refuse`) | killed: `PLACE accepted 'middle'` |
-| `artifacts-test.sh` D, one key moves the float round centred, left, right | `.right` stays `.right` in `Placement.next` (`artifact-place-next`) | **not yet run**: rig D needs WebKit, and this change was written away from the Mac. Run `bash tests/mutation-test.sh artifact-place-next` there and replace this cell with what it says. |
+| `artifacts-test.sh` D, one key moves the float round centred, left, right | `.right` stays `.right` in `Placement.next` (`artifact-place-next`) | killed: `PLACE next did not go round centred, left, right` |
 | `artifacts-test.sh` D, a hidden viewer quits once idle | multiply the idle limit by 1000 (`artifact-idle-exit`) | killed: `a hidden viewer was still running 6s after its 2s idle exit`. The check sends no `CLOSE` to that viewer, so nothing but the idle exit can end it inside the 6s. |
 
-The first nine artifact rows were run on 2026-12-06 from the uncommitted worktree, whose `settings.json` matches HEAD: **9 killed, 0 not**. The five placement and idle rows were run on 2026-12-12 from the working tree: **5 killed, 0 not**.
+The first nine artifact rows were run on 2026-12-06 from the uncommitted worktree, whose `settings.json` matches HEAD: **9 killed, 0 not**. The five placement and idle rows were run on 2026-12-12 from the working tree: **5 killed, 0 not**. The `artifact-place-next` row was run on 2026-12-13 on the Mac: **1 killed, 0 not**.
 
 | Check | Mutation (`mutation-test.sh` name) | Failure seen |
 |---|---|---|
