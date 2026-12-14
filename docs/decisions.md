@@ -381,11 +381,14 @@ the CDN keeping the file.
   points the page at the copy. The folder then works on its own, in the viewer or a
   browser, and git stores a library that several pages share once. Fetched only when
   a publish is archived, in one `curl`, ten files at most, under a timeout.
-- **A policy tag in the archived copy.** `default-src 'self' file: data: blob:` plus
+- **A policy tag in the archived copy.** `default-src file: data: blob:` plus
   inline code, with no form posts or `<base>`: in a browser, where nothing else stops
   it, the page can load nothing from the network. No policy stops a page navigating
   itself to a URL that carries data; the viewer's content rules do, a browser does
-  not.
+  not. **No `'self'`:** it was in the first version, and Safari matches it to every
+  origin on a page opened from `file:`, so in Safari the page reached the network
+  (measured 2026-12-15, `docs/macos-traps.md`). `file:` alone loads the page's
+  `vendor/` copies, in Safari and in the viewer.
 - **The archived copy is no longer byte for byte what was published**: the URLs and
   the tag differ. The claude.ai link in `meta.json` is the published version.
 - **Not covered:** a library that loads further files (a stylesheet's fonts, a

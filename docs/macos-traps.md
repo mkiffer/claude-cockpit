@@ -384,6 +384,28 @@ question away: the viewer places itself and a `manage=off` rule keeps yabai out.
   then no key reaches the key monitor. **`performClose` on it only beeps**, because
   it has no close button to press; `close()` does it.
 
+### Safari matches `'self'` to every origin on a `file:` page
+
+Measured 2026-12-15, macOS 27.2.1, Safari and the viewer's WKWebView, with a page
+opened from disk whose meta policy was the archive's (decision 36), a local copy of
+Chart.js under `vendor/`, a `fetch` to `https://example.com` and a script from
+jsDelivr. One probe page per policy:
+
+| `default-src` | Safari: fetch and CDN script |
+|---|---|
+| `'self' file: data: blob: 'unsafe-inline' 'unsafe-eval'` (the first version) | **both went through** |
+| `'self' 'unsafe-inline'` | **both went through** |
+| `file: 'unsafe-inline'` | both blocked |
+| `data: blob: 'unsafe-inline'` | both blocked |
+| `'unsafe-inline'` | both blocked |
+| `'none'` | the inline script and inline styles blocked too |
+
+So the meta policy is enforced on a `file:` page, and `'self'` is what opens it: on
+such a page Safari lets it match any origin. Without it, `file:` alone still loads
+the `vendor/` copy and the chart draws, in Safari and in the viewer. In the viewer
+the network lines passed either way, because its content rules block the network
+before the policy is consulted; **only a browser shows whether the policy works.**
+
 ### The socket
 
 The 104-byte `sun_path` limit in *Neovim, The socket* applies here too. nvim truncates

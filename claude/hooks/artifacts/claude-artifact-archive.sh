@@ -90,8 +90,10 @@ VENDOR_MAX=10   # new downloads per run, all in one curl
 # No network source at all: scripts, styles, fonts and images from the page's own
 # folder, data: and blob:, inline code (artifacts are mostly inline), and no form
 # posts or <base> rewrites. It does not stop a page navigating itself away, which no
-# policy can; the viewer's content rules do (decision 31).
-export CLAUDE_ARCHIVE_CSP="default-src 'self' file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'"
+# policy can; the viewer's content rules do (decision 31). Never 'self': Safari
+# matches it to every origin on a page opened from file:, so the page would reach the
+# network after all (docs/macos-traps.md). file: alone covers the page's folder.
+export CLAUDE_ARCHIVE_CSP="default-src file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'; base-uri 'none'"
 
 # <page file>. Fetches what the cache lacks (never at SessionEnd: its 1.5s budget),
 # copies what the cache has into the page's folder, and rewrites the page.

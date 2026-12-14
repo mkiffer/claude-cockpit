@@ -311,6 +311,9 @@ mut archive-csp-tag artifacts-test.sh claude/hooks/artifacts/claude-artifact-arc
 mut archive-csp-network artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     "file: data: blob: 'unsafe-inline' 'unsafe-eval'; form-action" "file: data: blob: https: 'unsafe-inline' 'unsafe-eval'; form-action" \
     "the archived page's policy allows a network source"
+mut archive-csp-self artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    "CSP=\"default-src file: data:" "CSP=\"default-src 'self' file: data:" \
+    "the archived page's policy names 'self'"
 mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     '        [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"' '        [[ $base == *.htm* ]] && archive_offline "$src"' \
     'the archive changed the published file'

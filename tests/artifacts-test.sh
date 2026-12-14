@@ -654,7 +654,9 @@ grep -qF "href=\"$UPK\"" "$CDIR/cdn.html" && [ ! -e "$CDIR/vendor/unpkg.com" ] \
 # The policy's content only: the tag's own name, http-equiv, says "http".
 csp=$(perl -0ne 'print $1 if m{<head><meta http-equiv="Content-Security-Policy" content="([^"]*)">}' "$CDIR/cdn.html")
 case "$csp" in
-    *"default-src 'self' file: data: blob:"*"form-action 'none'"*)
+    # First: with 'self' in it the next pattern misses too, and this is the real fault.
+    *"'self'"*) bad "the archived page's policy names 'self', which Safari matches to every origin on a file: page" "$csp" ;;
+    *"default-src file: data: blob:"*"form-action 'none'"*)
         case "$csp" in *http*) bad "the archived page's policy allows a network source" "$csp" ;;
                        *) ok "the archived page opens its <head> with a policy that allows no network source" ;; esac ;;
     *) bad "the archived page carries no policy blocking outside requests" "$(head -c 300 "$CDIR/cdn.html")" ;;
