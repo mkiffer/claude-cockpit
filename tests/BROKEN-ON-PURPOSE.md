@@ -1111,3 +1111,34 @@ archive-session-end-registered archive-session-end-push archive-session-end-idle
 archive-vendor-rewrite archive-vendor-hosts archive-vendor-exitcode archive-vendor-cache
 archive-csp-tag archive-csp-network archive-published-untouched archive-rename` on the
 Mac.
+---
+
+## 2026-12-15 — the archive reads the claude-artifacts MCP server (decision 41)
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` E, a publish_files page is archived with its files, slug and version | drop `publish_files` from the cheap filter (`archive-mcp-filter`) | killed: `a publish_files page was not archived as published` |
+| `artifacts-test.sh` E, a turn that only reads an MCP artifact starts no jq | loosen the filter to any `claude-artifacts__` name (`archive-mcp-filter-loose`) | killed: `a turn with no MCP publish ran jq` (the jq wrapper counts calls) |
+| `artifacts-test.sh` E, a publish_version page is archived from the call's content | the leading-object parse tries no prefix (`archive-mcp-leading-object`) | killed: `a publish_version page was not archived`. That turn's result is written as one text block with the prose glued to the object, as the server has done; the other turns use two blocks, as the transcripts show. A first version split on the first newline, which passed the two-block turns and would have missed the glued form |
+| `artifacts-test.sh` E, an MCP publish marked is_error is not archived | `select(true)` for the `is_error` gate (`archive-mcp-error-gate`) | killed: `an MCP publish marked is_error was archived`. The refused result deliberately carries an object with a link, or the url test would stop it on its own and this check could not fail |
+| `artifacts-test.sh` E, the publish_files page's other files are archived | tag MCP file records `X` (`archive-mcp-files`) | killed: `a publish_files page was not archived as published` |
+| `artifacts-test.sh` E, an MCP republish under a new title stays in its folder | skip the lookup of the artifact's existing folder (`archive-mcp-same-folder`) | killed: `an MCP republish did not land in the artifact's folder` |
+| `artifacts-test.sh` E, a publish_version page is archived | never extract the content (`archive-mcp-content`) | killed: `a publish_version page was not archived` |
+| `artifacts-test.sh` E, an edit_version on the archived version is replayed | join with the `old_text`, so an edit changes nothing (`archive-mcp-replay`) | killed: `an edit_version on the archived version was not replayed` |
+| the same | delete the kept page instead of keeping it (`archive-mcp-pristine`) | killed: same message |
+| `artifacts-test.sh` E, an edit on an unseen version keeps the older copy and says so | drop the `base_version` test (`archive-mcp-version-gate`) | killed: `an edit_version on an unseen version was replayed, or not recorded`. The check's edit applies cleanly as text, so only the version test stops it |
+| the same | no *(older copy)* mark in `INDEX.md` (`archive-mcp-older-label`) | killed: same message |
+
+`archive-published-untouched` and `archive-rename` were re-anchored: the copy moved
+into `keep_page`, where it returns rather than continues. Run on the Mac on 2026-12-15
+with every `archive-*` row: **31 killed, 0 not**.
+
+**The same day, from the user's first try:** Alt v could not open a published page.
+With two `published` rows Alt v went to the picker, whose Enter started the viewer
+inside the popup, and the popup's terminal hung it up when it closed. The check runs a
+real popup on a scratch server (client by `attach-client.exp`), starts a hidden viewer
+from it with `claude-artifact-open.sh`, and pings it after the popup has gone.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` D, a viewer started from inside a popup outlives it | start the viewer without the `setsid` wrapper (`artifact-popup-setsid`) | killed: `the viewer started from a popup died when the popup closed`. Before the fix, HEAD's open script gave the same failure by hand, and the socket was left behind, which is how a killed viewer differs from a closed one |

@@ -423,6 +423,56 @@ three places.
   still move the editor divider.
 - **`PLACE next`** over the socket is the same move, so rig D can drive it.
 
+**41. The archive reads the claude-artifacts MCP server too, and replays its edits
+only onto the version they were made to** (2026-12-15). Sessions here stopped having
+the built-in Artifact tool after 11 Dec and publish through the `claude-artifacts`
+MCP server instead, which the hook never matched: from 12 to 15 Dec nothing was
+archived, and Alt v's *published* group stayed empty
+(the evidence was in an uncommitted handoff note, `docs/handoff-mcp-archive.md`, removed
+once this was built).
+
+- **The Artifact path stays.** Whether that tool comes back is not ours to know, and
+  its checks still pass unchanged.
+- **The cheap filter gains three substrings**, `claude-artifacts__publish_files"`,
+  `…publish_version"` and `…edit_version"`, matched without the `mcp__<server>`
+  prefix, which a plugin can change. A read (`get_artifact`, `read_artifact`) does not
+  match and starts no jq. A line holding a tool list (a ToolSearch result) does
+  match and costs one jq that finds nothing. That is the same cost
+  `"name":"Artifact"` already had.
+- **A result counts if it is not `is_error` and opens with a JSON object whose `url`
+  is a claude.ai artifact link.** The object and its prose have been seen as two text
+  blocks and as one with a newline between them, so the hook takes the shortest prefix
+  ending in `}` that parses, which also covers no separator at all. A republish keeps
+  its URL (checked on 15 Dec), so the artifact id still names the folder.
+- **One folder per artifact, found by its id wherever it already is**, otherwise
+  `<project>/<title, slugged>-<id>/`. The page is always `index.html`, so a filename
+  would name nothing. A retitled republish stays in the folder it has.
+- **`publish_files`** copies the `index.html` entry's file, then each other entry at
+  its `as` path. `remove` deletes. **`publish_version`** writes the call's `content` out
+  as the page, extracted with one jq per call, only on a turn that has one.
+- **`edit_version` replays its edits, but only onto the version they were made to.**
+  The archived `index.html` has been rewritten for offline use (decision 36), so it
+  no longer holds the published text. The page as published is kept outside the
+  archive, in `~/.claude/status/artifacts/pristine/<id>/index.html`, together with the
+  version it is. An edit whose `base_version` matches that version is replayed (each
+  `old_text` exactly once, in order, as the server requires), and the result is
+  archived as a new copy. Any other edit (an unknown base, a page published before
+  this hook saw it, an edit that does not apply) is not guessed at: the folder keeps
+  the older copy, `meta.json`'s `version` moves on while `content_version` stays, and
+  `INDEX.md` marks the row *(older copy)*. The next full publish brings it back in step.
+  An edit with `path` is replayed onto that file in the folder, which is never
+  rewritten, under the same version test.
+- **Rather than fetching**, which a hook cannot do through MCP, and which SessionEnd's
+  1.5s would not allow anyway. **Rather than recording the version and skipping the
+  content**, because in practice an edit almost always follows a publish this session
+  just saw, so replaying makes it exact, and the version test means it cannot be
+  wrong without saying so.
+- **`meta.json` gains `slug`, `version` and `content_version`.** It is now merged
+  rather than rewritten, so an edit leaves the page's `source` and `published` alone.
+- **Not handled, and accepted:** `publish_files` with `mode: replace` leaves files the
+  call did not name in the folder. A republish that has a page replaces it, and stale
+  side files are harmless offline.
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

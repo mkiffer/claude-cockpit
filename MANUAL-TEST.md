@@ -236,6 +236,11 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
 - [ ] Decision 37. With an archived page open in the viewer and scrolled down, ask
       Claude to change it and republish. When the reply ends the viewer shows the new
       version, still scrolled where it was.
+- [ ] Decision 41, the MCP server. In a new session, ask Claude for a page published
+      with `publish_files`, then a small change made with `edit_version`. When each
+      reply ends the page is in `~/projects/claude-artifacts/<project>/<title>-<id>/`
+      as `index.html`, with the change, `INDEX.md` lists it once, and **`Alt v`** in that
+      pane offers it as a `claude.ai` row and opens the changed version.
 
 ## Round 4 — keys
 

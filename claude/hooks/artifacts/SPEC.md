@@ -3,7 +3,7 @@
 **Purpose.** Render HTML and SVG artifacts produced in a Claude Code session in a
 real interactive WebKit (`WKWebView`) Live-DOM window (`webview/claude-webview.swift`),
 discovering `.html`/`.svg` files in the repo, pages the session published with the
-Artifact tool (archived by a Stop hook, decision 33), and fenced ```` ```html ```` /
+Artifact tool or the MCP server (archived by a Stop hook, decisions 33 and 41), and fenced ```` ```html ```` /
 ```` ```svg ```` blocks from the session transcript, without any `PostToolUse` hook.
 
 The flow:
@@ -77,8 +77,9 @@ popup otherwise.
 
 ## claude-artifact-archive.sh (the Stop hook)
 
-**Supposed to:** keep every page published with the Artifact tool in the artifacts
-repo, commit it, push it, and list it for Alt v (decision 33).
+**Supposed to:** keep every page published with the Artifact tool or the
+`claude-artifacts` MCP server in the artifacts repo, commit it, push it, and list it
+for Alt v (decisions 33 and 41).
 
 - **Run as:** a `Stop` hook and a `SessionEnd` hook in `settings.json` (decision
   35), with the hook payload on stdin (`session_id`, `transcript_path`, `cwd`,
@@ -89,20 +90,48 @@ repo, commit it, push it, and list it for Alt v (decision 33).
   Without a `.git` there it exits at once.
 - **Reads only what is new:** a byte offset per session in
   `~/.claude/status/artifacts/<sid>/.archived-offset`; perl reads the complete lines
-  after it and writes them out only if they mention the Artifact tool. A transcript
+  after it and writes them out only if they contain `"name":"Artifact"` or one of
+  `claude-artifacts__publish_files"`, `claude-artifacts__publish_version"` and
+  `claude-artifacts__edit_version"` (plain substring tests; no jq otherwise). A transcript
   shorter than the offset is read again from the start.
 - **What counts:** an Artifact `publish` with a `.html`, `.htm` or `.md`
   `file_path`, no `asset` and no `type_url`, whose result says
   `Published … at https://claude.ai/…artifact/<id>`. Anything else, a refused publish
   included, is skipped, as is a publish whose file no longer exists.
+- **What counts, from the MCP server** (decision 41): a `tool_use` whose name ends
+  `claude-artifacts__publish_files`, `__publish_version` or `__edit_version`, whose
+  result is not `is_error` and opens with a JSON object (the shortest prefix ending
+  in `}` that parses) whose `url` is `https://claude.ai/…artifact/<id>`. `slug`,
+  `version` and `title` come from that object, `title` falling back to the call's.
+  - **Folder:** the existing `<archive>/*/*-<id>` if there is one, else
+    `<archive>/<project>/<title lowercased, non-alphanumerics as ->-<id>/`; the page is
+    always `index.html`.
+  - **`publish_files`:** the `files[]` entry with `as` `index.html` is the page (its
+    `path` relative to `cwd` if not absolute); every other entry is copied to its
+    `as` path, and each `remove[]` path is deleted. With no `index.html` entry, only
+    the files change.
+  - **`publish_version`:** `input.content` is written out as the page.
+  - **`edit_version`:** the page as last published is kept in
+    `~/.claude/status/artifacts/pristine/<id>/index.html` with its version in
+    `version` beside it. When `base_version` equals that version, the `edits` are
+    applied in order to it (or, with `path`, to that file in the folder), each
+    `old_text` required to occur exactly once, and the result is archived. Otherwise,
+    or if any edit does not apply, the archived files are left as they are and only
+    `meta.json`'s `url`, `slug` and `version` change.
+  - **In step:** after a full page, or files or an edit applied to the kept version,
+    `pristine/<id>/version` holds the new version. After anything else it is
+    deleted, so no later edit is replayed onto a page that is behind.
 - **Writes:** `<archive>/<project>/<page name>-<id>/<page>`, made as
   `.<page>.tmp-<pid>` beside it and renamed over it, never written in place, so a
   viewer showing the page reloads it (decision 37); each `files` entry
   whose source is a path (relative ones against `root`, else the session's `cwd`;
   `null` removes it; no path may climb out of the folder), and `meta.json` (`title`
   from the page's `<title>`, `url`, `page`, `published`, `project`, `session`,
-  `source`). `<project>` is the basename of `cwd`'s git top level. Then rebuilds
-  `INDEX.md` from every `meta.json` in one jq.
+  `source`; from the MCP server also `slug`, `version` and `content_version`, the
+  version the archived files are). `meta.json` is merged, not rewritten: fields not
+  given are kept, and an empty one is removed. `<project>` is the basename of `cwd`'s
+  git top level. Then rebuilds `INDEX.md` from every `meta.json` in one jq, marking a
+  row *(older copy)* when `version` and `content_version` differ.
 - **Makes an HTML page work offline, and stay offline** (decision 36), in the
   archived copy only; the published file is not touched:
   - each quoted `https://` URL on `cdn.jsdelivr.net`, `cdnjs.cloudflare.com` or
@@ -120,7 +149,8 @@ repo, commit it, push it, and list it for Alt v (decision 33).
     they are, and the policy blocks them.
 - **Lists for Alt v:** `published<TAB><archived page><TAB>claude.ai  <title>` at the
   top of `.published`, replacing the page's older row. HTML pages only.
-- **Commits** the project folder and `INDEX.md` once.
+- **Commits** the folders it changed and `INDEX.md` once, each page's title named
+  once in the message.
 - **Pushes** (decision 34), if `origin` exists, detached under a 60s timeout: behind
   the `artifact-push` lock, which exits rather than waits, and only when the last
   attempt was `$CLAUDE_ARTIFACT_PUSH_EVERY` seconds ago or more (300 if unset). The
@@ -151,7 +181,9 @@ window with `delta`, sourcing `lib/claude-theme.sh` so no literal hexes live her
   `CLAUDE_WEBVIEW_SOCK`), refused if over 103 bytes (`sun_path` limit on macOS).
 - **Live server (`--ping` exits 0):** sends `OPEN` over the socket in one call.
 - **No server:** builds `claude-webview` if needed (`claude-webview-build.sh`),
-  starts it detached on `--listen <sock>`, and waits up to 2s for `--ping`.
+  starts it detached on `--listen <sock>`, in a session of its own (`setsid` through
+  perl), so a viewer started from the picker popup outlives the popup
+  (`docs/macos-traps.md`, *Popups*), and waits up to 2s for `--ping`.
 - **`CLAUDE_WEBVIEW_ALLOW_EVAL=1`:** adds `--allow-eval` when it starts a viewer. Only
   `tests/artifacts-test.sh` sets it; a viewer started by Alt v refuses `EVAL`.
 - **`CLAUDE_WEBVIEW_HEADLESS=1`:** starts the viewer `--hidden` with `--idle-exit`

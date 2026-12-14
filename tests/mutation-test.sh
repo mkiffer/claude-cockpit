@@ -315,11 +315,11 @@ mut archive-csp-self artifacts-test.sh claude/hooks/artifacts/claude-artifact-ar
     "CSP=\"default-src file: data:" "CSP=\"default-src 'self' file: data:" \
     "the archived page's policy names 'self'"
 mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
-    '        [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"' '        [[ $base == *.htm* ]] && archive_offline "$src"' \
+    '    [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"' '    [[ $base == *.htm* ]] && archive_offline "$src"' \
     'the archive changed the published file'
 # A republish replaces the archived page by rename, which the viewer reloads on (37).
 mut archive-rename artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
-    '        mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || continue' '        cat "$dest/.$base.tmp-$$" > "$dest/$base" 2>/dev/null || continue' \
+    '    mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || return 1' '    cat "$dest/.$base.tmp-$$" > "$dest/$base" 2>/dev/null || return 1' \
     'a republish wrote the archived page in place, which the viewer misses'
 
 # --- which to run ------------------------------------------------------------------
@@ -339,6 +339,44 @@ else
         [ -n "$hit" ] || { printf 'no mutation named %s (--list)\n' "$want" >&2; exit 2; }
     done
 fi
+# Pages published through the claude-artifacts MCP server are archived too (41).
+mut archive-mcp-filter artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'q(claude-artifacts__publish_files"),' 'q(claude-artifacts__nothing"),' \
+    'a publish_files page was not archived as published'
+mut archive-mcp-filter-loose artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'q(claude-artifacts__publish_files"),' 'q(claude-artifacts__),' \
+    'a turn with no MCP publish ran jq'
+mut archive-mcp-leading-object artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'first(range(1; $parts | length)' 'first(range(1; 1)' \
+    'a publish_version page was not archived'
+mut archive-mcp-error-gate artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '      | select($r.failed | not)' '      | select(true)' \
+    'an MCP publish marked is_error was archived'
+mut archive-mcp-files artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '["F", $m.aid, .as, .path]' '["X", $m.aid, .as, .path]' \
+    'a publish_files page was not archived as published'
+mut archive-mcp-same-folder artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'for found in "$ARCHIVE"/*/*-"$aid"; do [ -d "$found" ] && dest="$found"; done' ':' \
+    "an MCP republish did not land in the artifact's folder"
+mut archive-mcp-content artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'call_content "$tid" "$keep/.page-$$" && new_page=' 'false && new_page=' \
+    'a publish_version page was not archived'
+mut archive-mcp-replay artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'join($e.new_text | if' 'join($e.old_text | if' \
+    'an edit_version on the archived version was not replayed'
+mut archive-mcp-pristine artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'mv -f "$new_page" "$keep/index.html" 2>/dev/null' 'rm -f "$new_page" 2>/dev/null' \
+    'an edit_version on the archived version was not replayed'
+mut archive-mcp-version-gate artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'if [ -z "$known" ] || [ "$known" != "$based_on" ]; then' 'if [ -z "$known" ]; then' \
+    'an edit_version on an unseen version was replayed, or not recorded'
+mut archive-mcp-older-label artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    'then " (older copy)" else' 'then "" else' \
+    'an edit_version on an unseen version was replayed, or not recorded'
+# A viewer started from the picker popup outlives the popup (2026-12-15).
+mut artifact-popup-setsid artifacts-test.sh claude/hooks/artifacts/claude-artifact-open.sh \
+    $'        /usr/bin/perl -MPOSIX -e \'POSIX::setsid(); exec { $ARGV[0] } @ARGV or exit 127\' -- \\\n' '' \
+    'the viewer started from a popup died when the popup closed'
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

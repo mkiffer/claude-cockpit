@@ -91,8 +91,14 @@ claude_artifact_open() {
     # EVAL runs any script sent over the socket; only the test rig turns it on (decision 31).
     [ -n "${CLAUDE_WEBVIEW_ALLOW_EVAL:-}" ] && extra_flags+=(--allow-eval)
 
+    # In a session of its own, through perl because macOS has no setsid(1). Started
+    # from the picker popup (Enter), the viewer otherwise shares the popup's terminal,
+    # and the SIGHUP that terminal sends when the popup closes kills it a moment after
+    # it opened (docs/macos-traps.md). disown alone does not help: the signal comes
+    # from the terminal, not from the shell.
     {
-        "$CLAUDE_WEBVIEW_BIN" \
+        /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or exit 127' -- \
+            "$CLAUDE_WEBVIEW_BIN" \
             --listen "$sock" \
             --theme "$CLAUDE_HOOKS/lib/claude-theme.sh" \
             --hooks "$CLAUDE_HOOKS" \

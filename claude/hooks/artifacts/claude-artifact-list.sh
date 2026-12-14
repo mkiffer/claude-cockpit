@@ -6,7 +6,7 @@
 # Four groups, in priority order:
 #   1. changed     modified or untracked *.html / *.htm / *.svg in <repo>
 #                  (tracked edits first, then untracked; git -z keeps spaces unquoted)
-#   2. published   pages this session published with the Artifact tool, as archived
+#   2. published   pages this session published (Artifact tool or MCP), as archived
 #                  by claude-artifact-archive.sh (decision 33), newest first
 #   3. transcript  fenced ```html / ```svg blocks in <transcript>, newest block first,
 #                  materialised under ~/.claude/status/artifacts/<sid>/ and cached by

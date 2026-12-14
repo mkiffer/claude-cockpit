@@ -177,6 +177,18 @@ written through.
   `-w 80 -h 49` gives a 78x47 terminal, and `-w 100% -h 100%` on a 200x50 client gives
   198x48. A popup taller than the client is refused (`height too large`), so pane
   height + 2 is not available for a full-height pane.
+- **What a popup starts dies with it, unless it leaves the popup's terminal.**
+  Measured 2026-12-15 on a scratch server with a client attached by `expect`: a child
+  started in the background from a popup's command, `disown`ed, receives **SIGHUP**
+  (then TERM) when the popup closes, because it still has the popup's pty as its
+  controlling terminal. `disown` only stops the *shell* from passing on a hangup; this
+  one comes from the terminal. A child that has called `setsid()` has no controlling
+  terminal and receives nothing. macOS has no `setsid(1)`, so it is
+  `/usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec ...'`. This is what made the
+  picker's Enter open the viewer for a moment and lose it, leaving its socket behind:
+  a viewer killed by a signal never removes it, while every clean exit does.
+  `claude-artifact-open.sh` starts the viewer that way now. A binding run with
+  `run-shell -b` (Alt v with one artifact) was never affected.
 
 **Alt d follows the centre line for free.** `claude-diff-popup.sh` reads the
 conversation pane's geometry with one `display -p` and passes integers; Alt d is

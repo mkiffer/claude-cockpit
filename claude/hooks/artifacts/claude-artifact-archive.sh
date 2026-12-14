@@ -2,12 +2,15 @@
 # The Stop hook that keeps every published artifact (decision 33), run again at
 # SessionEnd to catch what the last Stop missed (decision 35). Reads the part of
 # the transcript it has not read yet, finds each page published with the Artifact
-# tool, and copies it into the artifacts repo, then commits and pushes.
+# tool or the claude-artifacts MCP server (decision 41), and copies it into the
+# artifacts repo, then commits and pushes.
 #
 #   ~/projects/claude-artifacts/<project>/<page name>-<artifact id>/
 #       <page>.html            the published file, as it is on disk at the turn's end
+#                              (index.html for an MCP publish)
 #       <published paths>      the publish's `files`, at the paths the page asks for
-#       meta.json              title, claude.ai link, session, source path, time
+#       meta.json              title, claude.ai link, session, source path, time;
+#                              for an MCP page also slug, version, content_version
 #   ~/projects/claude-artifacts/INDEX.md   every page, newest first
 #
 # An archived HTML page is made to work offline and to stay offline wherever it is
@@ -20,8 +23,13 @@
 # ~/.claude/status/artifacts/<session>/.published, so the viewer opens the archived
 # copy, which outlives the scratchpad it was written in.
 #
+# An MCP edit_version carries only the edits, so the page as published is kept outside
+# the archive, in ~/.claude/status/artifacts/pristine/<artifact id>/ with the version it
+# is, and the edits are replayed on it when the edit's base_version matches. When they
+# cannot be, the archive keeps the older copy and says so (decision 41).
+#
 # A Stop hook, not PostToolUse: tool-use hooks are banned here (CLAUDE.md). Costs one
-# perl per turn when no Artifact call is new; jq and git run only when one is.
+# perl per turn when no publish call is new; jq and git run only when one is.
 #
 # The archive repo must already exist ($CLAUDE_ARTIFACT_ARCHIVE to move it); without
 # it this exits at once. The push is detached with a timeout, so a slow network never
@@ -178,7 +186,11 @@ case "$offset" in ''|*[!0-9]*) offset=0 ;; esac
 chunk="$state_dir/.archive-chunk-$$"
 claude_rm_on_exit "$chunk"
 # Complete lines after the offset; the new offset goes to fd 3. The chunk is written
-# only if it mentions the Artifact tool, so most turns end here. A transcript shorter
+# only if it names the Artifact tool or one of the MCP server's three publishing
+# tools, so most turns end here. Plain substring tests: the MCP names are matched
+# without their "mcp__<server>" prefix, which a plugin can change. A turn whose lines
+# carry a tool list (a ToolSearch result) passes too, and costs one jq that finds
+# nothing. A transcript shorter
 # than the offset was replaced, and is read again from the start.
 new_offset=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_PERL" -e '
     my ($path, $off, $out) = @ARGV;
@@ -188,7 +200,8 @@ new_offset=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_PERL" -e '
     local $/; my $d = <$f>; $d = "" unless defined $d;
     my $n = rindex($d, "\n") + 1;
     $d = substr($d, 0, $n);
-    if (index($d, q("name":"Artifact")) >= 0) {
+    if (grep { index($d, $_) >= 0 } q("name":"Artifact"), q(claude-artifacts__publish_files"),
+            q(claude-artifacts__publish_version"), q(claude-artifacts__edit_version")) {
         open(my $o, ">", $out) or exit 1; print $o $d; close $o;
     }
     print $off + $n;
@@ -200,27 +213,42 @@ if [ ! -s "$chunk" ]; then
     session_push
 fi
 
-# Each successful file publish, paired with its result by tool_use id, in fields
-# split by the unit separator (0x1f). Not TAB: TAB is IFS whitespace, so `read`
-# folds an empty field (no `root`, a removal) into its neighbour and shifts the rest.
-#   P <id> <url> <file_path> <root> <time>
+# Each successful publish, paired with its result by tool_use id, in fields split by
+# the unit separator (0x1f). Not TAB: TAB is IFS whitespace, so `read` folds an empty
+# field (no `root`, a removal) into its neighbour and shifts the rest.
+#   P <id> <url> <file_path> <root> <time>                       the Artifact tool
+#   M <id> <url> <tool> <tool_use id> <slug> <version> <title> <time> <base_version> <arg>
+#                                                                 the MCP server: <arg> is
+#     the page's source for publish_files (empty if it names no index.html), nothing for
+#     publish_version, and the file edited for edit_version
 #   F <id> <published path> <source path, empty to remove>
-# A publish whose result does not say "Published ... at <url>" failed, and is skipped.
+# An Artifact publish whose result does not say "Published ... at <url>" failed, and is
+# skipped. An MCP result is a JSON object first and prose after it; one marked
+# is_error, or whose leading object has no claude.ai url, failed, and is skipped.
 records=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_JQ" -n -R -r '
+    # The shortest prefix ending in "}" that parses: the server has written the object
+    # and the prose after it as two blocks, as one with a newline, and as one without.
+    def leading_object: . as $text | try fromjson catch
+        (($text | split("}")) as $parts
+         | first(range(1; $parts | length) | ($parts[0:.] | join("}")) + "}" | try fromjson catch empty)
+           // null);
+    def field: tostring | gsub("[\u001f\r\n]"; " ");
     [inputs | fromjson? // empty] as $rows
     | ([$rows[] | select(.type == "user") | .message.content[]?
         | select(type == "object" and .type == "tool_result")
         | {key: .tool_use_id,
-           value: (.content | if type == "array" then (map(.text? // "") | join("\n"))
-                              else (. // "" | tostring) end)}]
+           value: {failed: (.is_error == true),
+                   text: (.content | if type == "array" then (map(.text? // "") | join("\n"))
+                                     else (. // "" | tostring) end)}}]
        | from_entries) as $results
     | $rows[] | select(.type == "assistant") | (.timestamp // "") as $ts
     | .message.content[]?
-    | select(type == "object" and .type == "tool_use" and .name == "Artifact")
-    | .input as $in
-    | select((($in.action // "publish") == "publish") and ($in.asset | not)
+    | select(type == "object" and .type == "tool_use")
+    | .input as $in | .id as $tid
+    | if .name == "Artifact" then
+    select((($in.action // "publish") == "publish") and ($in.asset | not)
              and ($in.type_url | not) and (($in.file_path // "") | test("\\.(html?|md)$")))
-    | (($results[.id] // "")
+    | (($results[.id].text // "")
        | capture("Published .* at (?<url>https://claude\\.ai/[^ ]*artifact/(?<aid>[A-Za-z0-9_-]+))")
        // null) as $m
     | select($m != null)
@@ -231,6 +259,26 @@ records=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_JQ" -n -R -r '
                     elif . == null then ""
                     else empty end) as $src
         | ["F", $m.aid, .key, $src] | join("\u001f") )
+    else
+      (.name | capture("^mcp__.*claude-artifacts__(?<t>publish_files|publish_version|edit_version)$")) as $k
+      | ($results[$tid] // {failed: true}) as $r
+      | select($r.failed | not)
+      | ($r.text | leading_object) as $o
+      | select($o | type == "object")
+      | (($o.url // "") | tostring
+         | capture("^(?<url>https://claude\\.ai/[^ ]*artifact/(?<aid>[A-Za-z0-9_-]+))$")) as $m
+      | ($in.files | if type == "array" then [.[] | select(type == "object")] else [] end) as $files
+      | ( if $k.t == "publish_files" then (first($files[] | select(.as == "index.html") | .path) // "")
+          elif $k.t == "edit_version" then ($in.path // "index.html")
+          else "" end ) as $arg
+      | (["M", $m.aid, $m.url, $k.t, $tid, ($o.slug // $in.slug // ""), ($o.version // ""),
+          ($o.title // $in.title // ""), $ts, ($in.base_version // ""), $arg] | map(field) | join("\u001f")),
+        ( select($k.t == "publish_files")
+          | ($files[] | select(.as != "index.html" and (.as | type) == "string" and (.path | type) == "string")
+             | ["F", $m.aid, .as, .path] | map(field) | join("\u001f")),
+            ($in.remove | if type == "array" then .[] else empty end | select(type == "string")
+             | ["F", $m.aid, ., ""] | map(field) | join("\u001f")) )
+    end
 ' < "$chunk")
 
 project=""
@@ -245,10 +293,87 @@ project="${project//[^a-zA-Z0-9._-]/_}"
 # Paths inside an artifact's folder: relative, and never climbing out of it.
 _safe_rel() { case "/$1/" in */../*|//*) return 1 ;; esac; [ -n "$1" ] && [ "${1:0:1}" != "/" ]; }
 
-declare -A dest_of=() root_of=()
+declare -A dest_of=() root_of=() touched=()
 titles=()
 rows_file="$state_dir/.published"
-while IFS=$'\x1f' read -r kind aid a b c d; do
+PRISTINE="$CLAUDE_STATUS_DIR/artifacts/pristine"
+
+# <folder> <source> <page file> <title, or empty for the page's own> <fallback title>.
+# Copies the page in, makes it work offline, lists it for Alt v; sets $kept_title.
+keep_page() {
+    local dest="$1" src="$2" base="$3" head=""
+    kept_title="$4"
+    mkdir -p "$dest" 2>/dev/null || return 1
+    # Made beside the page and renamed over it, never written in place: the
+    # viewer watches the page's folder, sees the rename, and reloads where it was
+    # scrolled to (decision 37). A write in place it would miss.
+    claude_rm_on_exit "$dest/.$base.tmp-$$"
+    cp -f "$src" "$dest/.$base.tmp-$$" 2>/dev/null || return 1
+    [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"
+    mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || return 1
+    touched[${dest#"$ARCHIVE"/}]=1
+
+    if [ -z "$kept_title" ] && [[ $base == *.htm* ]]; then
+        IFS= read -r -d '' -n 8192 head < "$dest/$base" || :
+        [[ $head =~ \<title[^\>]*\>([^\<]*)\</title\> ]] && kept_title="${BASH_REMATCH[1]}"
+    fi
+    [ -n "$kept_title" ] || kept_title="$5"
+    titles+=("$kept_title")
+
+    # Alt v's list for this session: newest first, one row per page.
+    if [[ $base == *.htm* ]]; then
+        local row="published"$'\t'"$dest/$base"$'\t'"claude.ai  $kept_title" old
+        {
+            printf '%s\n' "$row"
+            if [ -r "$rows_file" ]; then
+                while IFS= read -r old; do
+                    [[ $old == "published"$'\t'"$dest/$base"$'\t'* ]] || printf '%s\n' "$old"
+                done < "$rows_file"
+            fi
+        } > "$rows_file.tmp-$$"
+        mv -f "$rows_file.tmp-$$" "$rows_file"
+    fi
+}
+
+# <folder> then jq --arg pairs: sets those fields of meta.json and keeps the rest. An
+# empty value removes its field.
+write_meta() {
+    local dest="$1" old='{}'
+    shift
+    [ -r "$dest/meta.json" ] && old=$(<"$dest/meta.json")
+    "$CLAUDE_TIMEOUT" 3 "$CLAUDE_JQ" -n --arg old_meta "$old" "$@" '
+        ($old_meta | try fromjson catch {} | if type == "object" then . else {} end)
+        + ($ARGS.named | del(.old_meta)) | with_entries(select(.value != ""))
+    ' > "$dest/.meta.json-$$" 2>/dev/null && mv -f "$dest/.meta.json-$$" "$dest/meta.json"
+    rm -f "$dest/.meta.json-$$" 2>/dev/null
+    touched[${dest#"$ARCHIVE"/}]=1
+}
+
+# <tool_use id> <out>: the page a publish_version sent, written out whole.
+call_content() {
+    "$CLAUDE_TIMEOUT" 10 "$CLAUDE_JQ" -n -R -j --arg id "$1" '
+        (first(inputs | fromjson? // empty | select(.type == "assistant") | .message.content[]?
+               | select(type == "object" and .type == "tool_use" and .id == $id)) // error("no call"))
+        | .input.content | if type == "string" then . else error("no content") end
+    ' < "$chunk" > "$2" 2>/dev/null
+}
+
+# <tool_use id> <before> <after>: an edit_version's edits replayed in order. Fails, as
+# the server would have, if an old_text is not in the page exactly once.
+replay_edits() {
+    "$CLAUDE_TIMEOUT" 10 "$CLAUDE_JQ" -n -R -j --arg id "$1" --rawfile page "$2" '
+        (first(inputs | fromjson? // empty | select(.type == "assistant") | .message.content[]?
+               | select(type == "object" and .type == "tool_use" and .id == $id)) // error("no call"))
+        | .input.edits | if type == "array" and length > 0 then . else error("no edits") end
+        | reduce .[] as $e ($page;
+            if ($e.old_text | type) == "string" and ($e.old_text | length) > 0
+               and (indices($e.old_text) | length) == 1
+            then split($e.old_text) | join($e.new_text | if type == "string" then . else error("bad new_text") end)
+            else error("edit does not apply") end)
+    ' < "$chunk" > "$3" 2>/dev/null
+}
+
+while IFS=$'\x1f' read -r kind aid a b c d e f g h i; do
     case "$kind" in
     P)
         url="$a" src="$b" root="$c" when="$d"
@@ -257,46 +382,95 @@ while IFS=$'\x1f' read -r kind aid a b c d; do
         name="${base%.*}"
         name="${name//[^a-zA-Z0-9._-]/_}"
         dest="$ARCHIVE/$project/$name-$aid"
-        mkdir -p "$dest" 2>/dev/null || continue
-        # Made beside the page and renamed over it, never written in place: the
-        # viewer watches the page's folder, sees the rename, and reloads where it was
-        # scrolled to (decision 37). A write in place it would miss.
-        claude_rm_on_exit "$dest/.$base.tmp-$$"
-        cp -f "$src" "$dest/.$base.tmp-$$" 2>/dev/null || continue
-        [[ $base == *.htm* ]] && archive_offline "$dest/.$base.tmp-$$"
-        mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || continue
+        keep_page "$dest" "$src" "$base" "" "$name" || continue
         dest_of[$aid]="$dest"
         root_of[$aid]="${root:-${cwd:-${src%/*}}}"
         [ "${root_of[$aid]:0:1}" = "/" ] || root_of[$aid]="${cwd}/${root_of[$aid]}"
-
-        title=""
-        if [[ $base == *.htm* ]]; then
-            IFS= read -r -d '' -n 8192 head < "$dest/$base" || :
-            [[ $head =~ \<title[^\>]*\>([^\<]*)\</title\> ]] && title="${BASH_REMATCH[1]}"
-        fi
-        [ -n "$title" ] || title="$name"
-        titles+=("$title")
-
-        "$CLAUDE_TIMEOUT" 3 "$CLAUDE_JQ" -n --arg title "$title" --arg url "$url" \
+        write_meta "$dest" --arg title "$kept_title" --arg url "$url" \
             --arg page "$base" --arg session "$sid" --arg project "$project" \
-            --arg source "$src" --arg published "$when" \
-            '{title: $title, url: $url, page: $page, published: $published,
-              project: $project, session: $session, source: $source}' \
-            > "$dest/meta.json" 2>/dev/null
+            --arg source "$src" --arg published "$when"
+        ;;
+    M)
+        # The MCP server (decision 41). Every page is index.html; the folder is the
+        # one this artifact already has, wherever it is, or a new one named for its title.
+        url="$a" tool="$b" tid="$c" slug="$d" version="$e" title="$f" when="$g" based_on="$h" arg="$i"
+        keep="$PRISTINE/$aid"
+        dest=""
+        for found in "$ARCHIVE"/*/*-"$aid"; do [ -d "$found" ] && dest="$found"; done
+        known=""
+        [ -r "$keep/version" ] && { IFS= read -r known < "$keep/version" || :; }
+        in_step=""                  # the archive matches $version after this call
+        new_page=""                 # a new index.html, as published, to keep
+        mkdir -p "$keep" 2>/dev/null || continue
+        claude_rm_on_exit "$keep/.page-$$"
+        case "$tool" in
+        publish_files)
+            if [ -n "$arg" ]; then
+                [ "${arg:0:1}" = "/" ] || arg="$cwd/$arg"
+                [ -f "$arg" ] || continue   # the scratchpad was cleared: nothing to keep
+                cp -f "$arg" "$keep/.page-$$" 2>/dev/null && new_page="$keep/.page-$$"
+            elif [ -n "$dest" ] && [ -n "$known" ] && [ "$known" = "$based_on" ]; then
+                in_step=1                   # files only, onto the copy this archive has
+            fi
+            ;;
+        publish_version)
+            call_content "$tid" "$keep/.page-$$" && new_page="$keep/.page-$$"
+            ;;
+        edit_version)
+            if [ -z "$known" ] || [ "$known" != "$based_on" ]; then
+                :                           # not the version these edits were made to
+            elif [ "$arg" = index.html ]; then
+                [ -f "$keep/index.html" ] && replay_edits "$tid" "$keep/index.html" "$keep/.page-$$" \
+                    && new_page="$keep/.page-$$"
+            elif [ -n "$dest" ] && _safe_rel "$arg" && [ -f "$dest/$arg" ]; then
+                claude_rm_on_exit "$dest/.edit-$$"
+                replay_edits "$tid" "$dest/$arg" "$dest/.edit-$$" \
+                    && mv -f "$dest/.edit-$$" "$dest/$arg" 2>/dev/null && in_step=1
+                rm -f "$dest/.edit-$$" 2>/dev/null
+            fi
+            ;;
+        esac
 
-        # Alt v's list for this session: newest first, one row per page.
-        if [[ $base == *.htm* ]]; then
-            row="published"$'\t'"$dest/$base"$'\t'"claude.ai  $title"
-            {
-                printf '%s\n' "$row"
-                if [ -r "$rows_file" ]; then
-                    while IFS= read -r old; do
-                        [[ $old == "published"$'\t'"$dest/$base"$'\t'* ]] || printf '%s\n' "$old"
-                    done < "$rows_file"
-                fi
-            } > "$rows_file.tmp-$$"
-            mv -f "$rows_file.tmp-$$" "$rows_file"
+        if [ -n "$new_page" ]; then
+            if [ -z "$dest" ]; then
+                name="${title,,}"
+                name="${name//[^a-z0-9]/-}"
+                while [[ $name == *--* ]]; do name="${name//--/-}"; done
+                name="${name#-}"; name="${name:0:48}"; name="${name%-}"
+                dest="$ARCHIVE/$project/${name:-page}-$aid"
+            fi
+            keep_page "$dest" "$new_page" index.html "$title" page || continue
+            mv -f "$new_page" "$keep/index.html" 2>/dev/null
+            in_step=1
+            source=""
+            [ "$tool" = publish_files ] && source="$arg"
+            p="${dest%/*}"
+            write_meta "$dest" --arg title "$kept_title" --arg url "$url" --arg page index.html \
+                --arg session "$sid" --arg project "${p##*/}" --arg source "$source" \
+                --arg published "$when" --arg slug "$slug" --arg version "$version" \
+                --arg content_version "$version"
+        elif [ -n "$dest" ]; then
+            # Files only, or an edit: the page stays as it was. In step, it is this
+            # version; not, the folder keeps the older copy and meta.json says which.
+            titles+=("${title:-${dest##*/}}")
+            if [ -n "$in_step" ]; then
+                write_meta "$dest" --arg url "$url" --arg session "$sid" --arg published "$when" \
+                    --arg slug "$slug" --arg version "$version" --arg content_version "$version"
+            else
+                write_meta "$dest" --arg url "$url" --arg slug "$slug" --arg version "$version"
+            fi
         fi
+        rm -f "$keep/.page-$$" 2>/dev/null
+        # The version the kept page is, so the next edit can be checked against it.
+        # Out of step, or with no version to give, there is nothing to replay onto.
+        if [ -n "$in_step" ] && [ -n "$version" ]; then
+            printf '%s\n' "$version" > "$keep/version"
+        else
+            rm -f "$keep/version" 2>/dev/null
+        fi
+        [ -n "$dest" ] || continue
+        dest_of[$aid]="$dest"
+        root_of[$aid]="$cwd"
         ;;
     F)
         dest="${dest_of[$aid]:-}" rel="$a" src="$b"
@@ -320,17 +494,21 @@ printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
     def cell: tostring | gsub("\\|"; "\\|") | gsub("[\r\n]+"; " ");
     [inputs as $m | $m + {dir: (input_filename | ltrimstr($root) | sub("/meta\\.json$"; ""))}]
     | "# Artifacts\n",
-      "Every page published with the Artifact tool, newest first. Written by",
+      "Every published page, newest first. Written by",
       "claude-cockpit'"'"'s `claude-artifact-archive.sh` (its decision 33).\n",
       "| Published (UTC) | Project | Page | claude.ai |", "|---|---|---|---|",
       (sort_by(.published) | reverse | .[]
-       | "| \(.published[0:16] | sub("T"; " ")) | \(.project | cell) | [\(.title | cell)](\(.dir)/\(.page)) | [link](\(.url)) |")
+       | "| \(.published[0:16] | sub("T"; " ")) | \(.project | cell) | [\(.title | cell)](\(.dir)/\(.page))\(if (.version // "") != (.content_version // .version // "") then " (older copy)" else "" end) | [link](\(.url)) |")
 ' "$ARCHIVE"/*/*/meta.json > "$ARCHIVE/INDEX.md" 2>/dev/null
 
-summary=$(IFS=,; printf '%s' "${titles[*]}")
+# Each title once: a publish and an edit of the same page in one reply are one page.
+declare -A seen_title=()
+named=()
+for t in "${titles[@]}"; do [ -n "${seen_title[$t]:-}" ] || { seen_title[$t]=1; named+=("$t"); }; done
+summary=$(IFS=,; printf '%s' "${named[*]}")
 summary="${summary//,/, }"
 [ "${#summary}" -gt 60 ] && summary="${summary:0:57}..."
-"$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" add -A -- "$project" INDEX.md >/dev/null 2>&1
+"$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" add -A -- "${!touched[@]}" INDEX.md >/dev/null 2>&1
 "$CLAUDE_TIMEOUT" 10 git -C "$ARCHIVE" commit -q -m "$project: $summary" \
     -m "Archived from session $sid." >/dev/null 2>&1 || session_push
 

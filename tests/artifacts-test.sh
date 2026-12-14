@@ -19,6 +19,7 @@ T=$'\t'
 TMP=$(mktemp -d)
 SOCK_LIVE="/tmp/cwv-test-$$.sock"
 SOCK_NOEVAL="/tmp/cwv-noeval-$$.sock"
+SOCK_POP="/tmp/cwv-pop-$$.sock" TMUX_POP="cwv-pop-$$"
 cleanup() {
     if [ -x "$TMP/status/bin/claude-webview" ] && [ -S "$SOCK_LIVE" ]; then
         "$TMP/status/bin/claude-webview" --send "$SOCK_LIVE" CLOSE >/dev/null 2>&1 || :
@@ -26,13 +27,15 @@ cleanup() {
     pkill -f "claude-webview --listen $SOCK_LIVE" 2>/dev/null || :
     [ -S "$SOCK_NOEVAL" ] && "$TMP/status/bin/claude-webview" --send "$SOCK_NOEVAL" CLOSE >/dev/null 2>&1
     pkill -f "claude-webview --listen $SOCK_NOEVAL" 2>/dev/null || :
+    pkill -f "claude-webview --listen $SOCK_POP" 2>/dev/null || :
+    /opt/homebrew/bin/tmux -L "$TMUX_POP" kill-server 2>/dev/null || :
     [ -n "${NC_PID:-}" ] && kill "$NC_PID" 2>/dev/null
     i=0
     while [ "$i" -lt 10 ] && pgrep -f "claude-webview --listen $SOCK_LIVE" >/dev/null 2>&1; do
         sleep 0.2
         i=$((i + 1))
     done
-    rm -f "$SOCK_LIVE" "$SOCK_NOEVAL"
+    rm -f "$SOCK_LIVE" "$SOCK_NOEVAL" "$SOCK_POP"
     rm -rf "$TMP" 2>/dev/null
 }
 trap cleanup EXIT
@@ -443,6 +446,35 @@ else
     bad "could not start the no-EVAL viewer on $SOCK_NOEVAL"
 fi
 
+# Started from inside a popup, as the picker's Enter starts it, the viewer outlives
+# the popup. It shared the popup's terminal, and the SIGHUP that terminal sent on
+# closing killed it a moment after it opened (2026-12-15). A real popup needs an
+# attached client, which expect provides on a scratch server.
+PTMUX=/opt/homebrew/bin/tmux
+"$PTMUX" -L "$TMUX_POP" -f /dev/null new -d -s t -x 100 -y 30
+/usr/bin/expect -f "$REPO/tests/attach-client.exp" "$PTMUX" "$TMUX_POP" t 15 30 100 >/dev/null 2>&1 &
+pop_client=$!
+i=0
+while [ "$i" -lt 50 ] && [ -z "$("$PTMUX" -L "$TMUX_POP" list-clients -F x 2>/dev/null)" ]; do sleep 0.1; i=$((i + 1)); done
+printf -v pop_cmd 'CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_IDLE_EXIT=10 CLAUDE_WEBVIEW_SOCK=%q CLAUDE_WEBVIEW_BIN=%q %q %q --no-focus --origin %%1 %q styled.html' \
+    "$SOCK_POP" "$BIN" "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" "$DOM_DIR"
+gtimeout 10 "$PTMUX" -L "$TMUX_POP" display-popup -E "$pop_cmd" 2>/dev/null
+popped=$?
+sleep 1
+if [ "$popped" != 0 ]; then
+    bad "the popup that starts the viewer did not run" "display-popup exited $popped"
+elif "$BIN" --ping "$SOCK_POP" >/dev/null 2>&1; then
+    ok "a viewer started from inside a popup is still running after the popup closes"
+    "$BIN" --send "$SOCK_POP" CLOSE >/dev/null 2>&1
+elif [ -e "$SOCK_POP" ]; then
+    bad "the viewer started from a popup died when the popup closed" "its socket was left behind: killed, not closed"
+else
+    bad "the popup never started a viewer" "no socket at $SOCK_POP"
+fi
+"$PTMUX" -L "$TMUX_POP" kill-server 2>/dev/null
+kill "$pop_client" 2>/dev/null
+wait "$pop_client" 2>/dev/null
+
 # --- Rig E: the archive (decision 33) -----------------------------------------------
 printf '\n\033[1mE. the published-artifact archive\033[0m\n'
 ARC="$TMP/archive" SCR="$TMP/scratch" ARC_LOG="$TMP/jq-calls"
@@ -680,6 +712,87 @@ run_archive
 [ "$(grep -c . "$CURL_LOG" 2>/dev/null)" = 1 ] && grep -qF "$UPK" "$CURL_LOG" \
     && ok "a library already stored is not fetched again" \
     || bad "a stored library was fetched again" "$(cat "$CURL_LOG" 2>/dev/null | tr '\n' ' ')"
+
+# The claude-artifacts MCP server (decision 41). One call and its result, written as
+# the server writes it: a JSON object, then prose. In the transcript they are two text
+# blocks; "glued" writes them as one with nothing between, which the hook must read too.
+mcp_turn() {   # <tool> <tool_use id> <input json> <result json> [error|glued]
+    "$REAL_JQ" -cn --arg n "mcp__claude-artifacts__$1" --arg id "$2" --argjson in "$3" '{type:"assistant",
+        timestamp:"2026-12-15T10:00:00Z", message:{content:[{type:"tool_use", id:$id, name:$n, input:$in}]}}' >> "$TXA"
+    "$REAL_JQ" -cn --arg id "$2" --argjson r "$4" --arg how "${5:-}" '"Once this session watches it, {comments} wake it." as $prose
+        | {type:"user", message:{content:[{type:"tool_result", tool_use_id:$id, is_error:($how == "error"),
+        content:(if $how == "glued" then [{type:"text", text:(($r | tojson) + $prose)}]
+                 else [{type:"text", text:($r | tojson)}, {type:"text", text:$prose}] end)}]}}' >> "$TXA"
+}
+mcp_result() {   # <artifact id> <version> <title>
+    "$REAL_JQ" -cn --arg a "$1" --arg v "$2" --arg t "$3" \
+        '{slug:("slug-" + $a), title:$t, url:("https://claude.ai/artifact/" + $a), version:$v, read:"owner"}'
+}
+mkdir -p "$SCR/mcp"
+printf '<html><head><title>MCP Page</title><link rel="stylesheet" href="css/style.css"></head><body>one</body></html>\n' > "$SCR/mcp/index.html"
+printf 'body { color: red }\n' > "$SCR/mcp/style.css"
+mcp_turn publish_files mf1 "$("$REAL_JQ" -cn --arg d "$SCR/mcp" '{files:[{as:"index.html", path:($d + "/index.html")},
+    {as:"css/style.css", path:($d + "/style.css")}], title:"MCP Page: one"}')" "$(mcp_result MpF001 v1 'MCP Page: one')"
+run_archive
+MDIR="$ARC/scratch/mcp-page-one-MpF001"
+meta=$("$REAL_JQ" -r '[.title, .url, .slug, .version, .content_version, .page] | join("|")' "$MDIR/meta.json" 2>/dev/null)
+[ -f "$MDIR/index.html" ] && cmp -s "$MDIR/css/style.css" "$SCR/mcp/style.css" \
+    && [ "$meta" = "MCP Page: one|https://claude.ai/artifact/MpF001|slug-MpF001|v1|v1|index.html" ] \
+    && ok "a publish_files page is archived with its files, its slug and its version" \
+    || bad "a publish_files page was not archived as published" "meta: $meta; files: $(cd "$ARC" && find scratch -name '*MpF*' | tr '\n' ' ')"
+listed=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "" "" "sid-arc")
+[[ $listed == "published${T}$MDIR/index.html${T}claude.ai  MCP Page: one"* ]] \
+    && ok "Alt v's list offers the publish_files page first" \
+    || bad "the publish_files page is not at the top of Alt v's list" "$(head -1 <<< "$listed")"
+# A refused call: its result even carries an object with a link, as a conflict
+# answer naming the live version could, so only is_error can stop it.
+mcp_turn publish_files mf2 "$("$REAL_JQ" -cn --arg d "$SCR/mcp" '{files:[{as:"index.html", path:($d + "/index.html")}], title:"Refused"}')" \
+    "$(mcp_result MpF002 v1 Refused)" error
+run_archive
+ls -d "$ARC"/*/*-MpF002 >/dev/null 2>&1 \
+    && bad "an MCP publish marked is_error was archived" \
+    || ok "an MCP publish marked is_error is not archived"
+# The cheap filter: a turn that only reads an artifact starts no jq.
+mcp_turn get_artifact mr1 '{"slug":"slug-MpF001"}' "$(mcp_result MpF001 v1 'MCP Page: one')"
+rm -f "$ARC_LOG"
+run_archive
+[ ! -e "$ARC_LOG" ] \
+    && ok "a turn that only reads an MCP artifact starts no jq" \
+    || bad "a turn with no MCP publish ran jq" "jq calls: $(wc -l < "$ARC_LOG" 2>/dev/null)"
+# A republish of the same artifact under a new title stays in its folder.
+printf '<html><head><title>MCP Page</title></head><body>two</body></html>\n' > "$SCR/mcp/index.html"
+mcp_turn publish_files mf3 "$("$REAL_JQ" -cn --arg d "$SCR/mcp" '{slug:"slug-MpF001", base_version:"v1",
+    files:[{as:"index.html", path:($d + "/index.html")}], remove:["css/style.css"]}')" "$(mcp_result MpF001 v2 'MCP Page renamed')"
+run_archive
+[ "$(ls -d "$ARC"/*/*-MpF001 | wc -l | tr -d ' ')" = 1 ] && grep -q 'two' "$MDIR/index.html" && [ ! -e "$MDIR/css/style.css" ] \
+    && ok "an MCP republish under a new title updates the artifact's own folder" \
+    || bad "an MCP republish did not land in the artifact's folder" "$(ls -d "$ARC"/*/*-MpF001 | tr '\n' ' ')"
+# publish_version: the page is in the call, not on disk.
+mcp_turn publish_version mv1 '{"title":"Inline","content":"<html><head><title>Inline</title></head><body><p>first text</p></body></html>"}' \
+    "$(mcp_result MpV001 v1 Inline)" glued
+run_archive
+VDIR="$ARC/scratch/inline-MpV001"
+grep -q '<p>first text</p>' "$VDIR/index.html" 2>/dev/null && grep -q 'Content-Security-Policy' "$VDIR/index.html" \
+    && ok "a publish_version page is archived from the call's content, made offline" \
+    || bad "a publish_version page was not archived" "$(cd "$ARC" && find scratch -name '*MpV*' | tr '\n' ' ')"
+# edit_version, on the version the archive has: the edits are replayed.
+mcp_turn edit_version me1 '{"slug":"slug-MpV001","base_version":"v1","edits":[{"old_text":"first text","new_text":"second text"}]}' \
+    "$(mcp_result MpV001 v2 Inline)"
+run_archive
+grep -q '<p>second text</p>' "$VDIR/index.html" && ! grep -q 'first text' "$VDIR/index.html" \
+    && [ "$("$REAL_JQ" -r '.version + "|" + .content_version' "$VDIR/meta.json")" = "v2|v2" ] \
+    && ok "an edit_version on the archived version is replayed on the published page" \
+    || bad "an edit_version on the archived version was not replayed" "$(grep -o '<p>.*</p>' "$VDIR/index.html")"
+# edit_version on a version the archive never saw: the edits would apply as text, but
+# the page they were made to is not this one, so the older copy is kept and labelled.
+mcp_turn edit_version me2 '{"slug":"slug-MpV001","base_version":"v9","edits":[{"old_text":"second text","new_text":"third text"}]}' \
+    "$(mcp_result MpV001 v10 Inline)"
+run_archive
+grep -q '<p>second text</p>' "$VDIR/index.html" \
+    && [ "$("$REAL_JQ" -r '.version + "|" + .content_version' "$VDIR/meta.json")" = "v10|v2" ] \
+    && grep -q 'Inline\](scratch/inline-MpV001/index.html) (older copy)' "$ARC/INDEX.md" \
+    && ok "an edit_version on a version the archive lacks keeps the older copy and says so" \
+    || bad "an edit_version on an unseen version was replayed, or not recorded" "$(grep -o '<p>.*</p>' "$VDIR/index.html"); $(grep MpV001 "$ARC/INDEX.md")"
 
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"

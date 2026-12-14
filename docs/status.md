@@ -84,6 +84,12 @@ The port backlog of 2026-09-27 was removed from the README on 2026-11-08 (e39f97
 with these items still unbuilt. `git show e39f975~1:README.md`, *Catching up with
 Windows*, has each in full. Ask before starting any of them.
 
+8. **The Rust port, Phase 1 (decision 39).** The user is writing
+   `cockpit/Cargo.toml` and `cockpit/src/main.rs` by hand, from the guide comments
+   in each file. Leave those two files to the user; `cockpit/LEARNING.md` says where
+   the work is. Nothing live runs the binary yet. Preflight 8 skips until the crate
+   exists.
+
 - **Decision 13, every permission prompt notifies.** Markers are still per session
   per state, so a second permission prompt in one turn posts no banner.
 - **Decision 10, the server tag on state files.** State files are still

@@ -32,7 +32,7 @@ the code disagree, the code is right.
   the active conversation transcript — in a native macOS `WKWebView` window styled in
   Outback Dusk. Pages run offline (decision 31). It floats over the iTerm2 window and
   docks left or right beside the editor (decision 32). Every page published with the
-  Artifact tool is archived in a private repo, `~/projects/claude-artifacts`, and
+  Artifact tool or the claude-artifacts MCP server is archived in a private repo, `~/projects/claude-artifacts`, and
   Alt v offers it (decision 33). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
   to iTerm2, `Alt e` into Neovim, `Alt [`/`Alt ]` to cycle).
 - **An editor per window, Alt e.** The first Alt e in a window splits a Neovim off
