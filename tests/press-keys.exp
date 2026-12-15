@@ -32,6 +32,8 @@ proc keybytes {name} {
         alt-a   { return "\033a" }
         alt-e   { return "\033e" }
         alt-s   { return "\033s" }
+        alt-comma  { return "\033," }
+        alt-period { return "\033." }
         alt-slash  { return "\033/" }
         ctrl-a  { return "\001" }
         ctrl-c  { return "\003" }

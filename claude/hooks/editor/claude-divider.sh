@@ -28,6 +28,9 @@ CLAUDE_DIV_STEP_PCT="${CLAUDE_DIV_STEP_PCT:-5}"
 # Floors, in CONTENT columns.
 CLAUDE_DIV_MIN_LEFT="${CLAUDE_DIV_MIN_LEFT:-110}"
 CLAUDE_DIV_MIN_ED="${CLAUDE_DIV_MIN_ED:-60}"
+# A window too narrow for both floors (under 171 columns at the defaults) cannot give
+# Claude its 110, so Claude falls back to this one and the line still moves.
+CLAUDE_DIV_MIN_LEFT_NARROW="${CLAUDE_DIV_MIN_LEFT_NARROW:-40}"
 
 DIV_STATE="$CLAUDE_STATUS_DIR/divider"
 
@@ -50,16 +53,20 @@ div_write() { printf '%s' "$1" > "$DIV_STATE" 2>/dev/null; }
 # div_clamp <pct> <total_columns> -> DIV_PCT_CLAMPED, DIV_LO, DIV_HI
 # One column goes to the border between the panes, so both floors come out of total-1.
 div_clamp() {
-    local pct="$1" total="$2" usable lo hi step="$CLAUDE_DIV_STEP_PCT"
+    local pct="$1" total="$2" usable lo hi min_left step="$CLAUDE_DIV_STEP_PCT"
     DIV_PCT_CLAMPED="$pct"; DIV_LO=0; DIV_HI=100
     case "$total" in ''|*[!0-9]*) return 0 ;; esac
     [ "$total" -gt 1 ] || return 0
     usable=$(( total - 1 ))
 
-    # Claude needs MIN_LEFT of the usable columns; ceiling division.
-    lo=$(( (CLAUDE_DIV_MIN_LEFT * 100 + total - 1) / total ))
     # The editor needs MIN_ED, so Claude may have at most usable - MIN_ED.
     hi=$(( (usable - CLAUDE_DIV_MIN_ED) * 100 / total ))
+    # Claude needs MIN_LEFT of the usable columns, ceiling division. When that and
+    # the editor's floor cannot both fit, Claude's floor drops to MIN_LEFT_NARROW:
+    # pinning the line there made both keys silent no-ops on a 149-column window.
+    min_left="$CLAUDE_DIV_MIN_LEFT"
+    [ $(( CLAUDE_DIV_MIN_LEFT + CLAUDE_DIV_MIN_ED )) -gt "$usable" ] && min_left="$CLAUDE_DIV_MIN_LEFT_NARROW"
+    lo=$(( (min_left * 100 + total - 1) / total ))
 
     # Snap both bounds inward to whole steps, so presses land on the same rungs from
     # either direction.
@@ -67,7 +74,7 @@ div_clamp() {
     hi=$(( (hi / step) * step ))
     [ "$lo" -lt 0 ] && lo=0
     [ "$hi" -gt 100 ] && hi=100
-    # Too narrow for both floors: the editor keeps its floor and Claude gets the rest.
+    # Too narrow even for the narrow floor: the editor keeps its floor.
     [ "$hi" -lt "$lo" ] && lo="$hi"
 
     [ "$pct" -lt "$lo" ] && DIV_PCT_CLAMPED="$lo"
@@ -126,6 +133,11 @@ claude_divider() {
     [ -n "$width" ] || width="${editors[0]#* }"
     div_clamp "$pct" "$width"
     pct="$DIV_PCT_CLAMPED"
+    # A press that cannot move the line says so, rather than looking like a dead key.
+    # It costs a tmux call only at the limit, and the lock above bounds the rate.
+    if [ "$action" != apply ] && [ "$pct" = "$DIV_PCT" ]; then
+        ctmux display-message "centre line at its limit for this window (${pct}% Claude)"
+    fi
 
     # One tmux call for every window, the resizes chained with `;`.
     for entry in "${editors[@]}"; do

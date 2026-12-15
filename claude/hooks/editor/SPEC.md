@@ -150,5 +150,10 @@ remember where it was left.
     proportion, and the next key press or new editor sets it exactly again.
 - **Clamp:** the terminal keeps at least `CLAUDE_DIV_MIN_LEFT` (110) columns and
   the editor at least `CLAUDE_DIV_MIN_ED` (60). Both bounds are rounded inward to
-  a whole step. If the window is too narrow for both, the editor's minimum wins.
+  a whole step. If the window is too narrow for both (under 171 columns at the
+  defaults), Claude's floor drops to `CLAUDE_DIV_MIN_LEFT_NARROW` (40) so the keys
+  still move the line; if even that does not fit, the editor's minimum wins.
+- **At the limit:** a `right` or `left` press that cannot move the line shows a
+  tmux `display-message` saying so. Only at the limit, so it adds no call to a
+  press that moves the line.
 - **Unknown action:** a message on stderr, and exit 2.

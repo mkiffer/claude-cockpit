@@ -174,6 +174,12 @@ mut div-onecall editor-test.sh claude/hooks/editor/claude-divider.sh \
 mut div-noeditor editor-test.sh claude/hooks/editor/claude-divider.sh \
     $'    [ ${#editors[@]} -gt 0 ] || return 0\n' '' \
     'with no editor to show it'
+mut div-narrow editor-test.sh claude/hooks/editor/claude-divider.sh \
+    'min_left="$CLAUDE_DIV_MIN_LEFT_NARROW"' 'min_left="$CLAUDE_DIV_MIN_LEFT"' \
+    'the keys are pinned'
+mut div-limit-msg editor-test.sh claude/hooks/editor/claude-divider.sh \
+    'ctmux display-message "centre line at its limit' ': "centre line at its limit' \
+    'a press at the limit was silent'
 mut edit-headless editor-test.sh claude/hooks/editor/claude-editor-pane.sh \
     '"$NVIM" --listen "$sock"' '"$NVIM" --headless --listen "$sock"' \
     'the editor was not started as --listen'

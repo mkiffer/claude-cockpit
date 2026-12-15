@@ -184,8 +184,8 @@ log_has 'resize-pane' && bad "the divider resized a pane with no editor anywhere
 
 # --- 6. Alt . moves the line in every window, each clamped to its own width -------
 # 200 wide: Claude 65% = 130, the border 1, the editor 69. 120 wide is too narrow
-# for both floors, so the editor keeps its 60 (rounded inward to a step: Claude 45%
-# = 54, editor 120-1-54 = 65). ONE tmux call for both.
+# for both floors, so Claude falls to its narrow floor and the editor keeps its 60
+# (rounded inward to a step: Claude 45% = 54, editor 120-1-54 = 65). ONE tmux call for both.
 : > "$TMUX_CALL_LOG"; printf '60' > "$DIV"
 STUB_ED6=1 "$H/editor/claude-divider.sh" right 200
 [ "$(cat "$DIV")" = "65" ] && ok "Alt . moves the stored line one step right" \
@@ -201,6 +201,23 @@ log_has 'resize-pane -t %4 -x 69 ; resize-pane -t %6 -x 65' \
 "$H/editor/claude-divider.sh" right 200
 [ "$(cat "$DIV")" = "65" ] && ok "a press past the clamp stores the clamp" \
                            || bad "the stored line went to $(cat "$DIV") past the editor's floor"
+
+# --- 7b. a window too narrow for both floors still moves the line ------------------
+# 149 columns cannot hold Claude's 110 and the editor's 60, so Claude's floor drops
+# to 40 (30%). Pinning both bounds at the editor's 55% left Alt , and Alt . as
+# silent no-ops on the user's own window: a press at 55 must reach 50.
+: > "$TMUX_CALL_LOG"; printf '55' > "$DIV"
+"$H/editor/claude-divider.sh" left 149
+[ "$(cat "$DIV")" = "50" ] && ok "at 149 columns Alt , still moves the line (55 -> 50)" \
+                           || bad "at 149 columns the stored line is $(cat "$DIV"), expected 50: the keys are pinned"
+log_has 'display-message' && bad "a press that moved the line also claimed it was at its limit" "$(cat "$TMUX_CALL_LOG")" \
+                          || ok "and a press that moves the line says nothing"
+# At the narrow floor, a press says so instead of looking like a dead key.
+: > "$TMUX_CALL_LOG"; printf '30' > "$DIV"
+"$H/editor/claude-divider.sh" left 149
+[ "$(cat "$DIV")" = "30" ] && log_has 'display-message' \
+  && ok "a press at the limit stays there and says so" \
+  || bad "a press at the limit was silent or moved the line to $(cat "$DIV")" "$(cat "$TMUX_CALL_LOG")"
 
 # --- 8. an unknown action is an error, not a quiet apply --------------------------
 "$H/editor/claude-divider.sh" wider >/dev/null 2>&1

@@ -1114,6 +1114,23 @@ Mac.
 
 ---
 
+## 2026-12-13 — the divider moves in a narrow window
+
+Alt , and Alt . were silent no-ops on the user's 149-column window: Claude's 110
+and the editor's 60 cannot both fit under 171 columns, and the clamp pinned both
+bounds at the editor's 55%. The keys reached tmux; that was confirmed by pressing
+them through `press-keys.exp` (which gained `alt-comma` and `alt-period`) at a
+149-column scratch server, before and after the fix.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `editor-test.sh` 7b, at 149 columns Alt , still moves the line | the narrow floor reverts to `CLAUDE_DIV_MIN_LEFT` (`div-narrow`) | killed: `the keys are pinned` |
+| `editor-test.sh` 7b, a press at the limit says so | `ctmux display-message` becomes `:` (`div-limit-msg`) | killed: `a press at the limit was silent` |
+
+Run on the Mac on 2026-12-13 with the three existing `div-*` rows: **5 killed, 0 not**.
+
+---
+
 ## 2026-12-13 — preflight 8, the cockpit crate (decision 39)
 
 The Rust port's first check. The crate is the user's to write, so this section
