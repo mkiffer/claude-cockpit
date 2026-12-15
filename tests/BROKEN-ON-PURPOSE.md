@@ -1200,6 +1200,7 @@ not generalise this to other callers.)
 
 The re-anchored `no-switch-hook` row (its `M-,` line now carries a note) was re-run:
 killed.
+
 ---
 
 ## 2026-12-15 — the archive reads the claude-artifacts MCP server (decision 41)

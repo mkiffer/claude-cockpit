@@ -521,7 +521,6 @@ else
     fi
 fi
 
-# --- report ---------------------------------------------------------------------
 # --- 8. the cockpit crate (decision 39) -------------------------------------------
 # The Rust port's tests run with everything else. The crate is written by hand, a
 # phase at a time, so until cockpit/Cargo.toml has a real [package] table (it starts
@@ -545,6 +544,7 @@ else
     bad "cargo test failed in cockpit/" "$(printf '%s\n' "$out" | grep -E '^error|FAILED|panicked' | head -5)"
 fi
 
+# --- report ---------------------------------------------------------------------
 printf '\n%s\n' "----------------------------------------"
 printf '%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]

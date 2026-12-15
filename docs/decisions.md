@@ -529,15 +529,6 @@ and an unwelcome window when the Mac is driven from the iPad.
   Claude Code's own ctrl-]. The live page is the one with its CDN libraries and its
   fonts, which the archived copy can lack (decisions 31 and 36).
 
-## The status line
-
-Not numbered, because it was settled in the build rather than in an interview.
-
-- **A port, not a redesign.** Layout, fields and bars are those of the status line
-  that predates this repo, which is the user's design; the old file is
-  `~/.claude/statusline-command.sh.pre-cockpit`. What changed is the cost: eleven
-  processes a render down to one, 81ms → 22ms over twenty renders. Six `jq` became
-  one `@tsv` row; `whoami`, `hostname` and up to three `bc` became builtins.
 ## The Rust port
 
 The plan is the user's *Cockpit Rust migration plan* (Claude Docs, 2026-12-12). It
@@ -565,6 +556,15 @@ the cockpit while learning the language in it.
   preflight is already slow.
 - **A plain script, not `just`**, which would be a new tool to install for one recipe.
 
+## The status line
+
+Not numbered, because it was settled in the build rather than in an interview.
+
+- **A port, not a redesign.** Layout, fields and bars are those of the status line
+  that predates this repo, which is the user's design; the old file is
+  `~/.claude/statusline-command.sh.pre-cockpit`. What changed is the cost: eleven
+  processes a render down to one, 81ms → 22ms over twenty renders. Six `jq` became
+  one `@tsv` row; `whoami`, `hostname` and up to three `bc` became builtins.
 - **The branch by builtins, the dirty marker by cached `git`** (Phase 6). The handoff
   asked for builtins only, but the status line it replaced showed a dirty marker,
   and no builtin can see dirtiness. So the branch is read from `.git/HEAD` on every

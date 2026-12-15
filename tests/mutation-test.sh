@@ -368,24 +368,6 @@ mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-
 mut archive-rename artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     '    mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || return 1' '    cat "$dest/.$base.tmp-$$" > "$dest/$base" 2>/dev/null || return 1' \
     'a republish wrote the archived page in place, which the viewer misses'
-
-# --- which to run ------------------------------------------------------------------
-if [ "${1:-}" = "--list" ]; then
-    for i in "${!M_NAME[@]}"; do
-        printf '%-16s %-16s %s\n' "${M_NAME[$i]}" "${M_SUITE[$i]}" "${M_WANT[$i]}"
-    done
-    exit 0
-fi
-PICK=()
-if [ $# -eq 0 ]; then
-    PICK=("${!M_NAME[@]}")
-else
-    for want in "$@"; do
-        hit=""
-        for i in "${!M_NAME[@]}"; do [ "${M_NAME[$i]}" = "$want" ] && { PICK+=("$i"); hit=1; }; done
-        [ -n "$hit" ] || { printf 'no mutation named %s (--list)\n' "$want" >&2; exit 2; }
-    done
-fi
 # Pages published through the claude-artifacts MCP server are archived too (41).
 mut archive-mcp-filter artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     'q(claude-artifacts__publish_files"),' 'q(claude-artifacts__nothing"),' \
@@ -425,8 +407,30 @@ mut artifact-popup-setsid artifacts-test.sh claude/hooks/artifacts/claude-artifa
     $'        /usr/bin/perl -MPOSIX -e \'POSIX::setsid(); exec { $ARGV[0] } @ARGV or exit 127\' -- \\\n' '' \
     'the viewer started from a popup died when the popup closed'
 
+# --- which to run ------------------------------------------------------------------
+if [ "${1:-}" = "--list" ]; then
+    for i in "${!M_NAME[@]}"; do
+        printf '%-16s %-16s %s\n' "${M_NAME[$i]}" "${M_SUITE[$i]}" "${M_WANT[$i]}"
+    done
+    exit 0
+fi
+PICK=()
+if [ $# -eq 0 ]; then
+    PICK=("${!M_NAME[@]}")
+else
+    for want in "$@"; do
+        hit=""
+        for i in "${!M_NAME[@]}"; do [ "${M_NAME[$i]}" = "$want" ] && { PICK+=("$i"); hit=1; }; done
+        [ -n "$hit" ] || { printf 'no mutation named %s (--list)\n' "$want" >&2; exit 2; }
+    done
+fi
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+
+# One cargo target for every copy, so preflight 8 builds clap once per run rather
+# than once per copy (cockpit/target itself is not copied: see fresh_copy).
+export CARGO_TARGET_DIR="$TMP/cargo-target"
 
 SETTINGS_HEAD=""   # set BEFORE the test below, never after it: fresh_copy reads it
 if git cat-file -e HEAD:claude/settings.json 2>/dev/null; then
@@ -446,10 +450,6 @@ fi
 # block and all. Preflight 7 reads HEAD's for that reason, and a copy without .git has
 # no HEAD, so here the file has to BE HEAD's: copied as it is, every preflight row
 # would be BASELINE in the live checkout. Written once into $SETTINGS_HEAD above.
-# One cargo target for every copy, so preflight 8 builds clap once per run rather
-# than once per copy (cockpit/target itself is not copied: see fresh_copy).
-export CARGO_TARGET_DIR="$TMP/cargo-target"
-
 fresh_copy() {   # <dir>
     rm -rf "$1"; mkdir -p "$1"
     rsync -a --exclude .git --exclude /cockpit/target "$REPO/" "$1/"
