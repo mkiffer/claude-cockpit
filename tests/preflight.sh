@@ -108,9 +108,10 @@ sect "2. every script parses"
 if [ -x "$BREW_BASH" ]; then PARSER="$BREW_BASH"; else PARSER=/bin/bash; fi
 
 # Every file in the repo is linted. Each find in this section goes through this one
-# function, which skips only .git, so the checks agree on what "every file" means.
-cockpit_find() {   # <find predicates and action> -> every matching file outside .git
-    find "$REPO" -path "$REPO/.git" -prune -o \( "$@" \)
+# function, which skips only .git and cockpit/target (cargo's build output, none of it
+# ours), so the checks agree on what "every file" means.
+cockpit_find() {   # <find predicates and action> -> every file outside .git and cargo's output
+    find "$REPO" \( -path "$REPO/.git" -o -path "$REPO/cockpit/target" \) -prune -o \( "$@" \)
 }
 n=0; bad_n=0
 for f in $(cockpit_find -name '*.sh' -not -path '*/.git/*' -print | sort); do
@@ -167,7 +168,7 @@ fi
 # not typed, and found with plain grep, because `grep -P` differs between the ugrep
 # and BSD grep this script may get.
 TAB_CHAR=$(printf '\t')
-tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' -o -name '*.swift' \) -type f -print0 \
+tabbed=$(cockpit_find \( -name '*.sh' -o -name '*.conf' -o -name '*.lua' -o -name '*.jq' -o -name '*.swift' -o -name '*.rs' -o -name '*.toml' \) -type f -print0 \
          | xargs -0 grep -l -- "$TAB_CHAR" 2>/dev/null | sed "s|^$REPO/||" | tr '\n' ' ')
 [ -z "$tabbed" ] && ok "no file carries a literal tab" \
                  || bad "literal tabs in: $tabbed" "write \$'\\t' instead -- a real tab does not survive the tooling"
@@ -520,6 +521,29 @@ else
 fi
 
 # --- report ---------------------------------------------------------------------
+# --- 8. the cockpit crate (decision 39) -------------------------------------------
+# The Rust port's tests run with everything else. The crate is written by hand, a
+# phase at a time, so until cockpit/Cargo.toml has a real [package] table (it starts
+# as a commented guide) this section skips rather than fails. `cargo test` only, in
+# debug: it builds the crate, and the release build is promote.sh's job.
+#
+# CARGO_TARGET_DIR is cargo's own variable, honoured if set: tests/mutation-test.sh
+# points its scratch copies at one shared target so each copy does not rebuild clap.
+sect "8. the cockpit crate"
+CRATE="$REPO/cockpit"
+CARGO_BIN=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
+if ! grep -q '^\[package\]' "$CRATE/Cargo.toml" 2>/dev/null; then
+    skip "cockpit/Cargo.toml has no [package] yet" "Phase 1 of the Rust migration: see cockpit/LEARNING.md"
+elif [ ! -x "$CARGO_BIN" ]; then
+    bad "cockpit/Cargo.toml is a crate but cargo is missing" "install rustup: https://rustup.rs"
+elif ! command -v gtimeout >/dev/null; then
+    bad "cannot run cargo test without gtimeout" "brew install coreutils"
+elif out=$(cd "$CRATE" && gtimeout 600 "$CARGO_BIN" test --quiet 2>&1); then
+    ok "cargo test: $(printf '%s\n' "$out" | grep '^test result:' | tail -1)"
+else
+    bad "cargo test failed in cockpit/" "$(printf '%s\n' "$out" | grep -E '^error|FAILED|panicked' | head -5)"
+fi
+
 printf '\n%s\n' "----------------------------------------"
 printf '%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]

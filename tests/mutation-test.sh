@@ -428,9 +428,13 @@ fi
 # block and all. Preflight 7 reads HEAD's for that reason, and a copy without .git has
 # no HEAD, so here the file has to BE HEAD's: copied as it is, every preflight row
 # would be BASELINE in the live checkout. Written once into $SETTINGS_HEAD above.
+# One cargo target for every copy, so preflight 8 builds clap once per run rather
+# than once per copy (cockpit/target itself is not copied: see fresh_copy).
+export CARGO_TARGET_DIR="$TMP/cargo-target"
+
 fresh_copy() {   # <dir>
     rm -rf "$1"; mkdir -p "$1"
-    rsync -a --exclude .git "$REPO/" "$1/"
+    rsync -a --exclude .git --exclude /cockpit/target "$REPO/" "$1/"
     if [ -n "$SETTINGS_HEAD" ]; then
         cp "$SETTINGS_HEAD" "$1/claude/settings.json" \
             || { echo "fresh_copy: could not put HEAD's settings.json into $1" >&2; exit 1; }

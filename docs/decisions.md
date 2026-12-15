@@ -529,6 +529,33 @@ Not numbered, because it was settled in the build rather than in an interview.
   `~/.claude/statusline-command.sh.pre-cockpit`. What changed is the cost: eleven
   processes a render down to one, 81ms → 22ms over twenty renders. Six `jq` became
   one `@tsv` row; `whoami`, `hostname` and up to three `bc` became builtins.
+## The Rust port
+
+The plan is the user's *Cockpit Rust migration plan* (Claude Docs, 2026-12-12). It
+moves the hook scripts to one `cockpit` binary, a script at a time, with the bash
+version live until each piece has run in shadow mode. The user writes the crate;
+`cockpit/LEARNING.md` says which phase it is at.
+
+**39. The live binary is a promoted copy, not a link into the repo** (2026-12-13).
+Everything else here is live through a symlink, so an edit is live on the next
+keypress. A compiled binary cannot work that way: `cargo build` rewrites
+`cockpit/target/` on every attempt, half-finished ones included, and the user uses
+the cockpit while learning the language in it.
+
+- **Hooks and tmux name only `~/.claude/bin/cockpit`.** Only `cockpit/promote.sh`
+  writes it: `cargo test --release`, a release build, a 5-second `--version` smoke
+  run, then a rename over the live file, so a hook firing mid-promote runs the old
+  binary or the new one, never half of one.
+- **One step back is `promote.sh --rollback`**, which swaps in `cockpit.prev`. A
+  whole piece goes back by pointing its hook in `settings.json` at the bash script
+  again, which is what the plan means by rollback in one line.
+- **`install.sh` does not make `~/.claude/bin`.** A link it made would point at
+  `target/`, which is the thing this decision avoids.
+- **Preflight 8 runs `cargo test`, in debug, and skips** until `cockpit/Cargo.toml`
+  has a `[package]` table. The release build stays `promote.sh`'s job, because
+  preflight is already slow.
+- **A plain script, not `just`**, which would be a new tool to install for one recipe.
+
 - **The branch by builtins, the dirty marker by cached `git`** (Phase 6). The handoff
   asked for builtins only, but the status line it replaced showed a dirty marker,
   and no builtin can see dirtiness. So the branch is read from `.git/HEAD` on every

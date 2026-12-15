@@ -1,0 +1,2 @@
+# Build output. Cargo.lock is NOT ignored: for a binary it pins the tested versions.
+/target

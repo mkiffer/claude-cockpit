@@ -1111,6 +1111,52 @@ archive-session-end-registered archive-session-end-push archive-session-end-idle
 archive-vendor-rewrite archive-vendor-hosts archive-vendor-exitcode archive-vendor-cache
 archive-csp-tag archive-csp-network archive-published-untouched archive-rename` on the
 Mac.
+
+---
+
+## 2026-12-13 — preflight 8, the cockpit crate (decision 39)
+
+The Rust port's first check. The crate is the user's to write, so this section
+starts as a skip. Its two `cargo test` outcomes were proven against throwaway crates
+in a scratch directory: the section was cut out of preflight with `sed` and run
+under `/bin/bash` 3.2, with `ok`, `bad` and `skip` stubbed to print. None of these
+can be a `mutation-test.sh` row yet. Every row needs an anchor in the crate, and
+the crate is still a commented guide. **Add `cargo-test` to the rig when the first
+real test lands**, by mutating that test's assertion.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| skips until there is a crate | none: the commented guide `Cargo.toml` as committed | `skip cockpit/Cargo.toml has no [package] yet` |
+| ... and passes a real one | a 4-line `[package]` and one passing `#[test]` | `ok cargo test: test result: ok. 1 passed` |
+| a failing test fails preflight | that test's `assert_eq!(1, 1)` → `assert_eq!(1, 2)` (grep count 1) | `FAIL cargo test failed in cockpit/` with `t::p --- FAILED` |
+| a crate that does not compile | `main` → `let x: u8 = "no";` | `FAIL cargo test failed in cockpit/` with `error[E0308]: mismatched types` |
+
+**Two section-2 changes came with it**, proven the same way on a copy of the tree:
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| no literal tab, now in `.rs` and `.toml` too | a tab-indented line appended to `cockpit/src/main.rs` and `cockpit/Cargo.toml` | `literal tabs in: cockpit/Cargo.toml cockpit/src/main.rs` |
+| `cockpit_find` skips `cockpit/target` | a `gen.sh` holding `if then fi` and a tab, put under `cockpit/target/debug/build/x/`. With the prune: clean. Prune removed from `cockpit_find`: | `parse: cockpit/target/...gen.sh` and `literal tabs in: cockpit/target/...gen.sh` |
+
+The prune row is a check on the lint's *scope*, so it has to be seen both ways. The
+clean result alone could also mean the file was never planted. Cargo's output can
+hold generated `.rs` files and build scripts, and none of them are ours to lint.
+
+`tests/mutation-test.sh` changed too. `fresh_copy` excludes `/cockpit/target`, and
+the rig exports one `CARGO_TARGET_DIR` under its `$TMP`, so section 8 does not
+rebuild clap in every scratch copy.
+
+`cockpit/promote.sh` is tooling, not a check, but its refusals were run against a
+scratch crate with a scratch `HOME`:
+
+- a failing test leaves the live binary unchanged (`tests failed; nothing installed`);
+- a held lock exits (`another promote is running`);
+- `--rollback` swaps the two builds both ways (0.2.0 → 0.1.0 → 0.2.0);
+- the guide `Cargo.toml` is refused (`no [package] table yet`).
+
+Passing a scratch `HOME` also hides rustup's own config, which lives under
+`~/.rustup`. Pass the real `RUSTUP_HOME` and `CARGO_HOME` with it, or cargo answers
+"no default is configured".
 ---
 
 ## 2026-12-15 — the archive reads the claude-artifacts MCP server (decision 41)
