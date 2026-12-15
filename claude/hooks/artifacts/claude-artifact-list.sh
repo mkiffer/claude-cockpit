@@ -3,15 +3,21 @@
 #
 #   <kind><TAB><abs_path><TAB><display>
 #
-# Four groups, in priority order:
+# Five groups, in priority order:
 #   1. changed     modified or untracked *.html / *.htm / *.svg in <repo>
 #                  (tracked edits first, then untracked; git -z keeps spaces unquoted)
 #   2. published   pages this session published (Artifact tool or MCP), as archived
 #                  by claude-artifact-archive.sh (decision 33), newest first
-#   3. transcript  fenced ```html / ```svg blocks in <transcript>, newest block first,
+#   3. archive     every other page archived for <repo>'s project, by any session,
+#                  newest first, from each folder's meta.json (decision 42)
+#   4. transcript  fenced ```html / ```svg blocks in <transcript>, newest block first,
 #                  materialised under ~/.claude/status/artifacts/<sid>/ and cached by
 #                  transcript mtime+size
-#   4. repo        other *.html / *.htm / *.svg files in <repo>, newest mtime first
+#   5. repo        other *.html / *.htm / *.svg files in <repo>, newest mtime first
+#
+# <display> is what the picker shows: a short kind marker, then a title. Published and
+# archived pages show their title; files show their path (a <title> would cost a read
+# per row on every press).
 #
 #   claude-artifact-list.sh [repo] [transcript] [sid]
 #   . claude-artifact-list.sh; claude_artifact_list "$repo" "$transcript" "$sid"
@@ -28,6 +34,11 @@ if [ -z "${CLAUDE_JQ:-}" ]; then
 fi
 
 CLAUDE_ARTIFACT_REPO_MAX="${CLAUDE_ARTIFACT_REPO_MAX:-40}"
+CLAUDE_ARTIFACT_ARCHIVE_MAX="${CLAUDE_ARTIFACT_ARCHIVE_MAX:-40}"
+
+# The picker's header. Here, not in the picker, because the popup sizes itself before
+# the picker runs and the header is one of the widths it has to fit. Keep it short.
+CLAUDE_ARTIFACT_HEADER='Enter view, ^e nvim, ^o browser, Esc'
 
 _al_is_markup() {
     local p="${1#./}" low
@@ -40,6 +51,61 @@ _al_is_markup() {
         *.html|*.htm|*.svg) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+# The archive's rows for one project, newest first, at most CLAUDE_ARTIFACT_ARCHIVE_MAX.
+# Builtins only: Alt v runs this on every press, and a jq over every meta.json would be
+# a spawn per press. meta.json is written by jq, one field per line, so a line match
+# is enough; a title's \" and \\ are undone, anything rarer shows as written.
+# Paths already in seen[] (the caller's) are skipped. Prints <published><TAB><row>.
+_al_archive_rows() {
+    local dir="$1" tab=$'\t' meta line key val title when page ver cver path
+    local -a found=()
+    for meta in "$dir"/*/meta.json; do
+        [ -r "$meta" ] || continue
+        title="" when="" page="" ver="" cver=""
+        while IFS= read -r line; do
+            [[ $line =~ ^[[:space:]]*\"([a-z_]+)\":[[:space:]]*\"(.*)\",?[[:space:]]*$ ]] || continue
+            key="${BASH_REMATCH[1]}" val="${BASH_REMATCH[2]}"
+            case "$key" in
+                title) title="$val" ;;
+                published) when="$val" ;;
+                page) page="$val" ;;
+                version) ver="$val" ;;
+                content_version) cver="$val" ;;
+            esac
+        done < "$meta"
+        page="${page:-index.html}"
+        case "/$page/" in */../*|//*) continue ;; esac
+        path="${meta%/meta.json}/$page"
+        [ -f "$path" ] || continue
+        [ -n "${seen[$path]+set}" ] && continue
+        title="${title//\\\\/$'\x01'}"
+        title="${title//\\\"/\"}"
+        title="${title//$'\x01'/\\}"
+        title="${title//[[:cntrl:]]/ }"
+        [ -n "$title" ] || { title="${path%/*}"; title="${title##*/}"; }
+        [ -n "$ver" ] && [ "${cver:-$ver}" != "$ver" ] && title="$title (older copy)"
+        found+=("${when}${tab}archive${tab}${path}${tab}arch    ${title}")
+    done
+    [ "${#found[@]}" -gt 0 ] || return 0
+    # Newest first: ISO 8601 times sort as strings. An insertion sort, not a spawn.
+    local -a sorted=()
+    local item i n
+    for item in "${found[@]}"; do
+        n=${#sorted[@]}
+        for (( i = n; i > 0; i-- )); do
+            [[ ${item%%$tab*} > ${sorted[i-1]%%$tab*} ]] || break
+            sorted[i]="${sorted[i-1]}"
+        done
+        sorted[i]="$item"
+    done
+    n=0
+    for item in "${sorted[@]}"; do
+        [ "$n" -lt "$CLAUDE_ARTIFACT_ARCHIVE_MAX" ] || break
+        printf '%s\n' "${item#*$tab}"
+        n=$((n + 1))
+    done
 }
 
 claude_artifact_list() {
@@ -81,11 +147,21 @@ claude_artifact_list() {
             [ -f "$path" ] || continue
             [ -n "${seen[$path]+set}" ] && continue
             seen["$path"]=1
-            printf '%s\n' "$entry"
+            title="${entry##*$tab}"
+            printf 'published%s%s%sweb     %s\n' "$tab" "$path" "$tab" "${title#claude.ai  }"
         done < "$CLAUDE_STATUS_DIR/artifacts/$psid/.published"
     fi
 
-    # --- 3. fenced ```html / ```svg blocks in the session transcript ----------------
+    # --- 3. every other page archived for this repo's project ------------------------
+    # <project> is the repo's basename, by the rule claude-artifact-archive.sh uses.
+    if [ -n "$repo" ]; then
+        local project="${repo##*/}"
+        project="${project//[^a-zA-Z0-9._-]/_}"
+        local archive_dir="${CLAUDE_ARTIFACT_ARCHIVE:-$HOME/projects/claude-artifacts}/$project"
+        [ -n "$project" ] && [ -d "$archive_dir" ] && _al_archive_rows "$archive_dir"
+    fi
+
+    # --- 4. fenced ```html / ```svg blocks in the session transcript ----------------
     if [ -n "$transcript" ] && [ -r "$transcript" ]; then
         # Sanitise sid so nothing outside artifacts/ can be addressed.
         sid="${sid//[^a-zA-Z0-9_-]/_}"
@@ -127,7 +203,7 @@ claude_artifact_list() {
         fi
     fi
 
-    # --- 4. clean HTML/SVG files in the repo, newest first --------------------------
+    # --- 5. clean HTML/SVG files in the repo, newest first --------------------------
     if [ -n "$repo" ] && [ -d "$repo" ] && [ -x "$CLAUDE_FD" ]; then
         while IFS= read -r -d '' rel; do
             case "$rel" in
@@ -153,6 +229,34 @@ claude_artifact_list() {
             done < <("$CLAUDE_TIMEOUT" 3 "$CLAUDE_GSTAT" -c "%Y${tab}%n" -- "${repo_candidates[@]}" 2>/dev/null \
                 | sort -rn)
         fi
+    fi
+    return 0
+}
+
+# The conversation a key was pressed for, for the toggle, the popup and the picker.
+# Needs claude-resolve-pane.sh sourced first. Pressed in a pane with @claude-role (an
+# editor or helper), it steps onto the window's first pane without one. Sets
+# ART_PANE, ART_REPO, ART_SID and ART_TRANSCRIPT (either may be empty); 1 when no
+# pane can be resolved.
+claude_artifact_context() {
+    ART_PANE="" ART_REPO="" ART_SID="" ART_TRANSCRIPT=""
+    claude_resolve_pane "${1:-}" || return 1
+    local pane="$RESOLVED_PANE" role p r cand
+    role=$(ctmux display -p -t "$pane" '#{@claude-role}')
+    if [ -n "$role" ] && [ -n "$RESOLVED_WINDOW" ]; then
+        # Role last in the format (CLAUDE.md): an empty field mid-line shifts the rest.
+        while IFS=$'\t' read -r p r; do
+            [ -n "$p" ] || continue
+            [ -z "$r" ] && { pane="$p"; break; }
+        done < <(ctmux list-panes -t "$RESOLVED_WINDOW" -F "#{pane_id}"$'\t'"#{@claude-role}")
+        claude_resolve_pane "$pane" || return 1
+    fi
+    ART_PANE="$RESOLVED_PANE"
+    ART_REPO="$RESOLVED_REPO"
+    ART_SID="${SESSION_ID[$ART_PANE]:-}"
+    if [ -n "$ART_SID" ] && [ -n "$RESOLVED_CWD" ]; then
+        cand="${CLAUDE_PROJECTS_DIR:-$HOME/.claude/projects}/${RESOLVED_CWD//[^a-zA-Z0-9]/-}/$ART_SID.jsonl"
+        [ -r "$cand" ] && ART_TRANSCRIPT="$cand"
     fi
     return 0
 }

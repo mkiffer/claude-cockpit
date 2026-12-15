@@ -5,6 +5,9 @@
   "tui": "fullscreen",
   "agentPushNotifEnabled": true,
   "theme": "custom:outback-dusk",
+  "env": {
+    "CLAUDE_CODE_ARTIFACT_AUTO_OPEN": "0"
+  },
   "statusLine": {
     "type": "command",
     "command": "/opt/homebrew/bin/bash ~/.claude/statusline-command.sh"

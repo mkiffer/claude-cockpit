@@ -1052,8 +1052,8 @@ anchor was checked to occur exactly once, and the rig was run over all of them:
 | `artifacts-test.sh` A, transcript extracts assistant blocks only, newest first | change `select(.type == "assistant")` to `select(.type != "none")` in `claude-artifacts.jq` (`artifact-user-turn`) | killed: `transcript rows wrong` (user prompt blocks enter the list) |
 | `artifacts-test.sh` A, transcript stamp cache hits on warm run | replace `[ "$stamp" != "$want_stamp" ]` with `true` (`artifact-stamp-cache`) | killed: `transcript cache missed` (`jq` respawns on an unchanged transcript) |
 | `artifacts-test.sh` B, socket path over 103 bytes is refused | raise the guard to `-gt 250` in `claude-artifact-open.sh` (`artifact-sunpath`) | killed: `overlong socket path (>103 bytes) was accepted` (or fails later; Swift also guards it, so test checks the script's own gate) |
-| `artifacts-test.sh` C, pressed in an editor pane (`%4`), the popup anchors on `%3` | turn `if [ -n "$role" ]` into `if false` in `claude-artifact-popup.sh` (`artifact-role-step`) | killed: `popup did not step off the editor pane onto %3` |
-| `artifacts-test.sh` C, with a single artifact, Alt v opens Live-DOM directly | change `-eq 1` to `-eq 999` in `claude-artifact-toggle.sh` (`artifact-single-open`) | killed: `single-artifact toggle did not go straight to open` |
+| `artifacts-test.sh` C, pressed in an editor pane (`%4`), the popup anchors on `%3` | turn `if [ -n "$role" ]` into `if false` in `claude-artifact-popup.sh` (`artifact-role-step`; since decision 42 the step is `claude_artifact_context` in `claude-artifact-list.sh`, and the mutation moved with it) | killed: `popup did not step off the editor pane onto %3` |
+| `artifacts-test.sh` C, with a single artifact, Alt v opens Live-DOM directly | change `-eq 1` to `-eq 999` in `claude-artifact-toggle.sh` (`artifact-single-open`; since decision 42 it counts `own`, the rows outside the archive group) | killed: `single-artifact toggle did not go straight to open` |
 | `artifacts-test.sh` D, offline rules block a page's fetch | replace `self.webView.configuration.userContentController.add(list)` with `_ = list` in `claude-webview.swift` (`artifact-offline-rules`) | killed: `page reached the network past the offline rules`. A first version of this check listened with a one-shot `nc` and looked for the page's request line; under this mutation WebKit took the only connection without sending one, so the check failed with `the loopback listener never answered` instead. The listener now answers 200 and the page records whether its fetch got through. |
 | `artifacts-test.sh` D, offline rules still let a page load a file beside it | delete the `^file:` `ignore-previous-rules` line in `claude-webview.swift` (`artifact-offline-file`) | killed: `a relative file: asset did not load under the offline rules` (the page itself does not load either) |
 | `artifacts-test.sh` D, a viewer started without `--allow-eval` refuses EVAL | change `guard config.allowEval else {` to `guard true else {` (`artifact-eval-gate`) | killed: `EVAL ran on a viewer started without --allow-eval` |
@@ -1142,3 +1142,29 @@ from it with `claude-artifact-open.sh`, and pings it after the popup has gone.
 | Check | Mutation (`mutation-test.sh` name) | Failure seen |
 |---|---|---|
 | `artifacts-test.sh` D, a viewer started from inside a popup outlives it | start the viewer without the `setsid` wrapper (`artifact-popup-setsid`) | killed: `the viewer started from a popup died when the popup closed`. Before the fix, HEAD's open script gave the same failure by hand, and the socket was left behind, which is how a killed viewer differs from a closed one |
+
+## 2026-12-15 — Alt v lists the archive, in a picker sized to its rows (decision 42)
+
+Rig A gains an archive fixture for its repo's project: three pages whose folder names
+sort a, b, c but which were published b, c, a, so name order is not age order; one
+older copy, with an escaped quote in its title; one page this session also published;
+and one page under another project. Rig C asserts the popup's exact `-x -y -w -h`
+against the stub's 120x45 pane, and runs the toggle on a one-file repo that also has
+two archived pages. All twelve were run together against the fix: 12 killed, 0 not.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` A, the archive group lists this project's other pages, newest first, titled | never call `_al_archive_rows` (`archive-group-source`) | killed: `archive rows wrong` |
+| same | insert every row at the end, keeping glob order (`archive-group-order`) | killed: `archive rows wrong` (a before b) |
+| same | drop the ` (older copy)` suffix (`archive-group-older`) | killed: `archive rows wrong` |
+| `artifacts-test.sh` A, a page this session published shows once, under published | drop the archive's `seen[]` skip (`archive-group-dedupe`) | killed: `this session's page is missing, untitled or listed twice`. The anchor includes the line before it, because the same skip in the published group is indented four more and would otherwise match too |
+| `artifacts-test.sh` A, `CLAUDE_ARTIFACT_ARCHIVE_MAX` caps the archive group | never break out of the output loop (`archive-group-cap`) | killed: `the archive cap did not hold` |
+| `artifacts-test.sh` C, archived pages do not count for the one-artifact shortcut | count archive rows too (`archive-toggle-count`) | killed: `archived pages sent Alt v to the picker` |
+| `artifacts-test.sh` C, the popup is sized to its rows and centred over the pane | height rows + 4, not + 5 (`artifact-popup-height`) | killed: `popup geometry wrong` |
+| same | pass the top edge as `-y` (`artifact-popup-bottom`) | killed: `popup geometry wrong` |
+| same | width the whole pane (`artifact-popup-width`) | killed: `popup geometry wrong` |
+
+The rig C geometry is checked against numbers the test computes from the same list,
+so it proves the script does what its spec says, not that the spec fits fzf. Both
+constants were measured by drawing the popup on a scratch server with a client
+attached by `expect` (`docs/macos-traps.md`, *Popups*).

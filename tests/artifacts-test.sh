@@ -75,6 +75,28 @@ cat > "$TX" <<'JSONL'
 {"type":"assistant","message":{"content":"Diagram:\n```svg\n<!-- System Topology -->\n<svg viewBox=\"0 0 20 20\"><circle cx=\"10\" cy=\"10\" r=\"8\"/></svg>\n```"}}
 JSONL
 
+# The archive for project "repo" (the fixture's basename), by the hook's layout. The
+# folders sort a-b-c by name but were published b, c, a, so name order is not age
+# order. "c" is this session's, and must show once, under published.
+ARCF="$TMP/arcfix"
+arc_page() {   # <folder> <title> <published> [version] [content_version]
+    mkdir -p "$ARCF/$1"
+    printf '<!doctype html><title>%s</title>\n' "$2" > "$ARCF/$1/index.html"
+    {
+        printf '{\n  "title": "%s",\n  "published": "%s",\n  "page": "index.html"' "$2" "$3"
+        [ -n "${4:-}" ] && printf ',\n  "version": "%s",\n  "content_version": "%s"' "$4" "$5"
+        printf '\n}\n'
+    } > "$ARCF/$1/meta.json"
+}
+arc_page repo/a-oldest-Aa1 'Oldest \"quoted\" page' 2026-12-01T09:00:00.000Z v3 v2
+arc_page repo/b-newest-Bb2 'Newest page' 2026-12-09T09:00:00.000Z
+arc_page repo/c-mine-Cc3 'This session page' 2026-12-05T09:00:00.000Z
+arc_page other/d-elsewhere-Dd4 'Another project' 2026-12-10T09:00:00.000Z
+mkdir -p "$TMP/status/artifacts/sid-1"
+printf 'published%s%s%sclaude.ai  This session page\n' "$T" "$ARCF/repo/c-mine-Cc3/index.html" "$T" \
+    > "$TMP/status/artifacts/sid-1/.published"
+export CLAUDE_ARTIFACT_ARCHIVE="$ARCF"
+
 rows=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "$TX" "sid-1")
 
 n=$(printf '%s\n' "$rows" | awk -F"$T" 'NF==3' | wc -l | tr -d ' ')
@@ -83,11 +105,30 @@ tot=$(printf '%s\n' "$rows" | wc -l | tr -d ' ')
     && ok "every row is <kind><TAB><path><TAB><display> ($tot rows)" \
     || bad "malformed or missing rows ($n of $tot valid)" "$rows"
 
-# Group order: changed -> transcript -> repo
+# Group order: changed -> published -> archive -> transcript -> repo
 kinds=$(printf '%s\n' "$rows" | awk -F"$T" '{print $1}' | uniq | tr '\n' ' ')
-[ "$kinds" = "changed transcript repo " ] \
-    && ok "priority order holds: changed, then transcript, then repo" \
+[ "$kinds" = "changed published archive transcript repo " ] \
+    && ok "priority order holds: changed, published, archive, transcript, repo" \
     || bad "unexpected group order: [$kinds]" "$rows"
+
+# The archive group (decision 42): this project's pages only, newest first, each once,
+# titled, and an older copy says so.
+arc_rows=$(printf '%s\n' "$rows" | awk -F"$T" '$1=="archive" {print $2 "|" $3}')
+want_arc="$ARCF/repo/b-newest-Bb2/index.html|arch    Newest page
+$ARCF/repo/a-oldest-Aa1/index.html|arch    Oldest \"quoted\" page (older copy)"
+[ "$arc_rows" = "$want_arc" ] \
+    && ok "the archive group lists this project's other pages, newest first, titled" \
+    || bad "archive rows wrong" "got: [$arc_rows]"
+pub_rows=$(printf '%s\n' "$rows" | awk -F"$T" '$1=="published" {print $3}')
+[ "$pub_rows" = "web     This session page" ] \
+    && [ "$(printf '%s\n' "$rows" | grep -c 'c-mine-Cc3')" -eq 1 ] \
+    && ok "a page this session published shows once, under published, by its title" \
+    || bad "this session's page is missing, untitled or listed twice" "$rows"
+capped=$(CLAUDE_ARTIFACT_ARCHIVE_MAX=1 "$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "" "sid-1" \
+    | awk -F"$T" '$1=="archive"' | wc -l | tr -d ' ')
+[ "$capped" -eq 1 ] \
+    && ok "CLAUDE_ARTIFACT_ARCHIVE_MAX caps the archive group" \
+    || bad "the archive cap did not hold ($capped rows with a cap of 1)"
 
 # Tracked modification precedes untracked additions inside changed
 m_line=$(printf '%s\n' "$rows" | grep -n 'modified.html' | head -1 | cut -d: -f1)
@@ -221,6 +262,19 @@ grep -q 'display-popup .*claude-artifact-picker.sh %3' "$TMUX_LOG" \
     && ok "pressed in an editor pane (%4), the popup anchors on the conversation pane (%3)" \
     || bad "popup did not step off the editor pane onto %3" "$(cat "$TMUX_LOG")"
 
+# Sized to its rows and centred over the stub's 120x45 pane at 0,0. -y is the bottom
+# edge (docs/macos-traps.md, Popups). No session id, so no published or chat rows.
+lrows=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$FIX" "" "")
+lcount=$(printf '%s\n' "$lrows" | grep -c .)
+lwide=$(printf '%s\n' "$lrows" | awk -F"$T" '{ if (length($3) > m) m = length($3) } END { print m }')
+pw_want=$(( lwide + 7 )); ph_want=$(( lcount + 5 ))
+[ "$pw_want" -lt 40 ] && pw_want=40
+px_want=$(( (120 - pw_want) / 2 )); py_want=$(( (45 - ph_want) / 2 + ph_want ))
+geo=$(grep -o 'display-popup -E -x [0-9]* -y [0-9]* -w [0-9]* -h [0-9]*' "$TMUX_LOG")
+[ "$lcount" -ge 6 ] && [ "$geo" = "display-popup -E -x $px_want -y $py_want -w $pw_want -h $ph_want" ] \
+    && ok "the popup is sized to its $lcount rows and centred over the pane ($geo)" \
+    || bad "popup geometry wrong" "got [$geo], want -x $px_want -y $py_want -w $pw_want -h $ph_want ($lcount rows)"
+
 # 1-artifact repo: Alt v opens directly without display-popup
 ONE="$TMP/one"; mkdir -p "$ONE"
 ( cd "$ONE" && git init -q . && printf '<h1>Sole</h1>\n' > sole.html ) >/dev/null 2>&1
@@ -239,6 +293,17 @@ TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$ONE" \
 [ -s "$OPEN_LOG" ] && ! grep -q 'display-popup' "$TMUX_LOG" \
     && ok "with a single artifact, Alt v opens Live-DOM directly with no intermediate popup" \
     || bad "single-artifact toggle did not go straight to open" "open=[$(cat "$OPEN_LOG")] tmux=[$(cat "$TMUX_LOG")]"
+
+# Archived pages do not count (decision 42): the sole file still opens directly.
+arc_page one/kept-Ee5 'Archived for one' 2026-12-11T09:00:00.000Z
+arc_page one/kept-Ff6 'Also archived for one' 2026-12-12T09:00:00.000Z
+: > "$TMUX_LOG"; : > "$OPEN_LOG"
+TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$ONE" \
+    "$BASH5" "$TMP/stubhooks/artifacts/claude-artifact-toggle.sh" %3 </dev/null >/dev/null 2>&1
+[ "$(CLAUDE_ARTIFACT_ARCHIVE="$ARCF" "$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "$ONE" "" "" | grep -c "^archive$T")" -eq 2 ] \
+    && grep -q 'sole.html' "$OPEN_LOG" && ! grep -q 'display-popup' "$TMUX_LOG" \
+    && ok "archived pages do not count: one file and two archived pages still open directly" \
+    || bad "archived pages sent Alt v to the picker" "open=[$(cat "$OPEN_LOG")] tmux=[$(cat "$TMUX_LOG")]"
 
 : > "$TMUX_LOG"; : > "$OPEN_LOG"
 TMUX_CALL_LOG="$TMUX_LOG" STUB_REPO="$FIX" \
@@ -575,7 +640,7 @@ done
     && ok "the commit is pushed to the remote" \
     || bad "the archive commit never reached the remote"
 listed=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "" "" "sid-arc")
-[ "$listed" = "published${T}$ADIR/page.html${T}claude.ai  Test Page" ] \
+[ "$listed" = "published${T}$ADIR/page.html${T}web     Test Page" ] \
     && ok "Alt v's list offers the archived page as this session's published artifact" \
     || bad "the archived page is not in Alt v's list" "$listed"
 rm -f "$ARC_LOG"
@@ -741,7 +806,7 @@ meta=$("$REAL_JQ" -r '[.title, .url, .slug, .version, .content_version, .page] |
     && ok "a publish_files page is archived with its files, its slug and its version" \
     || bad "a publish_files page was not archived as published" "meta: $meta; files: $(cd "$ARC" && find scratch -name '*MpF*' | tr '\n' ' ')"
 listed=$("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "" "" "sid-arc")
-[[ $listed == "published${T}$MDIR/index.html${T}claude.ai  MCP Page: one"* ]] \
+[[ $listed == "published${T}$MDIR/index.html${T}web     MCP Page: one"* ]] \
     && ok "Alt v's list offers the publish_files page first" \
     || bad "the publish_files page is not at the top of Alt v's list" "$(head -1 <<< "$listed")"
 # A refused call: its result even carries an object with a link, as a conflict

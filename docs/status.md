@@ -69,6 +69,17 @@ whole suite could not reach.
      GitHub remote. Only pages published after it was set up are in it, plus this
      conversation's, archived when the hook was first run; earlier transcripts were
      not scanned.
+   - Since decision 41 (2026-12-15) it also archives pages published through the
+     `claude-artifacts` MCP server. Pages published that way from 12 to 15 Dec were
+     not archived, the Rust port roadmap among them, and only a republish brings one
+     in.
+   - Since decision 42 (2026-12-15) Alt v lists every page archived for the repo's
+     project, from any session, in a smaller picker with no preview. Its Round 3d
+     line is unrun. `claude-artifact-preview.sh` has no caller since; whether it is
+     deleted is the user's call.
+   - Decision 43 (2026-12-15) stops Claude Code opening a new artifact in the
+     browser. Whether that covers the `claude-artifacts` MCP server is unknown until
+     its Round 3d line is run.
 
 7. **Commit the 2026-11 clarity pass** (the renames in
    [history/renames.md](history/renames.md)). Until it is committed,

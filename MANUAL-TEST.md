@@ -212,8 +212,9 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
 - [ ] Save the page from the editor → the viewer reloads and keeps its scroll
       position. If it does not, check `:set backupcopy?` in nvim: `yes` writes in
       place, which the viewer is known to miss (`docs/macos-traps.md`).
-- [ ] With several artifacts, **`Alt v`** → the picker laid over Claude's pane.
-      **Enter** opens the marked rows in the viewer, **ctrl-e** in the editor,
+- [ ] With several artifacts, **`Alt v`** → a small picker centred over Claude's
+      pane, one title per row and no preview (decision 42). Is it a comfortable
+      size? **Enter** opens the marked rows in the viewer, **ctrl-e** in the editor,
       **ctrl-o** in the default browser. **`Alt v`** or **Esc** closes it.
 - [ ] A page linking to a website: the link does nothing in the viewer (pages run
       offline). **`Cmd O`** opens the page in the default browser, where it works.
@@ -222,7 +223,7 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       When the reply ends, the page is in `~/projects/claude-artifacts/<project>/`,
       `INDEX.md` lists it, and it is on GitHub (private): at once if the archive's
       last push was five minutes ago or more, else with the first push after that
-      (decision 34). **`Alt v`** offers it as a `claude.ai` row and opens it in the
+      (decision 34). **`Alt v`** offers it as a `web` row and opens it in the
       viewer, not the browser.
 - [ ] Decision 35, SessionEnd. Have Claude publish two pages a minute apart, then quit
       Claude Code (`/exit`) straight after the second reply. Within a minute both
@@ -240,7 +241,14 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
       with `publish_files`, then a small change made with `edit_version`. When each
       reply ends the page is in `~/projects/claude-artifacts/<project>/<title>-<id>/`
       as `index.html`, with the change, `INDEX.md` lists it once, and **`Alt v`** in that
-      pane offers it as a `claude.ai` row and opens the changed version.
+      pane offers it as a `web` row and opens the changed version.
+- [ ] Decision 42, the archive in Alt v. In a pane whose session published nothing
+      (after `/clear` will do), **`Alt v`** in this repo → the picker lists the pages
+      archived for it as `arch` rows, newest first, and Enter on one opens it in the
+      viewer, from the picker popup, and the viewer stays open after it closes.
+- [ ] Decision 43. Restart Claude Code, then ask Claude to publish a new page. No
+      browser window opens. Note whether that held for a page published through the
+      `claude-artifacts` server (the docs only promise it for the Artifact tool).
 
 ## Round 4 — keys
 

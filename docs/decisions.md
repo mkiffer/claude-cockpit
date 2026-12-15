@@ -473,6 +473,52 @@ once this was built).
   call did not name in the folder. A republish that has a page replaces it, and stale
   side files are harmless offline.
 
+**42. Alt v lists the whole archive for the repo, in a picker sized to its rows, with
+no preview** (2026-12-15, the user's choice). Alt v's *published* group lists only what
+the pane's current session published, so a page from another pane, or from before a
+`/clear`, was archived but never offered.
+
+- **A fifth group, `archive`, after `published`.** It lists every page under
+  `~/projects/claude-artifacts/<project>/` for the repo's project (its basename, by the
+  hook's own rule), newest first by `meta.json`'s `published`, skipping any page the
+  *published* group already shows, and capped at `CLAUDE_ARTIFACT_ARCHIVE_MAX` (40).
+  A page whose `content_version` lags its `version` says *(older copy)*. Only this
+  project's pages: other projects' are in `INDEX.md`.
+- **Read with builtins, sorted without a spawn.** Alt v runs the list on every press.
+  `meta.json` is written by jq one field per line, so a line match reads it, and ISO
+  times sort as strings. The list measured 40ms on this repo before and after, and no
+  cache was added (CLAUDE.md: measure first).
+- **The archive does not count for the one-artifact shortcut.** Almost every repo has
+  archived pages, so counting them would send Alt v to the picker every time. Alt v
+  still opens a repo's single file at once, and the archive is in the picker.
+- **The picker shows one title per row and no preview**, in the user's words *"picker
+  can be smaller and does not require a preview - just the title for now"*. A row is a
+  short kind marker and a title: `web` and `arch` pages show their title, files their
+  path (a `<title>` would cost a read per row on every press), chat blocks as before.
+  The header is one short line; the repo's name moved into the prompt.
+- **The popup is sized to its rows and centred over the conversation pane**, rather
+  than laid over all of it, so it reads the list once more before the picker does.
+  It stays on the conversation pane because the viewer and the editor sit beside it.
+  Sizing it found that **`display-popup -y` is the popup's bottom edge**
+  (`docs/macos-traps.md`, *Popups*): the old full-pane popup only landed right because
+  the conversation pane starts at row 0.
+
+**43. A published artifact no longer opens in the browser** (2026-12-15, the user's
+choice). Claude Code opens the claude.ai page in the default browser on an artifact's
+first publish. Nothing in this repo did it. Since decision 41 every page is archived
+when the reply ends and Alt v opens it offline, so the browser tab was a second copy,
+and an unwelcome window when the Mac is driven from the iPad.
+
+- **`CLAUDE_CODE_ARTIFACT_AUTO_OPEN=0` in `claude/settings.json`'s `env`**, the one
+  documented switch (Claude Code's artifacts and env-vars pages). There is no settings
+  key and no claude.ai preference for it.
+- **Not known: whether it covers the `claude-artifacts` MCP server's publishes.** The
+  docs describe the Artifact tool. `MANUAL-TEST.md` has the check. If it does not, the
+  open happens outside anything this repo owns, and nothing here closes browser tabs.
+- **The live page is a key away:** ctrl-o in the picker, `Cmd O` in the viewer, or
+  Claude Code's own ctrl-]. The live page is the one with its CDN libraries and its
+  fonts, which the archived copy can lack (decisions 31 and 36).
+
 ## The status line
 
 Not numbered, because it was settled in the build rather than in an interview.

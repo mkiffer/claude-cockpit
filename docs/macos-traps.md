@@ -177,6 +177,14 @@ written through.
   `-w 80 -h 49` gives a 78x47 terminal, and `-w 100% -h 100%` on a 200x50 client gives
   198x48. A popup taller than the client is refused (`height too large`), so pane
   height + 2 is not available for a full-height pane.
+- **`-y` is the popup's bottom edge, not its top; `-x` is its left.** Measured
+  2026-12-15 on a scratch server, a client attached by `expect` and its output
+  logged: `-x 5 -y 12 -w 20 -h 5` drew the frame on rows 7 to 11 (0-based), from
+  column 5. tmux takes `-y` minus the height, and 0 when that is negative. So a popup
+  laid over a pane at its `pane_top` lands right only while the pane starts at row 0,
+  which is why the old full-pane artifact popup never showed it. Pass `top + h`
+  (`claude-artifact-popup.sh`, decision 42). `review/claude-diff-popup.sh` still
+  passes `pane_top`, correct for a conversation pane at the top of the window.
 - **What a popup starts dies with it, unless it leaves the popup's terminal.**
   Measured 2026-12-15 on a scratch server with a client attached by `expect`: a child
   started in the background from a popup's command, `disown`ed, receives **SIGHUP**

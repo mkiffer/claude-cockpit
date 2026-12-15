@@ -33,7 +33,8 @@ the code disagree, the code is right.
   Outback Dusk. Pages run offline (decision 31). It floats over the iTerm2 window and
   docks left or right beside the editor (decision 32). Every page published with the
   Artifact tool or the claude-artifacts MCP server is archived in a private repo, `~/projects/claude-artifacts`, and
-  Alt v offers it (decision 33). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
+  Alt v offers it, from any session, in a small title-only picker (decisions 33 and 42),
+  rather than Claude Code opening it in the browser (decision 43). It reloads on save and takes Option chords (`Alt v`/`Alt h` back
   to iTerm2, `Alt e` into Neovim, `Alt [`/`Alt ]` to cycle).
 - **An editor per window, Alt e.** The first Alt e in a window splits a Neovim off
   on the right of the conversation. Alt e moves the keyboard between the two, and
@@ -178,7 +179,7 @@ those fire on every tool call. `CLAUDE.md` has the full list, and
 
 ```
 claude/
-  settings.json            Claude Code settings: the hooks, the status line, the theme
+  settings.json            Claude Code settings: the hooks, the status line, the theme, env
   statusline-command.sh    the status line
   themes/                  Outback Dusk for Claude Code's TUI
   hooks/                   everything tmux and the hooks run; SPEC.md in each folder

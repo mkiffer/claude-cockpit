@@ -221,12 +221,41 @@ mut artifact-stamp-cache artifacts-test.sh claude/hooks/artifacts/claude-artifac
 mut artifact-sunpath artifacts-test.sh claude/hooks/artifacts/claude-artifact-open.sh \
     'if [ "${#sock}" -gt 103 ]; then' 'if [ "${#sock}" -gt 250 ]; then' \
     'overlong socket path (>103 bytes) was accepted'
-mut artifact-role-step artifacts-test.sh claude/hooks/artifacts/claude-artifact-popup.sh \
-    'if [ -n "$role" ]; then' 'if false; then' \
+mut artifact-role-step artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    'if [ -n "$role" ] && [ -n "$RESOLVED_WINDOW" ]; then' 'if false; then' \
     'popup did not step off the editor pane onto %3'
 mut artifact-single-open artifacts-test.sh claude/hooks/artifacts/claude-artifact-toggle.sh \
-    'if [ "${#rows[@]}" -eq 1 ]; then' 'if [ "${#rows[@]}" -eq 999 ]; then' \
+    'if [ "${#own[@]}" -eq 1 ]; then' 'if [ "${#own[@]}" -eq 999 ]; then' \
     'single-artifact toggle did not go straight to open'
+# Alt v's archive group and the picker sized to its rows (decision 42).
+mut archive-group-source artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    '[ -d "$archive_dir" ] && _al_archive_rows "$archive_dir"' '[ -d "$archive_dir" ]' \
+    'archive rows wrong'
+mut archive-group-order artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    '[[ ${item%%$tab*} > ${sorted[i-1]%%$tab*} ]] || break' 'break' \
+    'archive rows wrong'
+mut archive-group-older artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    'title="$title (older copy)"' 'title="$title"' \
+    'archive rows wrong'
+mut archive-group-dedupe artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    $'        [ -f "$path" ] || continue\n        [ -n "${seen[$path]+set}" ] && continue\n' \
+    $'        [ -f "$path" ] || continue\n' \
+    "this session's page is missing, untitled or listed twice"
+mut archive-group-cap artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
+    '[ "$n" -lt "$CLAUDE_ARTIFACT_ARCHIVE_MAX" ] || break' ':' \
+    'the archive cap did not hold'
+mut archive-toggle-count artifacts-test.sh claude/hooks/artifacts/claude-artifact-toggle.sh \
+    "[[ \$row == archive\$'\\t'* ]] || own+=(\"\$row\")" 'own+=("$row")' \
+    'archived pages sent Alt v to the picker'
+mut artifact-popup-height artifacts-test.sh claude/hooks/artifacts/claude-artifact-popup.sh \
+    'h=$(( count + 5 ))' 'h=$(( count + 4 ))' \
+    'popup geometry wrong'
+mut artifact-popup-bottom artifacts-test.sh claude/hooks/artifacts/claude-artifact-popup.sh \
+    'y=$(( top + h ))' 'y=$top' \
+    'popup geometry wrong'
+mut artifact-popup-width artifacts-test.sh claude/hooks/artifacts/claude-artifact-popup.sh \
+    'w=$(( widest + 7 ))' 'w=$pw' \
+    'popup geometry wrong'
 # The viewer runs offline and refuses EVAL unless started for a test (decision 31).
 mut artifact-offline-rules artifacts-test.sh webview/claude-webview.swift \
     'self.webView.configuration.userContentController.add(list)' '_ = list' \

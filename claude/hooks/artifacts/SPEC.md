@@ -3,14 +3,16 @@
 **Purpose.** Render HTML and SVG artifacts produced in a Claude Code session in a
 real interactive WebKit (`WKWebView`) Live-DOM window (`webview/claude-webview.swift`),
 discovering `.html`/`.svg` files in the repo, pages the session published with the
-Artifact tool or the MCP server (archived by a Stop hook, decisions 33 and 41), and fenced ```` ```html ```` /
+Artifact tool or the MCP server (archived by a Stop hook, decisions 33 and 41), every
+other page archived for the repo's project (decision 42), and fenced ```` ```html ```` /
 ```` ```svg ```` blocks from the session transcript, without any `PostToolUse` hook.
 
 The flow:
 - `tmux M-v` → `claude-artifact-toggle.sh`:
   - if the Live-DOM viewer is already showing this repo → focus it (`Alt v` or
     `Alt h` inside the viewer focuses iTerm2 right back);
-  - if exactly one artifact exists → `claude-artifact-open.sh` straight into Live-DOM;
+  - if exactly one artifact exists, not counting the archive's rows →
+    `claude-artifact-open.sh` straight into Live-DOM;
   - if zero or several exist → `claude-artifact-popup.sh` → `display-popup` →
     `claude-artifact-picker.sh`.
 - `tmux M-V` → `claude-artifact-popup.sh` (always opens the picker popup).
@@ -27,22 +29,36 @@ popup otherwise.
 - **When pressed in a pane with `@claude-role`:** steps onto the window's first
   pane without a role so the editor reviews its conversation's artifacts.
 - **Live viewer check:** queries `STATE` on the server's Unix socket; when `.count > 0`
-  and `.repo` matches `RESOLVED_REPO`, sends `FOCUS` and exits.
+  and `.repo` matches the conversation's repo, sends `FOCUS` and exits.
+- **The one-artifact shortcut** counts every row but the `archive` group's
+  (decision 42). With exactly one, it opens that row; otherwise the popup.
 
 ## claude-artifact-popup.sh (Alt V in tmux)
 
-**Supposed to:** open the artifact picker popup laid over the conversation pane.
+**Supposed to:** open the artifact picker popup sized to its rows and centred over the
+conversation pane (decision 42).
 
 - **Run as:** `claude-artifact-popup.sh [pane_id]`, from `bind -n M-V run-shell -b`,
   from `claude-artifact-toggle.sh`, or from `⌥⇧V` inside `claude-webview`.
-- **Geometry:** integer pane coordinates clamped to client dimensions, identical
-  to `review/claude-diff-popup.sh`.
+- **When pressed in a pane with `@claude-role`:** anchors on the window's first pane
+  without one (`claude_artifact_context`).
+- **Size:** reads the list itself, before the picker does. Width is the widest
+  `<display>` plus 7 (fzf's pointer and marker, its scrollbar, slack, the border), at
+  least the header plus 4 and the repo's name plus 20, and for an empty list at least
+  42; height is the row count plus 5 (prompt, fzf's separator, header, border), at
+  least 7. Both are capped at the pane's size, which is clamped to the client's.
+- **Position:** centred over the pane. `-y` is passed as the popup's **bottom** edge,
+  `top + h`, because that is how tmux reads it (`docs/macos-traps.md`, *Popups*).
 
 ## claude-artifact-picker.sh
 
-**Supposed to:** be the modal `fzf` chooser inside the popup.
+**Supposed to:** be the modal `fzf` chooser inside the popup: one row per artifact,
+showing field 3 (a kind marker and a title), with no preview (decision 42).
 
 - **Run as:** `claude-artifact-picker.sh [pane_id]`, inside the popup.
+- **Prompt and header:** the repo's name is the prompt; the header is
+  `CLAUDE_ARTIFACT_HEADER` from `claude-artifact-list.sh`, kept short because the
+  popup's width has to fit it.
 - **`CLAUDE_ARTIFACT_DRYRUN=1`:** prints the discovered rows and exits.
 - **No artifacts:** `ct_empty_state`, where any key re-checks and Esc or q closes.
 - **Keys:**
@@ -59,21 +75,38 @@ popup otherwise.
 ## claude-artifact-list.sh
 
 **Supposed to:** list discoverable HTML and SVG artifacts as
-`<kind>\t<abs_path>\t<display>`, in priority order:
+`<kind>\t<abs_path>\t<display>`, where `<display>` is a short kind marker and a title,
+in priority order:
 
 1. `changed`: modified or untracked `*.html`, `*.htm`, `*.svg` in `<repo>` via
    `git status --porcelain=v1 -uall --no-renames -z` (tracked edits first, then
    untracked; deleted and ignored entries skipped).
 2. `published`: the rows `claude-artifact-archive.sh` wrote to
    `~/.claude/status/artifacts/<sid>/.published`, newest first, skipping any whose
-   archived file is gone. Read with builtins.
-3. `transcript`: fenced ```` ```html ```` / ```` ```svg ```` blocks extracted from
+   archived file is gone. Read with builtins. Shown as `web     <title>` (the row's
+   `claude.ai  ` prefix is dropped).
+3. `archive` (decision 42): every folder under
+   `${CLAUDE_ARTIFACT_ARCHIVE:-~/projects/claude-artifacts}/<project>/`, where
+   `<project>` is `<repo>`'s basename with anything outside `[a-zA-Z0-9._-]` made `_`,
+   the archive hook's rule. Each folder's `meta.json` gives `title`, `published`,
+   `page` (default `index.html`), `version` and `content_version`, read with builtins
+   (a line match; a title's `\"` and `\\` are undone). Shown as `arch    <title>`, with
+   ` (older copy)` when `content_version` is set and differs from `version`. Newest
+   `published` first, by an insertion sort with no spawn; skips a page whose file is
+   gone, a `page` that climbs out of its folder, and any path an earlier group
+   listed; capped at `CLAUDE_ARTIFACT_ARCHIVE_MAX` (40). No `<repo>`, no group.
+4. `transcript`: fenced ```` ```html ```` / ```` ```svg ```` blocks extracted from
    `<transcript>` via `lib/claude-artifacts.jq` into
    `~/.claude/status/artifacts/<sid>/block-<NNN>.<ext>`, newest block first,
    cached against `<mtime>|<size>` in `.stamp`.
-4. `repo`: clean `*.html`, `*.htm`, `*.svg` files in `<repo>` (skipping `changed`
+5. `repo`: clean `*.html`, `*.htm`, `*.svg` files in `<repo>` (skipping `changed`
    paths and build/vendor folders), sorted newest mtime first, capped at
    `CLAUDE_ARTIFACT_REPO_MAX` (40).
+
+Also defines `claude_artifact_context [pane]` for the toggle, the popup and the
+picker (callers source `lib/claude-resolve-pane.sh` first): resolves the pane, steps
+off a pane with `@claude-role` onto the window's first pane without one, and sets
+`ART_PANE`, `ART_REPO`, `ART_SID` and `ART_TRANSCRIPT`.
 
 ## claude-artifact-archive.sh (the Stop hook)
 
@@ -165,6 +198,8 @@ for Alt v (decisions 33 and 41).
 
 **Supposed to:** render syntax-highlighted HTML/SVG source inside fzf's preview
 window with `delta`, sourcing `lib/claude-theme.sh` so no literal hexes live here.
+**No caller since decision 42**, when the picker lost its preview; kept until the
+user decides whether it goes.
 
 - **Sourced** as `. claude-artifact-preview.sh <kind> <abs_path>`.
 - Every variable carries an `_ap_` prefix and is unset before returning.
