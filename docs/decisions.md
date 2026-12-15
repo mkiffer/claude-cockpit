@@ -495,7 +495,8 @@ the pane's current session published, so a page from another pane, or from befor
   can be smaller and does not require a preview - just the title for now"*. A row is a
   short kind marker and a title: `web` and `arch` pages show their title, files their
   path (a `<title>` would cost a read per row on every press), chat blocks as before.
-  The header is one short line; the repo's name moved into the prompt.
+  The header is one short line; the repo's name moved into the prompt. The preview
+  script, `claude-artifact-preview.sh`, went with it, and its two rig B checks.
 - **The popup is sized to its rows and centred over the conversation pane**, rather
   than laid over all of it, so it reads the list once more before the picker does.
   It stays on the conversation pane because the viewer and the editor sit beside it.

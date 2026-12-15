@@ -194,16 +194,6 @@ for Alt v (decisions 33 and 41).
 - **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offset
   where it was, so the next turn redoes the work.
 
-## claude-artifact-preview.sh
-
-**Supposed to:** render syntax-highlighted HTML/SVG source inside fzf's preview
-window with `delta`, sourcing `lib/claude-theme.sh` so no literal hexes live here.
-**No caller since decision 42**, when the picker lost its preview; kept until the
-user decides whether it goes.
-
-- **Sourced** as `. claude-artifact-preview.sh <kind> <abs_path>`.
-- Every variable carries an `_ap_` prefix and is unset before returning.
-
 ## claude-artifact-open.sh
 
 **Supposed to:** be the **single entry** to `claude-webview`.

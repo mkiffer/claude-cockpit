@@ -2,7 +2,7 @@
 # The Live-DOM artifact viewer (Alt v / Alt V). Four rigs:
 #
 #   A. NO TMUX            artifact discovery, transcript extraction and stamp cache
-#   B. NO TMUX            delta source preview, dry-run RPC and 103-byte socket guard
+#   B. NO TMUX            dry-run RPC and 103-byte socket guard
 #   C. A RECORDING STUB   popup geometry, @claude-role step-off and 1-vs-many toggle
 #   D. LIVE WKWEBVIEW     real WebKit DOM, JS click state, fallback CSS, live-reload,
 #                         offline rules and the EVAL gate (decision 31)
@@ -184,18 +184,8 @@ c2=$(wc -l < "$JQ_COUNT" | tr -d ' ')
     && ok "transcript stamp cache hits on warm run (jq spawns: $c1 cold, $c2 warm)" \
     || bad "transcript cache missed or stub bypassed (cold=$c1, warm=$c2)"
 
-# --- Rig B: preview, dry-run RPC and socket length guard ---------------------------
-printf '\n\033[1mB. preview, dry-run RPC and socket guard\033[0m\n'
-
-hex_in_preview=$(grep -c -E '#[0-9a-fA-F]{6}' "$REPO/claude/hooks/artifacts/claude-artifact-preview.sh" || :)
-[ "${hex_in_preview:-0}" -eq 0 ] \
-    && ok "claude-artifact-preview.sh carries zero literal hexes (sources claude-theme.sh)" \
-    || bad "claude-artifact-preview.sh has $hex_in_preview literal hexes"
-
-pv_out=$(FZF_PREVIEW_COLUMNS=90 "$BASH5" -c ". '$HOOKS/artifacts/claude-artifact-preview.sh' changed '$FIX/modified.html'")
-printf '%s' "$pv_out" | perl -pe 's/\e\[[0-9;]*m//g' | grep -q 'Modified v2' \
-    && ok "preview renders HTML content through delta" \
-    || bad "preview output missing expected HTML text" "$pv_out"
+# --- Rig B: dry-run RPC and socket length guard -----------------------------------
+printf '\n\033[1mB. dry-run RPC and socket guard\033[0m\n'
 
 dry=$(CLAUDE_ARTIFACT_OPEN_DRYRUN=1 "$BASH5" "$HOOKS/artifacts/claude-artifact-open.sh" \
     --origin %3 "$FIX" modified.html "spaced card.html")

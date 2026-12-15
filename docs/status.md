@@ -75,8 +75,8 @@ whole suite could not reach.
      in.
    - Since decision 42 (2026-12-15) Alt v lists every page archived for the repo's
      project, from any session, in a smaller picker with no preview. Its Round 3d
-     line is unrun. `claude-artifact-preview.sh` has no caller since; whether it is
-     deleted is the user's call.
+     line is unrun. The preview script it used, `claude-artifact-preview.sh`, was
+     deleted at the user's word with its two rig B checks.
    - Decision 43 (2026-12-15) stops Claude Code opening a new artifact in the
      browser. Whether that covers the `claude-artifacts` MCP server is unknown until
      its Round 3d line is run.
