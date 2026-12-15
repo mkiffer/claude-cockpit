@@ -114,19 +114,22 @@ startup also offer the live instances and past conversations.
 
 ## claude-menu.sh (Alt /)
 
-**Supposed to:** list every binding grouped as NAVIGATION, TOGGLES and MODES.
-**Enter runs the action**, so it stays useful after you've learnt the keys.
+**Supposed to:** list every cockpit key with its hint, grouped NAVIGATION,
+TOGGLES, WINDOWS and MODES. **Enter presses the key for you**, so the menu stays
+useful after you've learnt the keys.
 
-- **Run as:** `claude-menu.sh [origin-pane]`, from `tmux.conf` `M-/`.
-- **The table in the script is the one source of truth for this menu.** Each row
-  is `kind|payload|group|keys|label`:
-
-  | Kind | Payload | On Enter |
-  |------|---------|----------|
-  | `pick` | a script path relative to the hooks root, e.g. `pickers/claude-switcher.sh` | `exec` it with the origin pane, so it takes over this popup |
-  | `hook` | a script plus its arguments, e.g. `editor/claude-divider.sh right` | run it, output discarded, then close |
-  | `tmux` | a tmux command | `ctmux <payload>`, then close |
-
-- **Must stay in step with `tmux/tmux.conf`.** `pickers-test.sh` checks that
-  every `tmux` payload is a real tmux command, and that every `pick` and `hook`
-  script exists and is executable.
+- **Run as:** `claude-menu.sh [origin-pane]`, from `tmux.conf` `M-/`. The origin
+  is accepted and unused. `claude-menu.sh --rows` prints the rows and exits.
+- **There is no table in the script.** `tmux/tmux.conf` is the one source: each
+  binding's `-N "GROUP: label"` note, read back from the running server with one
+  `list-keys -N` call for the root and prefix tables. Notes not shaped `GROUP:
+  label` are skipped, which leaves out tmux's own default notes. Groups show in
+  the order above; a group the script does not name is listed after them.
+- **Rows** name the key the way it is pressed: `Alt a`, `Alt Space ;`.
+- **Enter** runs `run-shell -b -C "send-keys -K -c <client> <keys>"` and exits.
+  `send-keys -K` feeds the key to the client's key tables as if typed, so a row
+  does exactly what its key does. It spawns no process. Each key is quoted, so `;` reaches tmux as a key rather than as a
+  command separator.
+- **`pickers-test.sh` 6 to 6c:** every root-table binding in `tmux.conf` carries
+  a note, `--rows` lists exactly the noted keys, and Enter replays a prefix key
+  (zoom) and `;` (previous pane) through a real client.

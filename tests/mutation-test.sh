@@ -94,6 +94,18 @@ mut launcher-close pickers-test.sh claude/hooks/pickers/claude-launcher.sh \
 mut switcher-reload pickers-test.sh claude/hooks/pickers/claude-switcher.sh \
     $'        --bind "start:reload($rows_cmd --switcher)" \\\n' '' \
     "the switcher's two-phase draw is broken"
+mut menu-note-missing pickers-test.sh tmux/tmux.conf \
+    'bind -N "NAVIGATION: focus the pane above" -n M-k' 'bind -n M-k' \
+    'a root-table binding has no GROUP: note'
+mut menu-prefix-table pickers-test.sh claude/hooks/pickers/claude-menu.sh \
+    "list-keys -N -P 'P: ' -T prefix" "list-keys -N -P 'Q: ' -T prefix" \
+    'tmux.conf notes'
+mut menu-replay pickers-test.sh claude/hooks/pickers/claude-menu.sh \
+    "send-keys -K -c '\$client'" "send-keys -t '\$client'" \
+    "did not zoom the window"
+mut menu-quote pickers-test.sh claude/hooks/pickers/claude-menu.sh \
+    $'        *)     printf "\'%s\'" "$1" ;;' $'        *)     printf \'%s\' "$1" ;;' \
+    'left focus on'
 mut preview-seal review-test.sh claude/hooks/review/claude-diff-preview.sh \
     $'        [ "${_dp_lines[-1]}" = "$_dp_sent" ] || continue\n' '' \
     'an unsealed file was served as a complete render'
@@ -187,8 +199,8 @@ mut lua-autoread editor-test.sh nvim/lua/claude/init.lua \
     'pcall(vim.cmd.checktime)' 'local _ = 0' \
     'after FocusGained'
 mut no-switch-hook preflight.sh tmux/tmux.conf \
-    $'bind -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\n' \
-    $'bind -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\nset-hook -g session-window-changed "run-shell -b true"\n' \
+    $'bind -N "TOGGLES: centre line left (the editor gains, Claude gives)" -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\n' \
+    $'bind -N "TOGGLES: centre line left (the editor gains, Claude gives)" -n \'M-,\' run-shell -b "~/.claude/hooks/editor/claude-divider.sh left \'#{window_width}\'"\nset-hook -g session-window-changed "run-shell -b true"\n' \
     'a window switch runs something'
 # The fleet bar sources its palette instead of copying it (preflight 4), and the one
 # jq module compiles (preflight 2).

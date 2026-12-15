@@ -26,6 +26,7 @@ TMP=$(mktemp -d)
 # unlink it, so a rig without this line leaves one per run in /tmp/tmux-$UID forever.
 cleanup() {
     "$TM" -L "$SOCK" kill-server 2>/dev/null
+    [ -n "${MS:-}" ] && "$TM" -L "$MS" kill-server 2>/dev/null && rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$MS"
     [ -n "${WS:-}" ] && wtm kill-server 2>/dev/null
     rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$SOCK"
     rm -rf "$TMP"
@@ -161,39 +162,52 @@ case "$(prompt_line)" in *'claude > bet '*) ok "Esc returns to normal mode and k
 err=$(cat "$TMP/sel.err" 2>/dev/null | head -3)
 [ -z "$err" ] && ok "the picker ran with no errors on stderr" || bad "stderr from the picker" "$err"
 
-# --- 6. the menu's tmux payloads are real tmux commands ----------------------------
-# MEMBERSHIP IN THE FULL COMMAND LIST, not `list-commands <name>`: that EXITS 0 AND
-# PRINTS NOTHING for a command tmux does not have, so its status says nothing at all
-# about validity. Measured 2026-09-10 -- the same shape as the Windows machine's
-# `rename-tab --tab-id`, which exits 0 for an id that does not exist.
-#
-# BOTH NAMES COUNT. list-commands prints "set-option (set) ..." -- the parenthesised
-# alias is a real command name and the menu uses one (`set -g mouse`), so an
-# aliases-blind check would have reported the working table as broken.
-cmds="|$("$TM" list-commands | sed -E 's/^([a-z-]+)( \(([a-z-]+)\))?.*/\1|\3/' | tr '\n' '|')"
-bad_cmd=0
-while IFS='|' read -r kind payload rest; do
-    [ "$kind" = "tmux" ] || continue
-    cmd="${payload%% *}"
-    case "$cmds" in
-        *"|$cmd|"*) ;;
-        *) bad_cmd=$((bad_cmd+1)); bad "menu names a command tmux does not have: $cmd" ;;
-    esac
-done < <(grep '^tmux|' "$REPO/claude/hooks/pickers/claude-menu.sh")
-[ "$bad_cmd" -eq 0 ] && ok "every tmux payload in the menu is a real tmux command"
+# --- 6. every root-table key in tmux.conf carries a hint for Alt / -----------------
+# The menu has no table of its own: its rows are tmux.conf's -N notes. So a binding
+# added without a note is a key the menu never shows. Read from the FILE, because
+# list-keys -T root also holds tmux's default mouse bindings.
+unnoted=$(grep -E '^bind ' "$REPO/tmux/tmux.conf" | grep -E ' -n ' | grep -vE ' -N "[A-Z]+: ' || true)
+[ -z "$unnoted" ] && ok "every root-table binding in tmux.conf carries a GROUP: note" \
+                  || bad "a root-table binding has no GROUP: note, so Alt / does not list it" "$unnoted"
 
-# --- 6b. and every SCRIPT payload names something that exists and can run ----------
-# The menu is the discoverable half of this cockpit -- it is where you look when you
-# have forgotten a key -- so a row naming a script that was renamed, or never built,
-# is a dead end at exactly the wrong moment. `hook` rows carry arguments, so only the
-# first word is the script.
-missing=0
-while IFS='|' read -r kind payload rest; do
-    case "$kind" in pick|hook) ;; *) continue ;; esac
-    script="${payload%% *}"
-    [ -x "$REPO/claude/hooks/$script" ] || { missing=$((missing+1)); bad "the menu names a script that is not there: $script"; }
-done < <(grep -E '^(pick|hook)\|' "$REPO/claude/hooks/pickers/claude-menu.sh")
-[ "$missing" -eq 0 ] && ok "every script the menu offers exists and is executable"
+# --- 6b. the menu lists every noted key, from the running server -------------------
+# A server loaded with this repo's tmux.conf. The count to match comes from the file,
+# so a parse that drops the prefix table (or anything else) comes up short.
+MS="cockpit-menu-$$"
+mtm() { "$TM" -L "$MS" "$@"; }
+mtm -f "$REPO/tmux/tmux.conf" new-session -d -s m -x 160 -y 40 -c "$TMP"
+want=$(grep -cE '^bind .*-N "[A-Z]+: ' "$REPO/tmux/tmux.conf")
+msock=$(mtm display -p '#{socket_path}')
+mrows=$(TMUX="$msock,1,0" "$BASH5" "$REPO/claude/hooks/pickers/claude-menu.sh" --rows)
+got=$(printf '%s' "$mrows" | grep -c .)
+[ "$want" -gt 0 ] && [ "$got" -eq "$want" ] \
+  && ok "Alt / lists all $want noted keys, root and prefix tables both" \
+  || bad "Alt / listed $got rows; tmux.conf notes $want keys" "$mrows"
+printf '%s\n' "$mrows" | grep -qE $'\tNAVIGATION +Alt Space ; +back to the previous pane$' \
+  && ok "a prefix row is named the way it is pressed (Alt Space ;)" \
+  || bad "the prefix row for ; is missing or mislabelled" "$mrows"
+
+# --- 6c. Enter presses the key: a real client, a real popup, a replayed key -------
+# The witness is tmux's own state after the popup has gone, not anything the menu
+# drew. z is a prefix key (two keys replayed); ; is the one a bare tmux command
+# string would swallow as a separator, so it checks the quoting.
+mtm split-window -h -t m
+mtm bind -n M-/ display-popup -E -w 70% -h 70% -e "PATH=/usr/bin:/bin:/usr/sbin:/sbin" \
+    "$BASH5 $REPO/claude/hooks/pickers/claude-menu.sh"
+mpress() { /usr/bin/expect -f "$REPO/tests/press-keys.exp" "$TM" "$MS" m 40 160 "$@" >/dev/null 2>&1; }
+mpress 1 alt-slash 2 i 0 'zoom this' 1 enter 2
+[ "$(mtm display -p -t m '#{window_zoomed_flag}')" = 1 ] \
+  && ok "Enter on 'zoom this pane' zoomed the window (Alt Space z, replayed)" \
+  || bad "Enter on 'zoom this pane' did not zoom the window"
+mtm resize-pane -Z -t m
+before=$(mtm display -p -t m '#{pane_id}')
+mpress 1 alt-slash 2 i 0 'previous pane' 1 enter 2
+after=$(mtm display -p -t m '#{pane_id}')
+[ -n "$before" ] && [ "$after" != "$before" ] \
+  && ok "Enter on 'back to the previous pane' moved focus (Alt Space ; survives quoting)" \
+  || bad "Enter on 'back to the previous pane' left focus on $after"
+mtm kill-server 2>/dev/null
+rm -f "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/$MS"
 
 # --- 7. both choosers exit after acting, and neither loops on success -------------
 # ANCHORED ON THE fzf --bind LINE, not on the string anywhere in the file. Both

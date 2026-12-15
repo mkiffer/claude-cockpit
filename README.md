@@ -21,7 +21,7 @@ the code disagree, the code is right.
 - **Pickers**, each an fzf popup over the current pane:
   - **Alt a** jumps to any live instance, with a live preview of its screen.
   - **Alt s** starts Claude in a repo, in a new window.
-  - **Alt /** lists every binding, and Enter runs it.
+  - **Alt /** lists every key with its hint (the `-N` notes in `tmux.conf`), and Enter presses it.
   - A new session opens on a **startup dashboard** that also lists past
     conversations per repo, so `claude --resume` is one Enter away after a reboot.
 - **Diff review, Alt d.** A read-only list of the repo's changed files with a delta
@@ -112,7 +112,7 @@ applications.
 | Alt j / k | focus the pane below / above |
 | Alt a | jump to a Claude instance |
 | Alt s | start Claude in a repo |
-| Alt / | every binding, runnable |
+| Alt / | every key with its hint; Enter presses it |
 | Alt d | review changed files (press again, or Esc, to close) |
 | Alt v / Alt V | Live-DOM HTML & SVG artifact viewer / artifact picker |
 | Alt e | this window's editor, and back |

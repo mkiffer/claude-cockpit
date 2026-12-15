@@ -334,8 +334,9 @@ elif [ ! -r "$REPO/tmux/tmux.conf" ]; then
     skip "tmux/tmux.conf missing"
 else
     # From tmux.conf: every root-table Alt binding, plus whatever `set -g prefix` is.
-    # `tr -d` strips the quotes tmux.conf puts round 'M-/' and 'M-.'.
-    tmux_keys=$( { grep -E "^bind -n +'?M-" "$REPO/tmux/tmux.conf" | awk '{print $3}' | tr -d "\"'"
+    # `tr -d` strips the quotes tmux.conf puts round 'M-/' and 'M-.'. The sed drops
+    # each binding's -N "note" (Alt /'s label), so the key is field 3 again.
+    tmux_keys=$( { sed -E 's/ -N "[^"]*"//' "$REPO/tmux/tmux.conf" | grep -E "^bind -n +'?M-" | awk '{print $3}' | tr -d "\"'"
                    grep -E '^set -g prefix ' "$REPO/tmux/tmux.conf" | awk '{print $4}'
                  } | sort -u )
     # From the module: the quoted entries of the M.reserved table.

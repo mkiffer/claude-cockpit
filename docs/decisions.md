@@ -80,6 +80,15 @@ Related, from 2026-10-11: **Alt s shows NEW rows only**, one per repo. LIVE is A
 job, and the LIVE / RESUME / NEW groups survive only on the startup dashboard. The
 menu moved from `Alt ?` to `Alt /` the same day.
 
+**40. Alt /'s rows are tmux.conf's `-N` notes, and Enter presses the key**
+(2026-12-13, the user's choice over a hint pane or a cockpit section in the desktop
+keys sheet). The menu's own table had already drifted: it named `Alt Space '` for
+*back to the previous window*, which is bound on `l`. Now each binding carries
+`-N "GROUP: label"`, the menu reads them back with `list-keys -N`, and Enter replays
+the key with `send-keys -K`. So the
+menu no longer needs to know what any key does. The cost is the one row that had no
+key: *mouse mode* is gone from the menu, because a row is now a key.
+
 ## Sessions, windows and notifications
 
 **9. Every session boots the system; a second iTerm2 window is a plain shell.** The

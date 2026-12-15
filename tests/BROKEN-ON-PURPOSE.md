@@ -1157,6 +1157,32 @@ scratch crate with a scratch `HOME`:
 Passing a scratch `HOME` also hides rustup's own config, which lives under
 `~/.rustup`. Pass the real `RUSTUP_HOME` and `CARGO_HOME` with it, or cargo answers
 "no default is configured".
+
+## 2026-12-13 — Alt / reads tmux.conf's notes (decision 40)
+
+The menu's table is gone, and with it Phase 2's two rows *the menu names real
+commands* and *…including aliases*: there are no payloads left to name. The table
+had drifted while those checks were green: it labelled `Alt Space '` as *back to the
+previous window*, which is bound on `l`. They checked that each payload existed, not
+that its key was the key.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `pickers-test.sh` 6, every root-table binding carries a note | drop Alt k's `-N` (`menu-note-missing`) | killed: `a root-table binding has no GROUP: note` |
+| `pickers-test.sh` 6b, Alt / lists every noted key | the prefix marker `P: ` becomes `Q: ` (`menu-prefix-table`) | killed: `Alt / listed 13 rows; tmux.conf notes 29 keys`. The first run scored **WRONG**: the expected text was `noted keys`, which the message never says. |
+| `pickers-test.sh` 6c, Enter replays the key | `send-keys -K -c` becomes `send-keys -t` (`menu-replay`) | killed: `did not zoom the window` |
+| `pickers-test.sh` 6c, `;` survives quoting | `key_arg` stops quoting (`menu-quote`) | killed: `left focus on` |
+
+**One mutation survived, and the code went instead of the check.** The replay first
+waited 0.2s (`run-shell -d`) for the popup to close. Removing the wait still passed.
+A probe then held the popup open a second past the replay, and the key still fired
+with and without the wait. So the wait was guarding against nothing, which is the
+*applied and changed nothing* way a check goes inert, and the wait was deleted. (A
+`send-keys -K` from **outside** a popup, while it ran `sleep`, was swallowed, so do
+not generalise this to other callers.)
+
+The re-anchored `no-switch-hook` row (its `M-,` line now carries a note) was re-run:
+killed.
 ---
 
 ## 2026-12-15 — the archive reads the claude-artifacts MCP server (decision 41)
