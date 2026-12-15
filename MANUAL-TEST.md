@@ -58,8 +58,8 @@ to tell "this is broken" from "this state is stale".
 - [ ] **The app keys** (Ctrl-Opt-B, C, S, V, W, Return, G) moved to the
       mac-desktop-dotfiles repo, `MANUAL-TEST.md`, Round 0.
 - [x] **General → Selection → "Applications in terminal may access clipboard"** on.
-- [ ] Colours: Outback Dusk (was Tokyo Night Storm until 2026-09-28): **Profiles →
-      Colors → Color Presets → Outback Dusk**. The ANSI-16 table is in `docs/theme.md` — it matters
+- [ ] Colours: Catppuccin Mocha (Outback Dusk until 2026-12-15, Tokyo Night Storm before 2026-09-28): **Profiles →
+      Colors → Color Presets → Catppuccin Mocha**. The ANSI-16 table is in `docs/theme.md` — it matters
       more than it looks, because delta runs `--syntax-theme ansi` and git's colours
       are ANSI.
 - [x] **Do NOT enable tmux integration (`tmux -CC`).** It renders tmux windows as
@@ -272,9 +272,9 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
 
 ## Round 5 — theme
 
-- [ ] tmux status bar, pane borders, popup borders and all three pickers are Outback
-      Dusk and match each other.
-- [ ] Claude Code's own TUI is on `custom:outback-dusk` (`/theme` shows it).
+- [ ] tmux status bar, pane borders, popup borders and all three pickers are Catppuccin
+      Mocha and match each other.
+- [ ] Claude Code's own TUI is on `custom:catppuccin-mocha` (`/theme` shows it).
 - [ ] Nothing renders as a `?` box — that means the Nerd Font is not applied.
 
 ---

@@ -354,8 +354,8 @@ if CLAUDE_WEBVIEW_HEADLESS=1 CLAUDE_WEBVIEW_ALLOW_EVAL=1 CLAUDE_WEBVIEW_SOCK="$S
 
     fb_bare=$("$BIN" --send "$SOCK_LIVE" EVAL "Boolean(document.getElementById('__claude_cockpit_fallback'))")
     [ "$fb_bare" = "OK${T}1" ] || [ "$fb_bare" = "OK${T}true" ] \
-        && ok "unstyled HTML receives the Outback Dusk fallback stylesheet" \
-        || bad "unstyled HTML did not receive Outback Dusk fallback" "$fb_bare"
+        && ok "unstyled HTML receives the palette's fallback stylesheet" \
+        || bad "unstyled HTML did not receive the palette's fallback" "$fb_bare"
 
     "$BIN" --send "$SOCK_LIVE" NEXT >/dev/null
     fb_styled=$("$BIN" --send "$SOCK_LIVE" EVAL "Boolean(document.getElementById('__claude_cockpit_fallback'))")

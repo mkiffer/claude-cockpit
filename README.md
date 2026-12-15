@@ -30,7 +30,7 @@ the code disagree, the code is right.
 - **Live-DOM artifacts, Alt v / Alt V.** Opens HTML and SVG artifacts — both `.html`/
   `.svg` files in the repo and fenced ```` ```html ```` / ```` ```svg ```` blocks from
   the active conversation transcript — in a native macOS `WKWebView` window styled in
-  Outback Dusk. Pages run offline (decision 31). It floats over the iTerm2 window and
+  the cockpit palette. Pages run offline (decision 31). It floats over the iTerm2 window and
   docks left or right beside the editor (decision 32). Every page published with the
   Artifact tool or the claude-artifacts MCP server is archived in a private repo, `~/projects/claude-artifacts`, and
   Alt v offers it, from any session, in a small title-only picker (decisions 33 and 42),
@@ -47,7 +47,7 @@ the code disagree, the code is right.
   of you.
 - **Tab labels.** Each Claude window is renamed `<repo>: <topic>`, the topic being
   the start of the session's first prompt.
-- **One palette, Outback Dusk**, shared by tmux, fzf, delta, the status line and a
+- **One palette, Catppuccin Mocha**, shared by tmux, fzf, delta, the status line and a
   Claude Code TUI theme ([docs/theme.md](docs/theme.md)).
 
 ## Requirements
@@ -181,7 +181,7 @@ those fire on every tool call. `CLAUDE.md` has the full list, and
 claude/
   settings.json            Claude Code settings: the hooks, the status line, the theme, env
   statusline-command.sh    the status line
-  themes/                  Outback Dusk for Claude Code's TUI
+  themes/                  Catppuccin Mocha for Claude Code's TUI
   hooks/                   everything tmux and the hooks run; SPEC.md in each folder
     lib/                   sourced only: paths, locale, palette, state reader, lock, pane resolver
     sessions/              the hooks: state, heartbeat, fleet bar, notifications, tab labels

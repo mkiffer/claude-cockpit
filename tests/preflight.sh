@@ -304,17 +304,17 @@ else
                         || bad "theme: claude/hooks/sessions/claude-fleet-bar.sh has $n literal hexes; use the CT_ names"
 
     # The Claude Code TUI theme derives colours (shimmer twins, blended diff
-    # backgrounds, three wallpaper colours outside the palette), so the derived key
+    # backgrounds, one colour outside the palette: fastMode is Catppuccin maroon), so the derived key
     # categories are skipped and every other key must be a palette hex.
-    T="$REPO/claude/themes/outback-dusk.json"
+    T="$REPO/claude/themes/catppuccin-mocha.json"
     if [ ! -r "$T" ]; then
-        skip "theme: claude/themes/outback-dusk.json not built yet"
+        skip "theme: claude/themes/catppuccin-mocha.json not built yet"
     else
         stray=0
         while IFS=$'\t' read -r k v; do
             case "$k" in
                 *Shimmer|*Shimmer_*|*_shimmer|diff*|*BackgroundColor|*BackgroundHover) continue ;;
-                bashBorder|pink_FOR_SUBAGENTS_ONLY|rainbow_violet|planMode|fastMode) continue ;;
+                fastMode) continue ;;
             esac
             case "$v" in \#*) ;; *) continue ;; esac
             grep -q -i -- "$v" "$THEME" || { stray=$((stray+1)); bad "theme: TUI key $k = $v is not in claude-theme.sh"; }

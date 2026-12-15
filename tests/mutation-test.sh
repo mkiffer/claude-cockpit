@@ -213,6 +213,11 @@ mut no-switch-hook preflight.sh tmux/tmux.conf \
 mut fleet-hex preflight.sh claude/hooks/sessions/claude-fleet-bar.sh \
     $'bar_file="$CLAUDE_STATUS_DIR/.rendered"\n' $'bar_file="$CLAUDE_STATUS_DIR/.rendered"\nC_RUN=\'#6f9ef2\'\n' \
     'literal hexes; use the CT_ names'
+# The TUI theme's palette keys are palette hexes (preflight 4). bashBorder was skipped
+# as a wallpaper colour until the Catppuccin switch (2026-12-15) made it CT_PINK.
+mut tui-hex preflight.sh claude/themes/catppuccin-mocha.json \
+    '"bashBorder": "#F5C2E7"' '"bashBorder": "#EC7F9C"' \
+    'TUI key bashBorder = #EC7F9C is not in claude-theme.sh'
 mut jq-compile preflight.sh claude/hooks/lib/claude-prompt-title.jq \
     'def prompt_title:' 'def prompt_title' \
     'does not compile'

@@ -5,8 +5,8 @@
 # A file rather than FZF_DEFAULT_OPTS in a shell rc, because the pickers run from
 # tmux popups, which inherit the tmux server's environment, not your shell's.
 #
-# Outback Dusk, sampled from the desktop wallpaper. docs/theme.md has the full table
-# and the iTerm2 ANSI-16.
+# Catppuccin Mocha, mapped role for role onto the CT_ names. docs/theme.md has the
+# full table and the iTerm2 ANSI-16.
 #
 # The CT_ prefix and the one-`CT_NAME='#rrggbb'`-per-line shape are an interface:
 # the user's ~/.config/nvim/lua/plugins/colorscheme.lua parses these lines, and the
@@ -15,33 +15,33 @@
 #
 # Carriers that cannot source bash restate the hexes, and preflight section 4 checks
 # each against this file: tmux/tmux.conf, review/claude-diff-preview.sh (delta's
-# flags) and claude/themes/outback-dusk.json. A hex changed here is changed there,
+# flags) and claude/themes/catppuccin-mocha.json. A hex changed here is changed there,
 # and in mac-desktop-dotfiles, in the same commit.
 
 # Sourced more than once on some paths; define everything once.
 [ -n "${CLAUDE_THEME_LOADED:-}" ] && return 0
 CLAUDE_THEME_LOADED=1
 
-CT_BG='#211f30'        # terminal background
-CT_BG_DARK='#1a1926'   # sidebars, popups
-CT_BG_HL='#2c2940'     # current line
-CT_SELECTION='#4a3f6e' # visual selection, active tab
-CT_FG='#ecdfc8'        # body text
-CT_FG_DARK='#c8bba4'   # secondary text
-CT_DIM='#948cae'       # dim but readable: the bar's secondary text
-CT_COMMENT='#645e82'   # text nobody needs to read
-CT_GUTTER='#3a3653'
-CT_BORDER='#4a4566'    # unfocused pane frame
+CT_BG='#1e1e2e'        # terminal background (base)
+CT_BG_DARK='#181825'   # sidebars, popups (mantle)
+CT_BG_HL='#313244'     # current line (surface0)
+CT_SELECTION='#585b70' # visual selection, active tab (surface2)
+CT_FG='#cdd6f4'        # body text (text)
+CT_FG_DARK='#bac2de'   # secondary text (subtext1)
+CT_DIM='#9399b2'       # dim but readable: the bar's secondary text (overlay2)
+CT_COMMENT='#7f849c'   # comments, inactive text; 4.4:1, still readable (overlay1)
+CT_GUTTER='#45475a'    # line numbers (surface1)
+CT_BORDER='#6c7086'    # unfocused pane frame (overlay0)
 
-CT_BLUE='#6f9ef2'      # focus / primary
-CT_CYAN='#76c3db'      # info / prompt
-CT_MAGENTA='#bc9ae8'   # pointer / accent
-CT_GREEN='#a6c06a'     # success
-CT_YELLOW='#f2c94c'
-CT_ORANGE='#f5993f'    # attention
-CT_RED='#e5634d'       # error
-CT_PINK='#ec7f9c'      # cloud edges: nvim keywords, Claude's bash border
-CT_TEAL='#5fa89a'      # river shadow: nvim hints, Claude's plan mode
+CT_BLUE='#89b4fa'      # focus / primary (blue)
+CT_CYAN='#89dceb'      # info / prompt (sky)
+CT_MAGENTA='#cba6f7'   # pointer / accent, nvim keywords (mauve)
+CT_GREEN='#a6e3a1'     # success (green)
+CT_YELLOW='#f9e2af'    # (yellow)
+CT_ORANGE='#fab387'    # attention (peach)
+CT_RED='#f38ba8'       # error (red)
+CT_PINK='#f5c2e7'      # Claude's bash border (pink)
+CT_TEAL='#94e2d5'      # nvim hints, Claude's plan mode (teal)
 
 # Truecolor SGR from a hex string, assigned to a named variable:
 #     ct_setfg CT_SGR_BLUE "$CT_BLUE"

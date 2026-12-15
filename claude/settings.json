@@ -4,7 +4,7 @@
   "model": "opus[1m]",
   "tui": "fullscreen",
   "agentPushNotifEnabled": true,
-  "theme": "custom:outback-dusk",
+  "theme": "custom:catppuccin-mocha",
   "env": {
     "CLAUDE_CODE_ARTIFACT_AUTO_OPEN": "0"
   },

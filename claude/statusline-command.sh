@@ -166,7 +166,7 @@ bar() {
         "$4" "$2" "${BAR_FULL:0:n}" "${BAR_EMPTY:0:8-n}" "$pct" "$CT_RESET"
 }
 
-bar ctx_part ctx "$ctx"   "$CT_SGR_YELLOW"
+bar ctx_part ctx "$ctx"   "$CT_SGR_GREEN"
 bar five_part 5h  "$five" "$CT_SGR_ORANGE"
 bar seven_part 7d "$seven" "$CT_SGR_MAGENTA"
 

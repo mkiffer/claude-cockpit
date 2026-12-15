@@ -27,8 +27,8 @@ _dp_render() {
         *)     git diff HEAD --color=always -- "$_dp_path" 2>/dev/null ;;
     esac | delta --paging=never --line-numbers --hunk-header-decoration-style=none \
                  --dark --syntax-theme ansi \
-                 --line-numbers-zero-style '#645e82' \
-                 --line-numbers-left-style '#4a4566' --line-numbers-right-style '#4a4566' \
+                 --line-numbers-zero-style '#7f849c' \
+                 --line-numbers-left-style '#6c7086' --line-numbers-right-style '#6c7086' \
                  --max-line-length=$((_dp_w - 9)) --width="$_dp_w"
 }
 

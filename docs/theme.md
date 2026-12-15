@@ -1,21 +1,21 @@
-# Theme: Outback Dusk
+# Theme: Catppuccin Mocha
 
-Sampled from the desktop wallpaper on 2026-09-28, a eucalyptus ridge over a river at
-sunset. It replaced Tokyo Night Storm role for role: every `CT_` name in
-`claude/hooks/lib/claude-theme.sh` kept its job and changed its hex, so no consumer
-had to change. The background is the dusk over the far ranges, body text is ghost-gum
-bark, focus is the high sky, attention is the sun on the horizon, error is the red
-cliffs, success is eucalyptus leaf and yellow is wattle.
+Catppuccin Mocha since 2026-12-15, chosen for readability. It replaced Outback Dusk
+(sampled from the desktop wallpaper on 2026-09-28, which had replaced Tokyo Night
+Storm) role for role: every `CT_` name in `claude/hooks/lib/claude-theme.sh` kept its
+job and changed its hex, so no consumer had to change. Each line there names the
+Catppuccin colour it took (base, mantle, surface0, text, overlay1 and so on).
 
-Contrast against the terminal background: body text 12.2:1, `CT_DIM` 5.1:1 (it has
-to stay readable; see the note in `claude-theme.sh`), the weakest accent (red) 4.8:1,
-and `CT_COMMENT` 2.7:1, where Tokyo Night had it too, for text nobody needs to read.
+Contrast against the terminal background: body text 11.3:1, `CT_DIM` 5.8:1, the
+weakest accent (red) 7.1:1, and `CT_COMMENT` 4.4:1. Outback Dusk had comments at
+2.7:1 and red at 4.8:1, and that was what made it hard to read: in nvim, comments are
+text you do read.
 
 ## Where the colours live
 
 `claude-theme.sh` is the source. Bash scripts source it. Files that cannot are listed
 in its header and checked against it by preflight section 4: `tmux/tmux.conf`,
-`review/claude-diff-preview.sh` (delta's flags) and `claude/themes/outback-dusk.json`
+`review/claude-diff-preview.sh` (delta's flags) and `claude/themes/catppuccin-mocha.json`
 (the Claude Code TUI theme, which also derives shimmer and diff colours). The status
 line and the fleet bar must carry no hex of their own.
 
@@ -23,41 +23,42 @@ The mac-desktop-dotfiles repo keeps its own copy of the `CT_` lines and compares
 with this file when both are installed.
 
 **iTerm2 is the one copy preflight cannot see.** It is a colour preset called
-*Outback Dusk* in iTerm2's own preferences, applied to the *Claude Copilot* profile.
+*Catppuccin Mocha* in iTerm2's own preferences, applied to the *Claude Copilot* profile.
 This table is its durable form; delta runs `--syntax-theme ansi` and git's colours
 are ANSI, so it matters more than it looks.
 
 | # | name | hex |
 |---|---|---|
-| 0 | Black | `#16151f` |
-| 1 | Red | `#e5634d` |
-| 2 | Green | `#a6c06a` |
-| 3 | Yellow | `#f2c94c` |
-| 4 | Blue | `#6f9ef2` |
-| 5 | Magenta | `#bc9ae8` |
-| 6 | Cyan | `#76c3db` |
-| 7 | White | `#c8bba4` |
-| 8 | Bright Black | `#645e82` |
-| 9 | Bright Red | `#f07e6a` |
-| 10 | Bright Green | `#bad283` |
-| 11 | Bright Yellow | `#f7d873` |
-| 12 | Bright Blue | `#8fb5f6` |
-| 13 | Bright Magenta | `#ceb4f0` |
-| 14 | Bright Cyan | `#97d4e6` |
-| 15 | Bright White | `#ecdfc8` |
-| | Background Color | `#211f30` |
-| | Foreground Color | `#ecdfc8` |
-| | Bold Color | `#ecdfc8` |
-| | Cursor Color | `#f5993f` |
-| | Cursor Text Color | `#211f30` |
-| | Selection Color | `#4a3f6e` |
-| | Selected Text Color | `#ecdfc8` |
-| | Link Color | `#76c3db` |
-| | Cursor Guide Color | `#2c2940` |
-| | Badge Color | `#f5993f` |
+| 0 | Black | `#45475a` |
+| 1 | Red | `#f38ba8` |
+| 2 | Green | `#a6e3a1` |
+| 3 | Yellow | `#f9e2af` |
+| 4 | Blue | `#89b4fa` |
+| 5 | Magenta | `#f5c2e7` |
+| 6 | Cyan | `#94e2d5` |
+| 7 | White | `#bac2de` |
+| 8 | Bright Black | `#585b70` |
+| 9 | Bright Red | `#f38ba8` |
+| 10 | Bright Green | `#a6e3a1` |
+| 11 | Bright Yellow | `#f9e2af` |
+| 12 | Bright Blue | `#89b4fa` |
+| 13 | Bright Magenta | `#f5c2e7` |
+| 14 | Bright Cyan | `#94e2d5` |
+| 15 | Bright White | `#a6adc8` |
+| | Background Color | `#1e1e2e` |
+| | Foreground Color | `#cdd6f4` |
+| | Bold Color | `#cdd6f4` |
+| | Cursor Color | `#f5e0dc` |
+| | Cursor Text Color | `#1e1e2e` |
+| | Selection Color | `#585b70` |
+| | Selected Text Color | `#cdd6f4` |
+| | Link Color | `#89dceb` |
+| | Cursor Guide Color | `#313244` |
+| | Badge Color | `#fab387` |
 
-The bright variants are the base colours lifted toward white. Black is darker than
-the background so that an ANSI-black cell still reads as a cell.
+The ANSI-16 is Catppuccin's own iTerm2 port, bright variants equal to the base ones
+(and Bright White dimmer than White) as upstream has them. Black is surface1, lighter
+than the background, so an ANSI-black cell still reads as a cell.
 
 The old `tokyonightstorm.itermcolors` was deleted from the repo root on the user's
 instruction (2026-09-11). iTerm2 keeps its own copy of an imported scheme, so the
@@ -67,7 +68,7 @@ file was a spare. Do not re-add it; this table replaces it.
 
 The user's own `~/.config/nvim/lua/plugins/colorscheme.lua` (set up at their request
 on 2026-09-28) reads `claude-theme.sh` at startup, parses the `CT_NAME='#hex'`
-lines, and registers them as a tokyonight style called `outback`, so every plugin's
+lines, and registers them as a tokyonight style called `mocha`, so every plugin's
 highlights derive from this palette. `CT_PINK` (keywords) and `CT_TEAL` (hints) were
 added for it. Nothing in this repo installs that file.
 

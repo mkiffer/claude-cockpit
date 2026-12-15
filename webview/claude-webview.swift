@@ -107,20 +107,20 @@ private func sendRPC(sockPath: String, message: String, timeoutSec: Int = 5) -> 
 // MARK: - Palette (parsed from claude-theme.sh; integer fallbacks avoid literal hex drift)
 
 private struct Palette {
-    var bg       = NSColor(srgbRed: 33/255,  green: 31/255,  blue: 48/255,  alpha: 1)
-    var bgDark   = NSColor(srgbRed: 26/255,  green: 25/255,  blue: 38/255,  alpha: 1)
-    var bgHL     = NSColor(srgbRed: 44/255,  green: 41/255,  blue: 64/255,  alpha: 1)
-    var fg       = NSColor(srgbRed: 236/255, green: 223/255, blue: 200/255, alpha: 1)
-    var dim      = NSColor(srgbRed: 148/255, green: 140/255, blue: 174/255, alpha: 1)
-    var border   = NSColor(srgbRed: 74/255,  green: 69/255,  blue: 102/255, alpha: 1)
-    var blue     = NSColor(srgbRed: 111/255, green: 158/255, blue: 242/255, alpha: 1)
-    var cyan     = NSColor(srgbRed: 118/255, green: 195/255, blue: 219/255, alpha: 1)
-    var green    = NSColor(srgbRed: 166/255, green: 192/255, blue: 106/255, alpha: 1)
-    var orange   = NSColor(srgbRed: 245/255, green: 153/255, blue: 63/255,  alpha: 1)
+    var bg       = NSColor(srgbRed: 30/255,  green: 30/255,  blue: 46/255,  alpha: 1)
+    var bgDark   = NSColor(srgbRed: 24/255,  green: 24/255,  blue: 37/255,  alpha: 1)
+    var bgHL     = NSColor(srgbRed: 49/255,  green: 50/255,  blue: 68/255,  alpha: 1)
+    var fg       = NSColor(srgbRed: 205/255, green: 214/255, blue: 244/255, alpha: 1)
+    var dim      = NSColor(srgbRed: 147/255, green: 153/255, blue: 178/255, alpha: 1)
+    var border   = NSColor(srgbRed: 108/255, green: 112/255, blue: 134/255, alpha: 1)
+    var blue     = NSColor(srgbRed: 137/255, green: 180/255, blue: 250/255, alpha: 1)
+    var cyan     = NSColor(srgbRed: 137/255, green: 220/255, blue: 235/255, alpha: 1)
+    var green    = NSColor(srgbRed: 166/255, green: 227/255, blue: 161/255, alpha: 1)
+    var orange   = NSColor(srgbRed: 250/255, green: 179/255, blue: 135/255, alpha: 1)
 
-    var bgCSS    = "rgb(33, 31, 48)"
-    var fgCSS    = "rgb(236, 223, 200)"
-    var linkCSS  = "rgb(118, 195, 219)"
+    var bgCSS    = "rgb(30, 30, 46)"
+    var fgCSS    = "rgb(205, 214, 244)"
+    var linkCSS  = "rgb(137, 220, 235)"
 
     static func load(from path: String?) -> Palette {
         var p = Palette()

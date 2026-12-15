@@ -1258,3 +1258,18 @@ The rig C geometry is checked against numbers the test computes from the same li
 so it proves the script does what its spec says, not that the spec fits fzf. Both
 constants were measured by drawing the popup on a scratch server with a client
 attached by `expect` (`docs/macos-traps.md`, *Popups*).
+
+## 2026-12-15 — Catppuccin Mocha, and the TUI check stops skipping four palette keys
+
+The palette went from Outback Dusk to Catppuccin Mocha, name for name
+(`docs/theme.md`). The TUI theme's skip list had excused `bashBorder`,
+`pink_FOR_SUBAGENTS_ONLY`, `rainbow_violet` and `planMode` as wallpaper colours
+outside the palette; they have been `CT_PINK` and `CT_TEAL` since those were added,
+so only `fastMode` (Catppuccin maroon) is still excused. The rows above that quote
+Outback Dusk hexes record what was run at the time. `statusline-notify-label-test.sh`
+section 13 matched CT_BLUE's old SGR and failed on the new palette, which is the
+check doing its job; it now expects `38;2;137;180;250`.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| preflight 4, the TUI theme's non-derived keys are palette hexes | `bashBorder` `#F5C2E7` → `#EC7F9C`, the old pink (`tui-hex`) | by hand, the section's loop over a mutated copy: `theme: TUI key bashBorder = #ec7f9c is not in claude-theme.sh`; on the unmutated file it passes. Before this change the key was skipped and the same mutation passed |
