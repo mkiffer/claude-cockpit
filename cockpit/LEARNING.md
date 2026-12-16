@@ -41,7 +41,7 @@ wires up rust-analyzer, but `~/.config/nvim` is yours, and nothing in this repo
 turns it on.
 
 ## Log
-
+- Added the first of the shell commands to main.rs. Still getting used to the matching syntax and rich enums.
 <!-- Newest first. For example:
 2027-01-04, Phase 1. clap derive gives --version from Cargo.toml for free. Still
 shaky: why `use clap::Parser` is needed to call `Cli::parse()` (traits in scope).

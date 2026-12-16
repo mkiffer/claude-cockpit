@@ -1273,3 +1273,20 @@ check doing its job; it now expects `38;2;137;180;250`.
 | Check | Mutation (`mutation-test.sh` name) | Failure seen |
 |---|---|---|
 | preflight 4, the TUI theme's non-derived keys are palette hexes | `bashBorder` `#F5C2E7` → `#EC7F9C`, the old pink (`tui-hex`) | by hand, the section's loop over a mutated copy: `theme: TUI key bashBorder = #ec7f9c is not in claude-theme.sh`; on the unmutated file it passes. Before this change the key was skipped and the same mutation passed |
+
+## 2026-12-16 — preflight 8 gets its first real test (section 01)
+
+The crate's first test is clap's `Cli::command().debug_assert()`, written by the
+user. It checks the CLI's attributes, which compile whatever they say, so the
+mutation is a clap mistake rather than a broken assertion: a second `-h`, which
+clashes with the auto-generated `--help`. This is the `cargo-test` row the
+2026-12-13 entry asked for.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| preflight 8, `cargo test` passes | a field `#[arg(short = 'h')] clash: bool` added under `cmd: Cmd,` in `Cli` (`cargo-test`) | killed: `cargo test failed in cockpit/` |
+| the test catches what the compiler does not | by hand, in a scratch copy of the crate: `short = 'h'` on `hook state`'s `--shadow` | `cargo build` clean and `cockpit bar` runs; `cargo test` fails: `Short option names must be unique for each argument, but '-h' is in use by both 'shadow' and 'help'` |
+
+The second row is why the check exists: clap only runs these assertions in a debug
+build, and only on the subcommand a command line reaches, so `bar` never sees a
+mistake in `hook state`. A release build skips them entirely.

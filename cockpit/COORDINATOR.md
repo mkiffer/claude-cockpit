@@ -228,21 +228,34 @@ the coordinator must decide -->
 ### Now
 
 - **Phase:** 1, scaffold and basics.
-- **Open sections:** none. `01-scaffold` is written and waiting for the user's go.
+- **Open sections:** none. 01 reported done on 2026-12-16 and the coordinator re-ran its
+  gate: preflight 57/0/0, `cockpit 0.1.0`, fmt and clippy clean, `cargo-test` killed.
+  It closes once the user agrees and its commit is made.
 - **Waiting on the user:** writing `cockpit/Cargo.toml` and `cockpit/src/main.rs`
-  (in section 01); MANUAL-TEST Round 2 (the Phase 0 gate, moved to before the first
+  (done in section 01); MANUAL-TEST Round 2 (the Phase 0 gate, moved to before the first
   swap at the end of Phase 2).
-- **Blocked by others:** the Alt v/archive port, until `docs/handoff-altv-archive.md`
-  is deleted.
+- **Blocked by others:** nothing for the port. The Alt v/archive work is finished (the
+  user confirmed it on 2026-12-15; its last commits are 4fe55a3, e996cc4, 879dc02, for
+  decisions 41 and 42), so its port can be scheduled between Phases 7 and 8.
+- **Other sessions (2026-12-15 handover):** "Catppuccin theme for nvim" (idle; nothing
+  in this repo uncommitted). Coordinator is now "Cockpit coordinator handover".
 
 ### Sections
 
 | NN | Section | Phase | Status | Session | Commit |
 |---|---|---|---|---|---|
-| 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | uncommitted |
-| 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | brief written | | |
+| 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
+| 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | |
 
 Proposed next, once 01 closes:
+
+- Carried from 01: the `println!` placeholders in `hook state` and `bar` must print
+  nothing before settings.json points at them (a hook's stdout reaches the
+  conversation). `--shadow` and `--refresh` are parsed and ignored. The user's
+  shaky spot: matching and rich enums, so 03 should lean on them.
+- Timings measured 2026-12-16: preflight is about 3.7 min, mostly pickers (78s) and
+  review (79s). A `preflight.sh` mutation row reruns the whole preflight (`cargo-test`
+  took about 5 min). Warm `cargo test` 0s, cold 4s.
 
 - **02, golden fixtures:** throwaway; Claude may write it. It captures state files,
   `.rendered` and picker rows from the bash scripts into `cockpit/tests/fixtures/`.
@@ -252,8 +265,10 @@ Proposed next, once 01 closes:
 
 ### Phase 0 leftovers
 
-- `claude/settings.json` has uncommitted changes (the model and voice settings).
-  They look like the user's own edits. Not ours to commit.
+- `claude/settings.json` has uncommitted changes (model `opus`, voice, rust-analyzer-lsp,
+  and a key reorder by Claude Code). The user's own. Not ours to commit.
+- The handover cleanup committed the divider narrow-window fix (04232c4) and a
+  merge-misplacement fix (bdb345f: mutation-test's last `mut` rows had never run).
 - Golden fixtures not captured (proposed section 02).
 - MANUAL-TEST Round 2 not signed off (the user's).
 - `docs/status.md` item 7 (commit the clarity pass) looks stale: `7850caa` did it.
