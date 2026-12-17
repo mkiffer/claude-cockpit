@@ -4,7 +4,7 @@
 #
 #   claude-fleet-bar.sh                 rate-gated: a no-op within MIN_PERIOD of the last run
 #   claude-fleet-bar.sh --refresh       skips the gate; every hook calls it this way
-#   claude-fleet-bar.sh --session-end   skips the gate and asks tmux nothing
+#   claude-fleet-bar.sh --session-end   skips the gate; one pane list, no scrape (decision 44)
 #
 # It prints nothing on stdout, on every path: Claude Code adds SessionStart and
 # UserPromptSubmit hook output to the conversation (hooks-test.sh section 9).
@@ -61,12 +61,22 @@ find_focused_pane() {
 }
 
 if [ "$session_end" -eq 1 ]; then
-    # Claude Code gives the whole SessionEnd batch 1.5s, so this path asks tmux
-    # nothing: it drops this pane's heartbeat and redraws from the state files. The
-    # trade is that another working instance shows as idle until its next hook.
+    # Claude Code gives the whole SessionEnd batch 1.5s, so this path skips the client
+    # check and every scrape, and gives the pane list 1s. It used to ask tmux nothing,
+    # which left it nothing to draw: every SessionEnd blanked the bar to "claude idle"
+    # until the next hook (decision 44). State files alone will not do, because a
+    # session that died without SessionEnd leaves one behind. The ending pane is left
+    # out: its session is over whether or not its `clear` has landed yet.
     MAX_SCRAPE=0
-    live_instances=""
-    [ -n "${TMUX_PANE:-}" ] && rm -f "$CLAUDE_HEARTBEATS/${TMUX_PANE#%}" 2>/dev/null
+    live_instances=$("$CLAUDE_TIMEOUT" 1 "${BASH_SOURCE[0]%/*}/claude-live-instances.sh" 2>/dev/null)
+    if [ -n "${TMUX_PANE:-}" ]; then
+        rm -f "$CLAUDE_HEARTBEATS/${TMUX_PANE#%}" 2>/dev/null
+        kept=""
+        while IFS= read -r l; do
+            [ -n "$l" ] && [ "${l%%$'\t'*}" != "$TMUX_PANE" ] && kept+="$l"$'\n'
+        done <<< "$live_instances"
+        live_instances="$kept"
+    fi
 else
     find_focused_pane
     live_instances=$("$CLAUDE_TIMEOUT" 5 "${BASH_SOURCE[0]%/*}/claude-live-instances.sh" 2>/dev/null)

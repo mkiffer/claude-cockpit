@@ -40,13 +40,53 @@ perl -pi -e "s{^CLAUDE_TMUX=.*}{CLAUDE_TMUX=$TMP/bin/tmux}" "$STUBBED/lib/claude
 [ -x "$TMP/bin/tmux" ] && ok "stub is executable (verify before trusting a zero-call result)" \
                        || bad "stub missing"
 
-# --- 1. --session-end asks tmux nothing --------------------------------------------
-# Claude Code gives the whole SessionEnd batch 1.5s.
+# --- 1. --session-end asks tmux for the pane list and nothing else ----------------
+# Claude Code gives the whole SessionEnd batch 1.5s: no client check, no scrape
+# (decision 44). Asking nothing at all left the bar nothing to draw.
 : > "$TMUX_CALL_LOG"
 TMUX_PANE='%9' "$STUBBED/sessions/claude-fleet-bar.sh" --session-end >/dev/null 2>&1
-n=$(wc -l < "$TMUX_CALL_LOG" | tr -d ' ')
-[ "$n" -eq 0 ] && ok "--session-end makes no tmux calls" \
-               || bad "--session-end made $n tmux calls" "$(cat "$TMUX_CALL_LOG")"
+other=$(grep -v 'list-panes' "$TMUX_CALL_LOG")
+[ -z "$other" ] && ok "--session-end makes no tmux call but the pane list" \
+                || bad "--session-end asked tmux for more than the pane list" "$other"
+[ "$(grep -c 'list-panes' "$TMUX_CALL_LOG")" -eq 1 ] && ok "--session-end lists the panes exactly once" \
+                || bad "--session-end listed the panes $(grep -c 'list-panes' "$TMUX_CALL_LOG") times"
+
+# --- 1b. --session-end still draws the other sessions -----------------------------
+# The ending pane %9 is left out, and the other two are drawn by name: the bar used
+# to read "claude idle" after every SessionEnd. A state file for a pane tmux does not
+# list (a session that died without SessionEnd) is not drawn.
+SE="$TMP/sehome"; mkdir -p "$SE/.claude/status"
+ln -s "$STUBBED" "$SE/.claude/hooks"
+cat > "$TMP/bin/tmux" <<'STUB1B'
+#!/opt/homebrew/bin/bash
+printf '%s\n' "$*" >> "$TMUX_CALL_LOG"
+case "$*" in
+  *list-panes*) printf '%%7\tclaude\tse-perm\t/tmp/p\t\n'
+                printf '%%8\tclaude\tse-done\t/tmp/d\t\n'
+                printf '%%9\tclaude\tse-ending\t/tmp/e\t\n' ;;
+esac
+exit 0
+STUB1B
+chmod +x "$TMP/bin/tmux"
+_now=$(date +%s)
+printf 'permission|%s|%%7|/tmp/p' "$_now" > "$SE/.claude/status/se-sid-7"
+printf 'done|%s|%%8|/tmp/d'       "$_now" > "$SE/.claude/status/se-sid-8"
+printf 'done|%s|%%9|/tmp/e'       "$_now" > "$SE/.claude/status/se-sid-9"
+printf 'done|%s|%%42|/tmp/ghost'  "$_now" > "$SE/.claude/status/se-sid-ghost"
+HOME="$SE" TMUX_PANE='%9' "$STUBBED/sessions/claude-fleet-bar.sh" --session-end >/dev/null 2>&1
+se_bar=$(cat "$SE/.claude/status/.rendered" 2>/dev/null)
+case "$se_bar" in
+  *se-perm*se-done*|*se-done*se-perm*) ok "--session-end draws the other sessions by name" ;;
+  *) bad "--session-end drew the bar without the other sessions" "$se_bar" ;;
+esac
+case "$se_bar" in
+  *se-ending*) bad "--session-end drew the pane whose session is ending" "$se_bar" ;;
+  *)           ok "--session-end leaves the ending pane out" ;;
+esac
+case "$se_bar" in
+  *ghost*) bad "--session-end drew a state file whose pane is gone" "$se_bar" ;;
+  *)       ok "--session-end draws no state file whose pane is gone" ;;
+esac
 
 # --- 2. a refresh DOES ask, and caps its scraping ---------------------------------
 : > "$TMUX_CALL_LOG"
@@ -192,6 +232,38 @@ out=$(HOME="$SH13" /opt/homebrew/bin/bash -c '. "$1"; claude_read_session_states
 [ "$out" = "done new-sid /new 1" ] \
   && ok "the state reader keeps the newest file per pane and skips temp files, dotfiles and non-state files" \
   || bad "the state reader returned [$out], expected [done new-sid /new 1]"
+
+# --- 14. the state writer's session id ---------------------------------------------
+# No session id but a cwd: `read` with a TAB IFS dropped the empty id and moved the
+# cwd into its place, so the write went to a path named after the cwd. And the id is
+# a file name, so one holding `/` must not leave the status directory.
+RS="$TMP/rshome"; mkdir -p "$RS/.claude"
+rs() { printf '%s' "$1" | HOME="$RS" TMUX_PANE='%77' "$REPO/claude/hooks/sessions/claude-record-state.sh" idle >/dev/null 2>&1; }
+rs '{"cwd":"/work/alpha"}'
+[ "$(cut -d'|' -f1,3,4 "$RS/.claude/status/unknown" 2>/dev/null)" = "idle|%77|/work/alpha" ] \
+  && ok "no session id: written as unknown, with the cwd in its own field" \
+  || bad "no session id: the cwd moved into the session id" "$(ls "$RS/.claude/status" 2>&1)"
+rm -f "$RS/.claude/status/unknown"
+rs '{"session_id":"../escape","cwd":"/w"}'
+[ ! -e "$RS/.claude/escape" ] && [ -f "$RS/.claude/status/unknown" ] \
+  && ok "a session id holding / is treated as none, and nothing is written outside status/" \
+  || bad "a session id holding / was used as a path" "$(ls -R "$RS/.claude" 2>&1 | head -12)"
+
+# --- 15. an empty window name does not shift the instance list ---------------------
+# TAB is IFS whitespace, so `read` dropped an empty window name and the path became
+# the name. The list writes `claude` for it and keeps the path in the path's place.
+cat > "$TMP/bin/tmux" <<'STUB15'
+#!/opt/homebrew/bin/bash
+case "$*" in
+  *list-panes*) printf '%%5\tclaude\t\t/tmp/empty-name\t\n' ;;
+esac
+exit 0
+STUB15
+chmod +x "$TMP/bin/tmux"
+li=$("$STUBBED/sessions/claude-live-instances.sh" 2>/dev/null)
+[ "$li" = "%5"$'\t'"claude"$'\t'"/tmp/empty-name" ] \
+  && ok "an empty window name is listed as claude, with the path in its place" \
+  || bad "an empty window name shifted the instance list" "$(printf '%s' "$li" | od -c | head -3)"
 
 # --- 9. a hook whose stdout Claude Code keeps prints nothing -----------------------
 # Claude Code adds SessionStart and UserPromptSubmit stdout to the conversation. The

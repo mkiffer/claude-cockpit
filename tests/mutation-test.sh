@@ -231,6 +231,22 @@ mut state-newest hooks-test.sh claude/hooks/lib/claude-lib.sh \
 mut lib-ghcup-path hooks-test.sh claude/hooks/lib/claude-lib.sh \
     'for _d in "$HOME/.ghcup/bin" "$HOME/.cabal/bin"; do' 'for _d in; do' \
     'left a bare PATH without'
+# Decision 44 and the bugs the golden fixtures found (2026-12-17).
+mut se-asks-nothing hooks-test.sh claude/hooks/sessions/claude-fleet-bar.sh \
+    $'    live_instances=$("$CLAUDE_TIMEOUT" 1 ' $'    live_instances=""; : $("$CLAUDE_TIMEOUT" 1 ' \
+    'drew the bar without the other sessions'
+mut se-ending-pane hooks-test.sh claude/hooks/sessions/claude-fleet-bar.sh \
+    $'[ "${l%%$\'\\t\'*}" != "$TMUX_PANE" ] && ' '' \
+    'drew the pane whose session is ending'
+mut rs-sid-shift hooks-test.sh claude/hooks/sessions/claude-record-state.sh \
+    $'*$\'\\t\'*) sid="${row%%$\'\\t\'*}"; cwd="${row#*$\'\\t\'}" ;;' $'*$\'\\t\'*) IFS=$\'\\t\' read -r sid cwd <<< "$row" ;;' \
+    'the cwd moved into the session id'
+mut rs-sid-path hooks-test.sh claude/hooks/sessions/claude-record-state.sh \
+    $'\'\'|.|..|*[!A-Za-z0-9._-]*) sid="unknown" ;;' $'\'\') sid="unknown" ;;' \
+    'was used as a path'
+mut li-empty-name hooks-test.sh claude/hooks/sessions/claude-live-instances.sh \
+    $'    line+="$TAB"     # a closing TAB' $'    IFS=$\'\\t\' read -r pane cmd wname ppath role <<< "$line"; line="$pane$TAB$cmd$TAB$wname$TAB$ppath$TAB$role$TAB"     # a closing TAB' \
+    'shifted the instance list' 
 # Live-DOM HTML & SVG artifacts (Alt v / Alt V).
 mut artifact-tab-guard artifacts-test.sh claude/hooks/artifacts/claude-artifact-list.sh \
     $'                body="${body#|}"\n' '' \

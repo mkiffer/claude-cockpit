@@ -59,7 +59,12 @@ the tab labeller at the right moments.
 
 - **Run as:** `claude-record-state.sh <idle|running|permission|done|clear>`, with the
   hook payload JSON on stdin. It reads `.session_id` and `.cwd` with one `jq`,
-  and uses `unknown` when there is no session id.
+  and uses `unknown` when there is no session id. A missing session id never
+  moves the cwd into its place.
+- **A session id must be a plain file name:** only `[A-Za-z0-9._-]`, and not `.`
+  or `..`. Anything else (a `/`, a space) is treated as no session id, so
+  `unknown`. The id names files in the status directory, so this keeps every write
+  inside it.
 - **Writes:** for anything but `clear`, `CLAUDE_STATUS_DIR/<sid>` as
   `state|now|$TMUX_PANE|cwd`, through a temp file and `mv`.
 - **`clear`:** removes the state file, every `notify-<sid>*` marker, the
@@ -102,9 +107,10 @@ tmux's status bar `cat`s.
   - `claude-fleet-bar.sh`: rate-gated. It does nothing if run again within
     `MIN_PERIOD` (4s).
   - `--refresh` or `--force`: skips the gate. Every hook uses this.
-  - `--session-end`: skips the gate, asks tmux nothing (no client check, no pane
-    list, no scrape), draws from state files alone, and removes this pane's
-    heartbeat. This one has the tightest time budget.
+  - `--session-end`: skips the gate, makes no client check and no scrape, and
+    gives `claude-live-instances.sh` 1s instead of 5s. It removes this pane's
+    heartbeat and leaves this pane out of the bar, whether or not its state file
+    has been cleared yet. This one has the tightest time budget (decision 44).
 - **Order is load-bearing:** the rate gate runs **before anything is sourced**,
   using builtins only, so a gated call costs no file read and no fork. Everything
   after the gate comes from `lib/` (palette, `claude_working`, the state reader);
@@ -135,7 +141,8 @@ tmux's status bar `cat`s.
 ## claude-live-instances.sh
 
 **Supposed to:** list every live Claude Code instance, one per line:
-`<pane_id>\t<window_name>\t<cwd>`.
+`<pane_id>\t<window_name>\t<cwd>`. An empty window name is written as `claude`,
+and never shifts the other fields.
 
 - **Called by:** `claude-fleet-bar.sh` and `claude-instance-rows.sh`, and
   `tests/doctor.sh`.

@@ -1308,3 +1308,27 @@ path, through preflight 8, honest.
 3.7-minute run. It is a mode, not a check: the two rigs print as `skip`, so a quick
 run's report line can never read as a full one. `--quick` was run once and showed
 `55 passed, 0 failed, 2 skipped`.
+
+---
+
+## 2026-12-17 — four bugs the golden fixtures found (decision 44)
+
+Section 02's capture recorded what the bash does, and four of those things were bugs.
+They were fixed in bash before the port, so shadow mode does not flag them. Each
+check below was run against the fix with the fix undone.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `hooks-test.sh` 1b, `--session-end` draws the other sessions by name | the pane list becomes `""` again (`se-asks-nothing`) | killed: `drew the bar without the other sessions` |
+| `hooks-test.sh` 1b, the ending pane is left out | the `!= "$TMUX_PANE"` filter removed (`se-ending-pane`) | killed: `drew the pane whose session is ending` |
+| `hooks-test.sh` 14, no session id keeps the cwd in its own field | the split goes back to `IFS=$'\t' read -r sid cwd` (`rs-sid-shift`) | killed: `the cwd moved into the session id` |
+| `hooks-test.sh` 14, a session id holding `/` is treated as none | the name check accepts anything non-empty (`rs-sid-path`) | killed: `was used as a path` |
+| `hooks-test.sh` 15, an empty window name does not shift the list | each line is re-read through `IFS=$'\t' read` first (`li-empty-name`) | killed: `shifted the instance list` |
+
+Run on the Mac on 2026-12-17: **5 killed, 0 not**.
+
+Section 1's old check, "`--session-end` makes no tmux calls", was the bug written as a
+requirement. It is now "no call but the pane list, made once". 1b's ghost row (a
+state file whose pane tmux does not list is not drawn) is why the fix is a pane list
+and not the state files alone. It has no mutation of its own: drawing from state
+files would be a different fix, not a one-line revert.

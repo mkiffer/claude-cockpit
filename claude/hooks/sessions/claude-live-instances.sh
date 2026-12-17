@@ -16,15 +16,23 @@ set -u
 
 claude_read_session_states
 
-# @claude-role goes last because it is the one field that can be empty: tab is IFS
-# whitespace, so an empty field in the middle would vanish and shift every later
-# field left. The separator is built, never typed (CLAUDE.md, no literal tab).
+# @claude-role goes last, but it is not the only field that can be empty: a window
+# can be renamed to nothing. TAB is IFS whitespace, so `read` would drop an empty
+# field in the middle and shift every later one left; an empty window name drew the
+# pane's path as its name. So each line is split by expansion, one TAB at a time.
+# The separator is built, never typed (CLAUDE.md, no literal tab).
 TAB=$'\t'
 panes=$(ctmux list-panes -a -F "#{pane_id}${TAB}#{pane_current_command}${TAB}#{window_name}${TAB}#{pane_current_path}${TAB}#{@claude-role}")
 [ -n "$panes" ] || exit 0
 
 out=""
-while IFS=$'\t' read -r pane cmd wname ppath role; do
+while IFS= read -r line; do
+    line+="$TAB"     # a closing TAB, so a short line leaves later fields empty
+    pane="${line%%"$TAB"*}";  line="${line#*"$TAB"}"
+    cmd="${line%%"$TAB"*}";   line="${line#*"$TAB"}"
+    wname="${line%%"$TAB"*}"; line="${line#*"$TAB"}"
+    ppath="${line%%"$TAB"*}"; line="${line#*"$TAB"}"
+    role="${line%%"$TAB"*}"
     [ -n "$pane" ] || continue
     [ -n "$role" ] && continue
     if [ -z "${SESSION_TIME[$pane]+set}" ]; then

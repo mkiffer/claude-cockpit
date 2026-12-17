@@ -529,6 +529,26 @@ and an unwelcome window when the Mac is driven from the iPad.
   Claude Code's own ctrl-]. The live page is the one with its CDN libraries and its
   fonts, which the archived copy can lack (decisions 31 and 36).
 
+**44. SessionEnd's bar asks tmux for the pane list** (2026-12-17, found by the Rust
+port's golden fixtures). `claude-fleet-bar.sh --session-end` asked tmux nothing, to
+stay inside SessionEnd's 1.5s, and was meant to draw from the state files alone. But
+its counting loop walks the live-instance list, which it had set empty, so every
+SessionEnd drew `· claude idle` until the next hook anywhere.
+
+- **One pane list with a 1s timeout, not the state files alone.** A session that
+  dies without SessionEnd leaves its state file, and nothing prunes them: on
+  2026-12-17 one from a pane closed months earlier was still there. Drawn from state
+  files, it would come back on every SessionEnd. The pane list costs about 6ms, and
+  the client check and every scrape are still skipped.
+- **The ending pane is left out** by its `$TMUX_PANE`, because SessionEnd's
+  `claude-record-state.sh clear` may not have run yet.
+- **Fixed in bash before the port, not only in Rust.** Shadow mode compares the two,
+  so a fix made only in Rust would be a difference on every SessionEnd. The same
+  goes for two bugs in `claude-record-state.sh` and one in
+  `claude-live-instances.sh` that the fixtures found the same day: an empty session id
+  or window name shifted the later fields (the IFS trap in `CLAUDE.md`), and a session
+  id holding `/` was used as a path. The fixtures were recaptured after the fixes.
+
 ## The Rust port
 
 The plan is the user's *Cockpit Rust migration plan* (Claude Docs, 2026-12-12). It

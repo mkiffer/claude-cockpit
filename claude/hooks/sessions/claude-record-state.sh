@@ -27,10 +27,19 @@ esac
 
 sid=""; cwd=""
 if payload=$(cat); [ -n "$payload" ]; then
-    IFS=$'\t' read -r sid cwd < <(printf '%s' "$payload" | \
+    # Split on the one TAB by expansion, not `read`: TAB is IFS whitespace, so `read`
+    # dropped an empty session id and shifted the cwd into it (CLAUDE.md, the -F trap).
+    row=$(printf '%s' "$payload" | \
         "$CLAUDE_TIMEOUT" 3 jq -r '[(.session_id // ""), (.cwd // "")] | @tsv' 2>/dev/null)
+    case "$row" in
+        *$'\t'*) sid="${row%%$'\t'*}"; cwd="${row#*$'\t'}" ;;
+    esac
 fi
-[ -n "$sid" ] || sid="unknown"
+# The session id becomes a file name, so anything that is not a plain name (a `/`,
+# `.` or `..`, anything outside [A-Za-z0-9._-]) is treated as no id at all.
+case "$sid" in
+    ''|.|..|*[!A-Za-z0-9._-]*) sid="unknown" ;;
+esac
 
 statefile="$CLAUDE_STATUS_DIR/$sid"
 # A prefix: claude-notify.sh writes notify-<sid>-<state>, and the sweeps below take
