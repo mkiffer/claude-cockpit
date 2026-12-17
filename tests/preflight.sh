@@ -2,6 +2,12 @@
 # Everything checkable without a keyboard. Prints its own count: never hardcode
 # that number anywhere, including in a commit message.
 #
+#   bash tests/preflight.sh           everything: before a commit, and at a gate
+#   bash tests/preflight.sh --quick   skips 6b (pickers) and 6d (review), the two
+#                                     rigs that drive a real fzf or keyboard and take
+#                                     over half the run. They show as skips, so a quick
+#                                     run never reads as a full one.
+#
 # Deliberately bash 3.2 safe, the only file here that is: one of its jobs is to tell
 # you brew bash is missing. No associative arrays, no mapfile, no ${x^^}.
 #
@@ -12,6 +18,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 REPO=$(pwd)
+QUICK=""
+[ "${1:-}" = "--quick" ] && QUICK=1
 
 PASS=0; FAIL=0; SKIP=0
 ok()   { PASS=$((PASS+1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
@@ -418,7 +426,9 @@ fi
 
 # --- 6b. the pickers, driven through a real fzf ------------------------------------
 sect "6b. pickers"
-if [ -x "$REPO/tests/pickers-test.sh" ] && [ -x "$BREW_BASH" ]; then
+if [ -n "$QUICK" ]; then
+    skip "pickers-test.sh (--quick)"
+elif [ -x "$REPO/tests/pickers-test.sh" ] && [ -x "$BREW_BASH" ]; then
     if out=$("$BREW_BASH" "$REPO/tests/pickers-test.sh" 2>&1); then
         ok "pickers-test.sh: $(printf '%s' "$out" | tail -1)"
     else
@@ -442,7 +452,9 @@ fi
 
 # --- 6d. the review panel, including a real keyboard --------------------------------
 sect "6d. the review panel"
-if [ -x "$REPO/tests/review-test.sh" ] && [ -x "$BREW_BASH" ]; then
+if [ -n "$QUICK" ]; then
+    skip "review-test.sh (--quick)"
+elif [ -x "$REPO/tests/review-test.sh" ] && [ -x "$BREW_BASH" ]; then
     if out=$("$BREW_BASH" "$REPO/tests/review-test.sh" 2>&1); then
         ok "review-test.sh: $(printf '%s' "$out" | tail -1)"
     else
@@ -522,26 +534,19 @@ else
 fi
 
 # --- 8. the cockpit crate (decision 39) -------------------------------------------
-# The Rust port's tests run with everything else. The crate is written by hand, a
+# The Rust port's tests run with everything else, through tests/cockpit-test.sh so a
+# mutation of the Rust code can run that suite alone. The crate is written by hand, a
 # phase at a time, so until cockpit/Cargo.toml has a real [package] table (it starts
-# as a commented guide) this section skips rather than fails. `cargo test` only, in
-# debug: it builds the crate, and the release build is promote.sh's job.
-#
-# CARGO_TARGET_DIR is cargo's own variable, honoured if set: tests/mutation-test.sh
-# points its scratch copies at one shared target so each copy does not rebuild clap.
+# as a commented guide) this section skips rather than fails.
 sect "8. the cockpit crate"
-CRATE="$REPO/cockpit"
-CARGO_BIN=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
-if ! grep -q '^\[package\]' "$CRATE/Cargo.toml" 2>/dev/null; then
+if ! grep -q '^\[package\]' "$REPO/cockpit/Cargo.toml" 2>/dev/null; then
     skip "cockpit/Cargo.toml has no [package] yet" "Phase 1 of the Rust migration: see cockpit/LEARNING.md"
-elif [ ! -x "$CARGO_BIN" ]; then
-    bad "cockpit/Cargo.toml is a crate but cargo is missing" "install rustup: https://rustup.rs"
-elif ! command -v gtimeout >/dev/null; then
-    bad "cannot run cargo test without gtimeout" "brew install coreutils"
-elif out=$(cd "$CRATE" && gtimeout 600 "$CARGO_BIN" test --quiet 2>&1); then
-    ok "cargo test: $(printf '%s\n' "$out" | grep '^test result:' | tail -1)"
+elif [ ! -x "$BREW_BASH" ]; then
+    skip "cockpit-test.sh needs brew bash"
+elif out=$("$BREW_BASH" "$REPO/tests/cockpit-test.sh" 2>&1); then
+    ok "cockpit-test.sh: $(printf '%s\n' "$out" | grep 'cargo test:' | sed 's/.*cargo test: //')"
 else
-    bad "cargo test failed in cockpit/" "$(printf '%s\n' "$out" | grep -E '^error|FAILED|panicked' | head -5)"
+    bad "cockpit-test.sh failed" "$(printf '%s\n' "$out" | grep -A5 FAIL | head -6)"
 fi
 
 # --- report ---------------------------------------------------------------------

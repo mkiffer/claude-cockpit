@@ -411,13 +411,18 @@ mut archive-mcp-older-label artifacts-test.sh claude/hooks/artifacts/claude-arti
 mut artifact-popup-setsid artifacts-test.sh claude/hooks/artifacts/claude-artifact-open.sh \
     $'        /usr/bin/perl -MPOSIX -e \'POSIX::setsid(); exec { $ARGV[0] } @ARGV or exit 127\' -- \\\n' '' \
     'the viewer started from a popup died when the popup closed'
-# Preflight 8 runs the crate's tests (decision 39). The first test is clap's
-# debug_assert, so the mutation is a clap mistake that compiles: a second -h, beside
-# the auto-generated help flag. The anchor is the top-level field, the least likely
-# part of cockpit's CLI to be renamed.
-mut cargo-test preflight.sh cockpit/src/main.rs \
+# The crate's tests (decision 39). The first test is clap's debug_assert, so the
+# mutation is a clap mistake that compiles: a second -h, beside the auto-generated
+# help flag. The anchor is the top-level field, the least likely part of cockpit's CLI
+# to be renamed. cargo-test runs cockpit-test.sh alone, in seconds; cargo-test-
+# preflight is the same mutation seen through preflight 8, which reruns all of
+# preflight (minutes), so run it only when preflight 8 itself changes.
+mut cargo-test cockpit-test.sh cockpit/src/main.rs \
     $'    cmd: Cmd,\n' $'    cmd: Cmd,\n    #[arg(short = \'h\')]\n    clash: bool,\n' \
     'cargo test failed in cockpit/'
+mut cargo-test-preflight preflight.sh cockpit/src/main.rs \
+    $'    cmd: Cmd,\n' $'    cmd: Cmd,\n    #[arg(short = \'h\')]\n    clash: bool,\n' \
+    'cockpit-test.sh failed'
 
 # --- which to run ------------------------------------------------------------------
 if [ "${1:-}" = "--list" ]; then

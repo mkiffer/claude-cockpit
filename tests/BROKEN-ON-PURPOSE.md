@@ -1290,3 +1290,21 @@ clashes with the auto-generated `--help`. This is the `cargo-test` row the
 The second row is why the check exists: clap only runs these assertions in a debug
 build, and only on the subcommand a command line reaches, so `bar` never sees a
 mistake in `hook state`. A release build skips them entirely.
+
+## 2026-12-17 — the crate's tests become their own suite; preflight --quick
+
+Preflight 8's `cargo test` moved into `tests/cockpit-test.sh`, which preflight 8 now
+calls like sections 6 to 6f. The reason is cost: the `cargo-test` mutation reran the
+whole of preflight (about five minutes) to watch one `cargo test` fail. It now runs
+the suite alone, so the same breakage is seen in seconds. A second row keeps the old
+path, through preflight 8, honest.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `cockpit-test.sh`, `cargo test` passes | the same `-h` clash under `cmd: Cmd,` (`cargo-test`, re-pointed from `preflight.sh`) | killed: `cargo test failed in cockpit/`, in 4.7s |
+| preflight 8 reports a failing `cockpit-test.sh` | the same `-h` clash (`cargo-test-preflight`) | killed: `cockpit-test.sh failed`, in about 5 min |
+
+`preflight.sh --quick` skips 6b (pickers) and 6d (review), which take 78s and 79s of a
+3.7-minute run. It is a mode, not a check: the two rigs print as `skip`, so a quick
+run's report line can never read as a full one. `--quick` was run once and showed
+`55 passed, 0 failed, 2 skipped`.

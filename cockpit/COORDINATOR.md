@@ -227,41 +227,46 @@ the coordinator must decide -->
 
 ### Now
 
-- **Phase:** 1, scaffold and basics.
-- **Open sections:** none. 01 reported done on 2026-12-16 and the coordinator re-ran its
-  gate: preflight 57/0/0, `cockpit 0.1.0`, fmt and clippy clean, `cargo-test` killed.
-  It closes once the user agrees and its commit is made.
-- **Waiting on the user:** writing `cockpit/Cargo.toml` and `cockpit/src/main.rs`
-  (done in section 01); MANUAL-TEST Round 2 (the Phase 0 gate, moved to before the first
-  swap at the end of Phase 2).
+- **Phase:** 2, the state writer. Phase 0's last chore (fixtures) runs beside it.
+- **Open sections (opened 2026-12-17):**
+  - 02 golden fixtures, session "rust 02 golden-fixtures", tmux claude:@7.%15. Tooling
+    only; it messages 03 when the record-state fixtures are in.
+  - 03 state writer, session "rust 03 state-writer", tmux claude:@8.%16. Tutoring.
+    It ends at shadow mode running; the swap is 04, after three clean days.
+- **Waiting on the user:** writing the state writer (03); adding the shadow hook
+  entries to settings.json when 03 says which (and preflight 7 needs a rule for the
+  cockpit binary first, see 03's brief); MANUAL-TEST Round 2 (the Phase 0 gate, before
+  the first swap, so before 04).
 - **Blocked by others:** nothing for the port. The Alt v/archive work is finished (the
   user confirmed it on 2026-12-15; its last commits are 4fe55a3, e996cc4, 879dc02, for
   decisions 41 and 42), so its port can be scheduled between Phases 7 and 8.
-- **Other sessions (2026-12-15 handover):** "Catppuccin theme for nvim" (idle; nothing
-  in this repo uncommitted). Coordinator is now "Cockpit coordinator handover".
+- **Other sessions (2026-12-17):** "rust 01 scaffold" (idle; its section is closed, the
+  user can `/exit` it). "Catppuccin theme for nvim" had gone by 2026-12-17.
 
 ### Sections
 
 | NN | Section | Phase | Status | Session | Commit |
 |---|---|---|---|---|---|
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
-| 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | |
+| 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
+| 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | open (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | |
+| 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | rust 03 state-writer (claude:@8.%16) | |
 
-Proposed next, once 01 closes:
+Proposed next:
 
-- Carried from 01: the `println!` placeholders in `hook state` and `bar` must print
-  nothing before settings.json points at them (a hook's stdout reaches the
-  conversation). `--shadow` and `--refresh` are parsed and ignored. The user's
-  shaky spot: matching and rich enums, so 03 should lean on them.
-- Timings measured 2026-12-16: preflight is about 3.7 min, mostly pickers (78s) and
-  review (79s). A `preflight.sh` mutation row reruns the whole preflight (`cargo-test`
-  took about 5 min). Warm `cargo test` 0s, cold 4s.
+- **04, state writer swap:** after three clean shadow days and MANUAL-TEST Round 2.
+  The user edits settings.json; the shadow entries come out in the same edit.
+- Then Phase 3's four small hooks (heartbeat, turn-ended, tab label, notify).
 
-- **02, golden fixtures:** throwaway; Claude may write it. It captures state files,
-  `.rendered` and picker rows from the bash scripts into `cockpit/tests/fixtures/`.
-  This is Phase 0's last chore, and it can run beside 01.
-- **03, state writer:** Phase 2, `claude-record-state.sh`. The first section with
-  shadow mode.
+### Test costs (measured 2026-12-16/17)
+
+Full preflight about 3.7 min, mostly pickers (78s) and review (79s).
+`preflight.sh --quick` skips those two: about 64s. The crate's tests are their own
+suite, `tests/cockpit-test.sh` (0.2s warm, 4s cold), which preflight 8 calls, so the
+`cargo-test` mutation takes about 5s. The `cargo-test-preflight` mutation, the same
+breakage seen through preflight 8, takes about 5 min: run it only when preflight 8
+changes. Never run `mutation-test.sh` with no arguments as a routine check (113+ rows,
+hours). Gates use `--quick`; a full preflight before a commit.
 
 ### Phase 0 leftovers
 
