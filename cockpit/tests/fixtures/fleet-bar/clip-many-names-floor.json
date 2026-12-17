@@ -1,0 +1,166 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-01": "permission|{epoch-10}|%1|/w\n",
+    ".claude/status/fx-02": "permission|{epoch-10}|%2|/w\n",
+    ".claude/status/fx-03": "permission|{epoch-10}|%3|/w\n",
+    ".claude/status/fx-04": "permission|{epoch-10}|%4|/w\n",
+    ".claude/status/fx-05": "permission|{epoch-10}|%5|/w\n",
+    ".claude/status/fx-06": "permission|{epoch-10}|%6|/w\n",
+    ".claude/status/fx-07": "permission|{epoch-10}|%7|/w\n",
+    ".claude/status/fx-08": "permission|{epoch-10}|%8|/w\n",
+    ".claude/status/fx-09": "permission|{epoch-10}|%9|/w\n",
+    ".claude/status/fx-10": "permission|{epoch-10}|%10|/w\n",
+    ".claude/status/fx-11": "permission|{epoch-10}|%11|/w\n",
+    ".claude/status/fx-12": "permission|{epoch-10}|%12|/w\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "window-01",
+        "path": "/w"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "window-02",
+        "path": "/w"
+      },
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "window-03",
+        "path": "/w"
+      },
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "window-04",
+        "path": "/w"
+      },
+      {
+        "id": "%5",
+        "cmd": "claude",
+        "window": "window-05",
+        "path": "/w"
+      },
+      {
+        "id": "%6",
+        "cmd": "claude",
+        "window": "window-06",
+        "path": "/w"
+      },
+      {
+        "id": "%7",
+        "cmd": "claude",
+        "window": "window-07",
+        "path": "/w"
+      },
+      {
+        "id": "%8",
+        "cmd": "claude",
+        "window": "window-08",
+        "path": "/w"
+      },
+      {
+        "id": "%9",
+        "cmd": "claude",
+        "window": "window-09",
+        "path": "/w"
+      },
+      {
+        "id": "%10",
+        "cmd": "claude",
+        "window": "window-10",
+        "path": "/w"
+      },
+      {
+        "id": "%11",
+        "cmd": "claude",
+        "window": "window-11",
+        "path": "/w"
+      },
+      {
+        "id": "%12",
+        "cmd": "claude",
+        "window": "abc",
+        "path": "/w"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "clip-many-names-floor",
+  "describes": "twelve permission panes: 54/12-3 is 1, raised to NAME_MIN (6)",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-01": "permission|{epoch-10}|%1|/w\n",
+      ".claude/status/fx-02": "permission|{epoch-10}|%2|/w\n",
+      ".claude/status/fx-03": "permission|{epoch-10}|%3|/w\n",
+      ".claude/status/fx-04": "permission|{epoch-10}|%4|/w\n",
+      ".claude/status/fx-05": "permission|{epoch-10}|%5|/w\n",
+      ".claude/status/fx-06": "permission|{epoch-10}|%6|/w\n",
+      ".claude/status/fx-07": "permission|{epoch-10}|%7|/w\n",
+      ".claude/status/fx-08": "permission|{epoch-10}|%8|/w\n",
+      ".claude/status/fx-09": "permission|{epoch-10}|%9|/w\n",
+      ".claude/status/fx-10": "permission|{epoch-10}|%10|/w\n",
+      ".claude/status/fx-11": "permission|{epoch-10}|%11|/w\n",
+      ".claude/status/fx-12": "permission|{epoch-10}|%12|/w\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋windo…#[default] #[fg=#fab387,bold]✋abc#[default]",
+      ".claude/status/fx-01": "permission|{epoch-10}|%1|/w\n",
+      ".claude/status/fx-02": "permission|{epoch-10}|%2|/w\n",
+      ".claude/status/fx-03": "permission|{epoch-10}|%3|/w\n",
+      ".claude/status/fx-04": "permission|{epoch-10}|%4|/w\n",
+      ".claude/status/fx-05": "permission|{epoch-10}|%5|/w\n",
+      ".claude/status/fx-06": "permission|{epoch-10}|%6|/w\n",
+      ".claude/status/fx-07": "permission|{epoch-10}|%7|/w\n",
+      ".claude/status/fx-08": "permission|{epoch-10}|%8|/w\n",
+      ".claude/status/fx-09": "permission|{epoch-10}|%9|/w\n",
+      ".claude/status/fx-10": "permission|{epoch-10}|%10|/w\n",
+      ".claude/status/fx-11": "permission|{epoch-10}|%11|/w\n",
+      ".claude/status/fx-12": "permission|{epoch-10}|%12|/w\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

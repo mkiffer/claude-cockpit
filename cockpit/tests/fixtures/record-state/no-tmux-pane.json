@@ -1,0 +1,33 @@
+{
+  "argv": [
+    "done"
+  ],
+  "env": {},
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "no-tmux-pane",
+  "describes": "TMUX_PANE unset: no state file, no calls -- but claude_dirs runs first, so the directories are created",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

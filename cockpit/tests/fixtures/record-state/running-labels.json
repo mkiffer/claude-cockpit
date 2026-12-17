@@ -1,0 +1,59 @@
+{
+  "argv": [
+    "running"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\",\"prompt\":\"ignored\"}",
+  "files": {
+    ".claude/status/fx-s1": "idle|{epoch-60}|%9|/work/alpha\n",
+    ".claude/status/markers/notify-fx-s1-done": "",
+    ".claude/status/markers/viewed-fx-s1": "",
+    ".claude/status/hb/": null,
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "running-labels",
+  "describes": "running with no label-<sid> marker: clears notify/viewed markers and calls claude-tab-label.sh <sid> <cwd>",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-tab-label.sh",
+        "argv": [
+          "fx-s1",
+          "/work/alpha"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "idle|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-s1-done": "",
+      ".claude/status/markers/viewed-fx-s1": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "running|{epoch}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

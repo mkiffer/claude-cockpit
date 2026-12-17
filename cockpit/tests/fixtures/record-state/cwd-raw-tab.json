@@ -1,0 +1,45 @@
+{
+  "argv": [
+    "done"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/a\tb\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "cwd-raw-tab",
+  "describes": "a raw tab inside a JSON string is not valid JSON (control characters must be escaped), so jq fails and this is as empty stdin",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-notify.sh",
+        "argv": [
+          "done",
+          "unknown",
+          ""
+        ]
+      }
+    ],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/unknown": "done|{epoch}|%9|\n"
+    }
+  }
+}

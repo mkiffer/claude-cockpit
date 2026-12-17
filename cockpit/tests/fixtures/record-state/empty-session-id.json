@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "idle"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "empty-session-id",
+  "describes": "session_id \"\" with no cwd: unknown",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/unknown": "idle|{epoch}|%9|\n"
+    }
+  }
+}

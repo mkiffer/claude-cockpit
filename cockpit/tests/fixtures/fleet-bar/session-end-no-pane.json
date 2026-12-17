@@ -1,0 +1,53 @@
+{
+  "argv": [
+    "--session-end"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/hb/1": "{epoch-2}\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "session-end-no-pane",
+  "describes": "--session-end without TMUX_PANE: removes no heartbeat",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-2}\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#7f849c,bold]· claude idle#[default]",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-2}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

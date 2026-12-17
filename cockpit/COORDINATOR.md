@@ -228,9 +228,7 @@ the coordinator must decide -->
 ### Now
 
 - **Phase:** 2, the state writer. Phase 0's last chore (fixtures) runs beside it.
-- **Open sections (opened 2026-12-17):**
-  - 02 golden fixtures, session "rust 02 golden-fixtures", tmux claude:@7.%15. Tooling
-    only; it messages 03 when the record-state fixtures are in.
+- **Open sections:**
   - 03 state writer, session "rust 03 state-writer", tmux claude:@8.%16. Tutoring.
     It ends at shadow mode running; the swap is 04, after three clean days.
 - **Waiting on the user:** writing the state writer (03); adding the shadow hook
@@ -240,8 +238,10 @@ the coordinator must decide -->
 - **Blocked by others:** nothing for the port. The Alt v/archive work is finished (the
   user confirmed it on 2026-12-15; its last commits are 4fe55a3, e996cc4, 879dc02, for
   decisions 41 and 42), so its port can be scheduled between Phases 7 and 8.
-- **Other sessions (2026-12-17):** "rust 01 scaffold" (idle; its section is closed, the
-  user can `/exit` it). "Catppuccin theme for nvim" had gone by 2026-12-17.
+- **Coordinator:** "Cockpit coordinator takeover" took over on 2026-12-17 (after /clear).
+- **Other sessions (2026-12-17, takeover):** "rust 02 golden-fixtures" (idle, claude:@7.%15),
+  "rust 03 state-writer" (waiting, claude:@8.%16), "Mac mini access from MacBook Air"
+  (Claude Desktop, not this repo). "rust 01 scaffold" has gone.
 
 ### Sections
 
@@ -249,7 +249,7 @@ the coordinator must decide -->
 |---|---|---|---|---|---|
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
-| 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | open (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | |
+| 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | (fixtures commit) |
 | 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | rust 03 state-writer (claude:@8.%16) | |
 
 Proposed next:
@@ -257,6 +257,52 @@ Proposed next:
 - **04, state writer swap:** after three clean shadow days and MANUAL-TEST Round 2.
   The user edits settings.json; the shadow entries come out in the same edit.
 - Then Phase 3's four small hooks (heartbeat, turn-ended, tab label, notify).
+
+### Handover state (2026-12-17, end of the "Cockpit coordinator handover" session)
+
+The user decided (2026-12-17): (1) 03 shapes the state writer as a function that
+returns its actions, the first step to one process per hook event (told to 03 by
+message); (2) the bugs 02 found are FIXED IN BASH before the port, so shadow mode
+does not flag them, and the Rust copies the fixed behaviour.
+
+Done in the working tree, uncommitted, all verified (hooks-test 24/0; the five new
+mutations `se-asks-nothing se-ending-pane rs-sid-shift rs-sid-path li-empty-name`
+killed):
+
+- `claude-fleet-bar.sh --session-end`: one pane list (1s timeout), the ending pane left
+  out (decision 44 in docs/decisions.md). It used to draw `· claude idle` always.
+- `claude-record-state.sh`: the payload row is split by expansion (no shift when
+  `session_id` is missing); a session id outside `[A-Za-z0-9._-]`, or `.`/`..`, is
+  `unknown`.
+- `claude-live-instances.sh`: lines split by expansion; an empty window name no longer
+  shifts fields.
+- sessions/SPEC.md updated for all three; hooks-test sections 1 (rewritten), 1b, 14,
+  15; mutation rows; a BROKEN-ON-PURPOSE entry.
+- `bash cockpit/tests/capture.sh` was being re-run so the fixtures record the fixed
+  behaviour. A new coordinator: check `git diff --stat cockpit/tests/fixtures` (or
+  git status, since 02's files are untracked: rerun capture.sh twice and diff).
+
+Still to do, in order:
+
+1. DONE: recaptured (92 cases); the results record the fixed behaviour. DONE (takeover,
+   2026-12-17): the `describes` prose in `cockpit/tests/capture.sh` for `missing-session-id`,
+   `session-id-with-slash` and `fleet-bar/session-end` still describes the old bugs.
+   Fix that text (or ask the user to have 02's session do it), rerun capture.sh. Then
+   the full `bash tests/preflight.sh`, which has not been run since the bug fixes.
+2. DONE: 03 was told the fixes and fixtures landed.
+3. DONE (2026-12-17): (a) a0ea04a, (c) 31c0e2e, then (b) last so the fixtures follow
+   the fixes. Offer the user commits, each staged on its own (never `git add` a mixed file whose
+   hunks belong elsewhere): (a) the tooling commit already STAGED (cockpit-test.sh,
+   preflight --quick, the cargo-test rows, briefs 02 and 03, the ledger); (b) section
+   02: `cockpit/tests/` (capture.sh, fixtures, README); (c) the bug fixes + decision 44
+   + tests. `claude/settings.json` is the user's, not ours.
+4. DONE: Close 02 when the user agrees (row → done with its commit hash).
+5. Not adopted yet, needs the user: the rest of the structure review
+   (https://claude.ai/artifact/6AoeKLmwrW3aWewCNAZpWw): one fleet model plus a
+   `fleet.json` snapshot in Phase 4; a versioned, pruned status store in Phase 5 (a
+   stale state file on a reused live pane, %18, still counts as an instance today);
+   Multiplexer trait in Phase 3; archive before the status line; dropping
+   `claude-turn-ended.sh` and the bar's rate-gated mode.
 
 ### Test costs (measured 2026-12-16/17)
 
@@ -270,8 +316,8 @@ hours). Gates use `--quick`; a full preflight before a commit.
 
 ### Phase 0 leftovers
 
-- `claude/settings.json` has uncommitted changes (model `opus`, voice, rust-analyzer-lsp,
-  and a key reorder by Claude Code). The user's own. Not ours to commit.
+- `claude/settings.json` showed no uncommitted changes at the 2026-12-17 takeover (it
+  used to: model `opus`, voice, rust-analyzer-lsp). The user's own either way.
 - The handover cleanup committed the divider narrow-window fix (04232c4) and a
   merge-misplacement fix (bdb345f: mutation-test's last `mut` rows had never run).
 - Golden fixtures not captured (proposed section 02).

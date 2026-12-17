@@ -1,0 +1,57 @@
+{
+  "argv": [
+    "done"
+  ],
+  "env": {
+    "TMUX_PANE": "%14"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/moved\"}",
+  "files": {
+    ".claude/status/fx-s1": "running|{epoch-100}|%9|/work/alpha\n",
+    ".claude/status/markers/": null,
+    ".claude/status/hb/": null,
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "done-overwrites-state",
+  "describes": "an existing state file for the session is replaced whole, pane and cwd included",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-notify.sh",
+        "argv": [
+          "done",
+          "fx-s1",
+          "/work/moved"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "running|{epoch-100}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch}|%14|/work/moved\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

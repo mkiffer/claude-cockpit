@@ -1,0 +1,82 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+    ".claude/status/hb/1": "soon\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {
+      "%1": "> \n"
+    }
+  },
+  "name": "running-heartbeat-garbage",
+  "describes": "a heartbeat that is not a number counts as 0, so the screen decides",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%1"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "soon\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89dceb,bold]👀 1#[default]",
+      ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "soon\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

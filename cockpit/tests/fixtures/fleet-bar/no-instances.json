@@ -1,0 +1,52 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "no-instances",
+  "describes": "no Claude pane: '· claude idle' in CT_COMMENT",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.rendered": "#[fg=#7f849c,bold]· claude idle#[default]",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

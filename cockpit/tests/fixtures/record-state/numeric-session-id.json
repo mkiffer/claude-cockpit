@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "idle"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":42,\"cwd\":\"/work/alpha\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "numeric-session-id",
+  "describes": "a number as session_id is printed by @tsv as its digits",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/42": "idle|{epoch}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

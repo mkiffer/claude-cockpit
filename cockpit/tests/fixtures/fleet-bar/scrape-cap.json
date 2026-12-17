@@ -1,0 +1,220 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-01": "running|{epoch-90}|%1|/work/p1\n",
+    ".claude/status/fx-02": "running|{epoch-90}|%2|/work/p2\n",
+    ".claude/status/fx-03": "running|{epoch-90}|%3|/work/p3\n",
+    ".claude/status/fx-04": "running|{epoch-90}|%4|/work/p4\n",
+    ".claude/status/fx-05": "running|{epoch-90}|%5|/work/p5\n",
+    ".claude/status/fx-06": "running|{epoch-90}|%6|/work/p6\n",
+    ".claude/status/fx-07": "running|{epoch-90}|%7|/work/p7\n",
+    ".claude/status/fx-08": "running|{epoch-90}|%8|/work/p8\n",
+    ".claude/status/fx-09": "running|{epoch-90}|%9|/work/p9\n",
+    ".claude/status/fx-10": "running|{epoch-90}|%10|/work/p10\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "p1",
+        "path": "/work/p1"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "p2",
+        "path": "/work/p2"
+      },
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "p3",
+        "path": "/work/p3"
+      },
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "p4",
+        "path": "/work/p4"
+      },
+      {
+        "id": "%5",
+        "cmd": "claude",
+        "window": "p5",
+        "path": "/work/p5"
+      },
+      {
+        "id": "%6",
+        "cmd": "claude",
+        "window": "p6",
+        "path": "/work/p6"
+      },
+      {
+        "id": "%7",
+        "cmd": "claude",
+        "window": "p7",
+        "path": "/work/p7"
+      },
+      {
+        "id": "%8",
+        "cmd": "claude",
+        "window": "p8",
+        "path": "/work/p8"
+      },
+      {
+        "id": "%9",
+        "cmd": "claude",
+        "window": "p9",
+        "path": "/work/p9"
+      },
+      {
+        "id": "%10",
+        "cmd": "claude",
+        "window": "p10",
+        "path": "/work/p10"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "scrape-cap",
+  "describes": "ten stale running panes, all with silent screens: MAX_SCRAPE (8) are captured and demoted, the last two keep the hooks' word",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%1"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%2"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%3"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%4"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%5"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%6"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%7"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%8"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-01": "running|{epoch-90}|%1|/work/p1\n",
+      ".claude/status/fx-02": "running|{epoch-90}|%2|/work/p2\n",
+      ".claude/status/fx-03": "running|{epoch-90}|%3|/work/p3\n",
+      ".claude/status/fx-04": "running|{epoch-90}|%4|/work/p4\n",
+      ".claude/status/fx-05": "running|{epoch-90}|%5|/work/p5\n",
+      ".claude/status/fx-06": "running|{epoch-90}|%6|/work/p6\n",
+      ".claude/status/fx-07": "running|{epoch-90}|%7|/work/p7\n",
+      ".claude/status/fx-08": "running|{epoch-90}|%8|/work/p8\n",
+      ".claude/status/fx-09": "running|{epoch-90}|%9|/work/p9\n",
+      ".claude/status/fx-10": "running|{epoch-90}|%10|/work/p10\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89b4fa,bold]●2#[default] #[fg=#89dceb,bold]👀 8#[default]",
+      ".claude/status/fx-01": "running|{epoch-90}|%1|/work/p1\n",
+      ".claude/status/fx-02": "running|{epoch-90}|%2|/work/p2\n",
+      ".claude/status/fx-03": "running|{epoch-90}|%3|/work/p3\n",
+      ".claude/status/fx-04": "running|{epoch-90}|%4|/work/p4\n",
+      ".claude/status/fx-05": "running|{epoch-90}|%5|/work/p5\n",
+      ".claude/status/fx-06": "running|{epoch-90}|%6|/work/p6\n",
+      ".claude/status/fx-07": "running|{epoch-90}|%7|/work/p7\n",
+      ".claude/status/fx-08": "running|{epoch-90}|%8|/work/p8\n",
+      ".claude/status/fx-09": "running|{epoch-90}|%9|/work/p9\n",
+      ".claude/status/fx-10": "running|{epoch-90}|%10|/work/p10\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+    ".claude/status/markers/notify-fx-d-done": ""
+  },
+  "mtimes": {},
+  "stubs": {
+    "claude-terminal-frontmost.sh": "exit:1"
+  },
+  "tmux": {
+    "clients": [
+      "/dev/ttys001"
+    ],
+    "panes": [
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "delta",
+        "path": "/work/delta"
+      }
+    ],
+    "focused": "%4",
+    "screens": {}
+  },
+  "name": "focused-done-not-frontmost",
+  "describes": "the same with another app in front (frontmost check exits 1): nothing marked, the tick stays",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_active}#{window_active} #{pane_id}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "claude-terminal-frontmost.sh",
+        "argv": []
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-d-done": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#a6e3a1,bold]✅delta#[default]",
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-d-done": ""
+    }
+  }
+}

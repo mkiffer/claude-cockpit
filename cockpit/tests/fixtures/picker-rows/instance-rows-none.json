@@ -1,0 +1,35 @@
+{
+  "argv": [],
+  "env": {},
+  "stdin": "",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "instance-rows-none",
+  "describes": "no instances: prints nothing at all",
+  "script": "sessions/claude-instance-rows.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {},
+    "after": {}
+  }
+}

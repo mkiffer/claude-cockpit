@@ -1,0 +1,61 @@
+{
+  "argv": [
+    "done"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {
+    ".claude/status/fx-s1": "running|{epoch-30}|%9|/work/alpha\n",
+    ".claude/status/markers/notify-fx-s1-permission": "",
+    ".claude/status/hb/9": "{epoch-2}\n",
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "done-notifies",
+  "describes": "done: writes the state, keeps every marker, calls claude-notify.sh done <sid> <cwd>; no labeller even without a label marker",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-notify.sh",
+        "argv": [
+          "done",
+          "fx-s1",
+          "/work/alpha"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "running|{epoch-30}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-2}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-s1-permission": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-2}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-s1-permission": ""
+    }
+  }
+}

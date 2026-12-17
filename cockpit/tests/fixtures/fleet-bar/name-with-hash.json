@@ -1,0 +1,67 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-a": "done|{epoch-10}|%1|/work/alpha\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "fix #12 #[fg=red]",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "name-with-hash",
+  "describes": "a window name holding # is written into the markup unescaped",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-a": "done|{epoch-10}|%1|/work/alpha\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#a6e3a1,bold]✅fix #12 #[fg=red]#[default]",
+      ".claude/status/fx-a": "done|{epoch-10}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

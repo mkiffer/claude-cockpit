@@ -1,0 +1,36 @@
+{
+  "argv": [
+    "idle"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "[1,2,3]",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "json-not-an-object",
+  "describes": "valid JSON that is not an object: jq errors, so as empty",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/unknown": "idle|{epoch}|%9|\n"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "argv": [
+    "running"
+  ],
+  "env": {
+    "TMUX_PANE": ""
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "tmux-pane-empty",
+  "describes": "TMUX_PANE set but empty: same as unset",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

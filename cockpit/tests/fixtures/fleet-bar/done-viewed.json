@@ -1,0 +1,71 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+    ".claude/status/markers/viewed-fx-d": ""
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "delta",
+        "path": "/work/delta"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "done-viewed",
+  "describes": "done with viewed-<sid>: counted idle, no name",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-d": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89dceb,bold]👀 1#[default]",
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-d": ""
+    }
+  }
+}

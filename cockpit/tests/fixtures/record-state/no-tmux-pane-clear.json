@@ -1,0 +1,50 @@
+{
+  "argv": [
+    "clear"
+  ],
+  "env": {},
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {
+    ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+    ".claude/status/markers/viewed-fx-s1": "",
+    ".claude/status/hb/9": "{epoch-5}\n",
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "no-tmux-pane-clear",
+  "describes": "TMUX_PANE unset with clear: nothing is removed",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-s1": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-s1": ""
+    }
+  }
+}

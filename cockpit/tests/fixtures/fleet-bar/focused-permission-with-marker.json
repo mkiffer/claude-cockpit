@@ -1,0 +1,85 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-c": "permission|{epoch-10}|%3|/work/gamma\n",
+    ".claude/status/markers/notify-fx-c-permission": ""
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [
+      "/dev/ttys001"
+    ],
+    "panes": [
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "gamma",
+        "path": "/work/gamma"
+      }
+    ],
+    "focused": "%3",
+    "screens": {}
+  },
+  "name": "focused-permission-with-marker",
+  "describes": "focused permission pane with a notify marker, terminal in front: the marker is cleared, no viewed marker, still drawn ✋",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_active}#{window_active} #{pane_id}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "claude-terminal-frontmost.sh",
+        "argv": []
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-c": "permission|{epoch-10}|%3|/work/gamma\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-c-permission": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#fab387,bold]✋gamma#[default]",
+      ".claude/status/fx-c": "permission|{epoch-10}|%3|/work/gamma\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

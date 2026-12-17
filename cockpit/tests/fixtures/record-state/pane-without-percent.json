@@ -1,0 +1,48 @@
+{
+  "argv": [
+    "clear"
+  ],
+  "env": {
+    "TMUX_PANE": "9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {
+    ".claude/status/fx-s1": "idle|{epoch-60}|%9|/work/alpha\n",
+    ".claude/status/hb/9": "{epoch-5}\n",
+    ".claude/status/markers/": null,
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "pane-without-percent",
+  "describes": "TMUX_PANE is written as given; clear strips a leading % only if there is one",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "idle|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

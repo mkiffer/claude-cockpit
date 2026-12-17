@@ -1,0 +1,98 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+    ".claude/status/fx-b": "idle|{epoch-50}|%2|/work/beta\n",
+    ".claude/status/fx-c": "permission|{epoch-20}|%3|/work/gamma\n",
+    ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+    ".claude/status/hb/1": "{epoch-2}\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "beta",
+        "path": "/work/beta"
+      },
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "gamma",
+        "path": "/work/gamma"
+      },
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "delta",
+        "path": "/work/delta"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "four-states",
+  "describes": "one pane in each state: running (fresh heartbeat), idle, permission, done",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+      ".claude/status/fx-b": "idle|{epoch-50}|%2|/work/beta\n",
+      ".claude/status/fx-c": "permission|{epoch-20}|%3|/work/gamma\n",
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-2}\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89b4fa,bold]●1#[default] #[fg=#89dceb,bold]👀 1#[default] #[fg=#fab387,bold]✋gamma#[default] #[fg=#a6e3a1,bold]✅delta#[default]",
+      ".claude/status/fx-a": "running|{epoch-5}|%1|/work/alpha\n",
+      ".claude/status/fx-b": "idle|{epoch-50}|%2|/work/beta\n",
+      ".claude/status/fx-c": "permission|{epoch-20}|%3|/work/gamma\n",
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-2}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

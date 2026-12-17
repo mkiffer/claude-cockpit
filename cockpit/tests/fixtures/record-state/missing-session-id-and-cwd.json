@@ -1,0 +1,45 @@
+{
+  "argv": [
+    "done"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "missing-session-id-and-cwd",
+  "describes": "{}: session id unknown, cwd empty",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-notify.sh",
+        "argv": [
+          "done",
+          "unknown",
+          ""
+        ]
+      }
+    ],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/unknown": "done|{epoch}|%9|\n"
+    }
+  }
+}

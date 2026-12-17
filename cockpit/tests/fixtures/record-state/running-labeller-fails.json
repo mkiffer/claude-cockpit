@@ -1,0 +1,46 @@
+{
+  "argv": [
+    "running"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {
+    "claude-tab-label.sh": "exit:1"
+  },
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "running-labeller-fails",
+  "describes": "the labeller exiting 1 changes nothing: record-state still exits 0 and prints nothing",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-tab-label.sh",
+        "argv": [
+          "fx-s1",
+          "/work/alpha"
+        ]
+      }
+    ],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "running|{epoch}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

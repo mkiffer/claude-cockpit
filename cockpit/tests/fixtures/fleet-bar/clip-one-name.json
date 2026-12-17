@@ -1,0 +1,76 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-1": "permission|{epoch-10}|%1|/work/a\n",
+    ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "the-quick-brown-fox-jumps-over-the-lazy-dog-and-keeps-running-far",
+        "path": "/work/a"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "already…",
+        "path": "/work/b"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "clip-one-name",
+  "describes": "two names share the 54 columns, so each gets 54/2-3 = 24 (23 and …); a name already ending in … is not given a second",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-1": "permission|{epoch-10}|%1|/work/a\n",
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#fab387,bold]✋the-quick-brown-fox-jum…#[default] #[fg=#a6e3a1,bold]✅already…#[default]",
+      ".claude/status/fx-1": "permission|{epoch-10}|%1|/work/a\n",
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

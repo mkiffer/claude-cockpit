@@ -1,0 +1,45 @@
+{
+  "argv": [
+    "permission"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/x|y\\tz\\nw\"}",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "cwd-pipe-tab-newline",
+  "describes": "all three at once",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "claude-notify.sh",
+        "argv": [
+          "permission",
+          "fx-s1",
+          "/work/x|y\\tz\\nw"
+        ]
+      }
+    ],
+    "before": {},
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "permission|{epoch}|%9|/work/x|y\\tz\\nw\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

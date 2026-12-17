@@ -1,0 +1,61 @@
+{
+  "argv": [],
+  "env": {
+    "CLAUDE_REPO_ROOTS": "{home}/b-root;{home}/missing;{home}/a-root",
+    "CLAUDE_WORKTREE_SUBDIR": "wt"
+  },
+  "stdin": "",
+  "files": {
+    "a-root/one/.git/": null,
+    "a-root/one/wt/w1/.git": "gitdir: x\n",
+    "a-root/one/.claude/worktrees/ignored/.git": "gitdir: x\n",
+    "b-root/two/.git/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "repos-roots-and-subdir",
+  "describes": "CLAUDE_REPO_ROOTS with two roots and a missing one, and CLAUDE_WORKTREE_SUBDIR=wt",
+  "script": "pickers/claude-repos.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "two\t{home}/b-root/two\t\none\t{home}/a-root/one\t\nw1\t{home}/a-root/one/wt/w1\t{home}/a-root/one\n",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      "a-root/": null,
+      "a-root/one/": null,
+      "a-root/one/.claude/": null,
+      "a-root/one/.claude/worktrees/": null,
+      "a-root/one/.claude/worktrees/ignored/": null,
+      "a-root/one/.claude/worktrees/ignored/.git": "gitdir: x\n",
+      "a-root/one/.git/": null,
+      "a-root/one/wt/": null,
+      "a-root/one/wt/w1/": null,
+      "a-root/one/wt/w1/.git": "gitdir: x\n",
+      "b-root/": null,
+      "b-root/two/": null,
+      "b-root/two/.git/": null
+    },
+    "after": {
+      "a-root/": null,
+      "a-root/one/": null,
+      "a-root/one/.claude/": null,
+      "a-root/one/.claude/worktrees/": null,
+      "a-root/one/.claude/worktrees/ignored/": null,
+      "a-root/one/.claude/worktrees/ignored/.git": "gitdir: x\n",
+      "a-root/one/.git/": null,
+      "a-root/one/wt/": null,
+      "a-root/one/wt/w1/": null,
+      "a-root/one/wt/w1/.git": "gitdir: x\n",
+      "b-root/": null,
+      "b-root/two/": null,
+      "b-root/two/.git/": null
+    }
+  }
+}

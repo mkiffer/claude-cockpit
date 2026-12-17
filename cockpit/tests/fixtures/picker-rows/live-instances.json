@@ -1,0 +1,122 @@
+{
+  "argv": [],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-1": "running|{epoch-40}|%1|{home}/projects/alpha\n",
+    ".claude/status/fx-2": "idle|{epoch-30}|%2|{home}/projects/beta\n",
+    ".claude/status/fx-3": "permission|{epoch-300}|%3|/work/gamma\n",
+    ".claude/status/fx-4": "done|{epoch-7200}|%4|/work/delta\n",
+    ".claude/status/fx-5": "done|{epoch-59}|%5|/work/echo\n",
+    ".claude/status/fx-6": "running|{epoch-3599}|%6|/work/foxtrot\n",
+    ".claude/status/fx-8": "idle|{epoch-10}|%8|/\n",
+    ".claude/status/markers/viewed-fx-5": ""
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/elsewhere"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "beta",
+        "path": "{home}/projects/beta"
+      },
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "gamma",
+        "path": "/work/gamma"
+      },
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "delta",
+        "path": "/work/delta"
+      },
+      {
+        "id": "%5",
+        "cmd": "claude",
+        "window": "echo",
+        "path": "/work/echo"
+      },
+      {
+        "id": "%6",
+        "cmd": "claude",
+        "window": "a-window-name-past-eighteen",
+        "path": "/work/foxtrot"
+      },
+      {
+        "id": "%7",
+        "cmd": "node",
+        "window": "golf",
+        "path": "/work/golf"
+      },
+      {
+        "id": "%8",
+        "cmd": "claude",
+        "window": "root",
+        "path": "/"
+      }
+    ],
+    "focused": "",
+    "screens": {
+      "%1": "✻ Ionizing… (5s · thinking)\n",
+      "%3": "Do you want to proceed?\n",
+      "%6": "✻ Worked for 5s\n",
+      "%7": "✢ Tomfoolering…\n"
+    }
+  },
+  "name": "live-instances",
+  "describes": "claude-live-instances.sh, the discovery the rows and the bar share: <pane> <window> <cwd>",
+  "script": "sessions/claude-live-instances.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "%1\talpha\t{home}/projects/alpha\n%2\tbeta\t{home}/projects/beta\n%3\tgamma\t/work/gamma\n%4\tdelta\t/work/delta\n%5\techo\t/work/echo\n%6\ta-window-name-past-eighteen\t/work/foxtrot\n%7\tgolf\t/work/golf\n%8\troot\t/\n",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-1": "running|{epoch-40}|%1|{home}/projects/alpha\n",
+      ".claude/status/fx-2": "idle|{epoch-30}|%2|{home}/projects/beta\n",
+      ".claude/status/fx-3": "permission|{epoch-300}|%3|/work/gamma\n",
+      ".claude/status/fx-4": "done|{epoch-7200}|%4|/work/delta\n",
+      ".claude/status/fx-5": "done|{epoch-59}|%5|/work/echo\n",
+      ".claude/status/fx-6": "running|{epoch-3599}|%6|/work/foxtrot\n",
+      ".claude/status/fx-8": "idle|{epoch-10}|%8|/\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-5": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-1": "running|{epoch-40}|%1|{home}/projects/alpha\n",
+      ".claude/status/fx-2": "idle|{epoch-30}|%2|{home}/projects/beta\n",
+      ".claude/status/fx-3": "permission|{epoch-300}|%3|/work/gamma\n",
+      ".claude/status/fx-4": "done|{epoch-7200}|%4|/work/delta\n",
+      ".claude/status/fx-5": "done|{epoch-59}|%5|/work/echo\n",
+      ".claude/status/fx-6": "running|{epoch-3599}|%6|/work/foxtrot\n",
+      ".claude/status/fx-8": "idle|{epoch-10}|%8|/\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/viewed-fx-5": ""
+    }
+  }
+}

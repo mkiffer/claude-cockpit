@@ -1,0 +1,51 @@
+{
+  "argv": [
+    "clear"
+  ],
+  "env": {
+    "TMUX_PANE": "%12"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\"}",
+  "files": {
+    ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+    ".claude/status/hb/9": "{epoch-5}\n",
+    ".claude/status/hb/12": "{epoch-5}\n",
+    ".claude/status/markers/": null,
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "clear-other-pane",
+  "describes": "clear takes the heartbeat of $TMUX_PANE, not of the pane the state file names",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/12": "{epoch-5}\n",
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/hb/": null,
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

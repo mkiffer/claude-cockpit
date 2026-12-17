@@ -1,0 +1,82 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+    ".claude/status/hb/1": "{epoch-11}\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {
+      "%1": "some output\n✻ Ionizing… (5s · thinking)\n"
+    }
+  },
+  "name": "running-stale-heartbeat-screen-busy",
+  "describes": "heartbeat 11s old, screen shows a working spinner: running (the screen confirms)",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "capture-pane",
+          "-p",
+          "-t",
+          "%1"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-11}\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89b4fa,bold]●1#[default]",
+      ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-11}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

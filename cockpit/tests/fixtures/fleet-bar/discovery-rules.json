@@ -1,0 +1,89 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-4": "permission|{epoch-10}|%4|/work/delta\n",
+    ".claude/status/fx-2": "done|{epoch-10}|%2|/work/beta\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "node",
+        "window": "alpha",
+        "path": "/work/alpha"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "beta",
+        "path": "/work/beta",
+        "role": "editor-view"
+      },
+      {
+        "id": "%3",
+        "cmd": "zsh",
+        "window": "gamma",
+        "path": "/work/gamma"
+      },
+      {
+        "id": "%4",
+        "cmd": "zsh",
+        "window": "delta",
+        "path": "/work/delta"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "discovery-rules",
+  "describes": "node with no state file counts (idle); a pane with @claude-role never counts; zsh with no state file does not; zsh with a state file does (the state file is authoritative)",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/beta\n",
+      ".claude/status/fx-4": "permission|{epoch-10}|%4|/work/delta\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89dceb,bold]👀 1#[default] #[fg=#fab387,bold]✋delta#[default]",
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/beta\n",
+      ".claude/status/fx-4": "permission|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

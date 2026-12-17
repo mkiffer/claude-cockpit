@@ -1,0 +1,25 @@
+{
+  "argv": [],
+  "env": {},
+  "stdin": "",
+  "files": {},
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "repos-none",
+  "describes": "no ~/projects: prints nothing",
+  "script": "pickers/claude-repos.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {},
+    "after": {}
+  }
+}

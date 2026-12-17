@@ -1,0 +1,98 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+    ".claude/status/fx-e": "done|{epoch-10}|%5|/work/echo\n",
+    ".claude/status/markers/notify-fx-d-done": "",
+    ".claude/status/markers/notify-fx-e-done": ""
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [
+      "/dev/ttys001"
+    ],
+    "panes": [
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "delta",
+        "path": "/work/delta"
+      },
+      {
+        "id": "%5",
+        "cmd": "claude",
+        "window": "echo",
+        "path": "/work/echo"
+      }
+    ],
+    "focused": "%4",
+    "screens": {}
+  },
+  "name": "focused-done-frontmost",
+  "describes": "a client attached, the focused pane done with a notify marker, a terminal in front: writes viewed-<sid>, clears its notify markers, counts it idle",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_active}#{window_active} #{pane_id}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      },
+      {
+        "program": "claude-terminal-frontmost.sh",
+        "argv": []
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/fx-e": "done|{epoch-10}|%5|/work/echo\n",
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-d-done": "",
+      ".claude/status/markers/notify-fx-e-done": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89dceb,bold]👀 1#[default] #[fg=#a6e3a1,bold]✅echo#[default]",
+      ".claude/status/fx-d": "done|{epoch-10}|%4|/work/delta\n",
+      ".claude/status/fx-e": "done|{epoch-10}|%5|/work/echo\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/notify-fx-e-done": "",
+      ".claude/status/markers/viewed-fx-d": ""
+    }
+  }
+}

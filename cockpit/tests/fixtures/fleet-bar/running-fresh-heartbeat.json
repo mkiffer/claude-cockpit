@@ -1,0 +1,73 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+    ".claude/status/hb/1": "{epoch-3}\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {
+      "%1": "nothing here\n"
+    }
+  },
+  "name": "running-fresh-heartbeat",
+  "describes": "running written long ago, heartbeat 3s old: running, and no screen capture",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-3}\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#89b4fa,bold]●1#[default]",
+      ".claude/status/fx-a": "running|{epoch-600}|%1|/work/alpha\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/1": "{epoch-3}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}

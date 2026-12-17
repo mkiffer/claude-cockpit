@@ -1,0 +1,67 @@
+{
+  "argv": [
+    "clear"
+  ],
+  "env": {
+    "TMUX_PANE": "%9"
+  },
+  "stdin": "{\"session_id\":\"fx-s1\",\"cwd\":\"/work/alpha\",\"reason\":\"exit\"}",
+  "files": {
+    ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+    ".claude/status/fx-s2": "idle|{epoch-60}|%12|/work/beta\n",
+    ".claude/status/markers/notify-fx-s1": "",
+    ".claude/status/markers/notify-fx-s1-done": "",
+    ".claude/status/markers/notify-fx-s1-permission": "",
+    ".claude/status/markers/viewed-fx-s1": "",
+    ".claude/status/markers/label-fx-s1": "",
+    ".claude/status/markers/notify-fx-s2-done": "",
+    ".claude/status/hb/9": "{epoch-5}\n",
+    ".claude/status/hb/12": "{epoch-5}\n",
+    ".claude/status/locks/": null
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "clear",
+  "describes": "clear: removes the state file, notify-<sid> and notify-<sid>-*, viewed-<sid> and hb/<this pane>; keeps label-<sid>, other panes' heartbeats and other sessions",
+  "script": "sessions/claude-record-state.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s1": "done|{epoch-60}|%9|/work/alpha\n",
+      ".claude/status/fx-s2": "idle|{epoch-60}|%12|/work/beta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/12": "{epoch-5}\n",
+      ".claude/status/hb/9": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/label-fx-s1": "",
+      ".claude/status/markers/notify-fx-s1": "",
+      ".claude/status/markers/notify-fx-s1-done": "",
+      ".claude/status/markers/notify-fx-s1-permission": "",
+      ".claude/status/markers/notify-fx-s2-done": "",
+      ".claude/status/markers/viewed-fx-s1": ""
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-s2": "idle|{epoch-60}|%12|/work/beta\n",
+      ".claude/status/hb/": null,
+      ".claude/status/hb/12": "{epoch-5}\n",
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null,
+      ".claude/status/markers/label-fx-s1": "",
+      ".claude/status/markers/notify-fx-s2-done": ""
+    }
+  }
+}

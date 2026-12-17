@@ -1,0 +1,45 @@
+{
+  "argv": [],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/.next-update": "{epoch+3}\n",
+    ".claude/status/.rendered": "old"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "rate-gated",
+  "describes": "no flag, .next-update in the future: exits before sourcing anything; nothing changes",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+3}\n",
+      ".claude/status/.rendered": "old"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+3}\n",
+      ".claude/status/.rendered": "old"
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/locks/fleet/born": "{epoch-5}\n",
+    ".claude/status/.rendered": "old"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "alpha",
+        "path": "/work/alpha"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "lock-held",
+  "describes": "the fleet lock is held and fresh: exits after the gate without drawing (but .next-update was already written)",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.rendered": "old",
+      ".claude/status/locks/": null,
+      ".claude/status/locks/fleet/": null,
+      ".claude/status/locks/fleet/born": "{epoch-5}\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "old",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/locks/fleet/": null,
+      ".claude/status/locks/fleet/born": "{epoch-5}\n",
+      ".claude/status/markers/": null
+    }
+  }
+}

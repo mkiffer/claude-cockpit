@@ -1,0 +1,112 @@
+{
+  "argv": [
+    "--refresh"
+  ],
+  "env": {},
+  "stdin": "",
+  "files": {
+    ".claude/status/fx-1": "done|{epoch-10}|%1|/work/a\n",
+    ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n",
+    ".claude/status/fx-3": "done|{epoch-10}|%3|/work/c\n",
+    ".claude/status/fx-4": "done|{epoch-10}|%4|/work/d\n",
+    ".claude/status/fx-5": "done|{epoch-10}|%5|/work/e\n",
+    ".claude/status/fx-6": "done|{epoch-10}|%6|/work/f\n"
+  },
+  "mtimes": {},
+  "stubs": {},
+  "tmux": {
+    "clients": [],
+    "panes": [
+      {
+        "id": "%1",
+        "cmd": "claude",
+        "window": "short",
+        "path": "/work/a"
+      },
+      {
+        "id": "%2",
+        "cmd": "claude",
+        "window": "exactly-10",
+        "path": "/work/b"
+      },
+      {
+        "id": "%3",
+        "cmd": "claude",
+        "window": "a-very-long-window-name",
+        "path": "/work/c"
+      },
+      {
+        "id": "%4",
+        "cmd": "claude",
+        "window": "trailing-dash-at-cut",
+        "path": "/work/d"
+      },
+      {
+        "id": "%5",
+        "cmd": "claude",
+        "window": "fifth",
+        "path": "/work/e"
+      },
+      {
+        "id": "%6",
+        "cmd": "claude",
+        "window": "sixth",
+        "path": "/work/f"
+      }
+    ],
+    "focused": "",
+    "screens": {}
+  },
+  "name": "done-cap-and-clip",
+  "describes": "six done panes with long names: DONE_CAP (4) names, each clipped to 54/4-3 = 10 columns with …, then ✅+2",
+  "script": "sessions/claude-fleet-bar.sh",
+  "result": {
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      {
+        "program": "tmux",
+        "argv": [
+          "list-clients",
+          "-F",
+          "#{client_tty}"
+        ]
+      },
+      {
+        "program": "tmux",
+        "argv": [
+          "list-panes",
+          "-a",
+          "-F",
+          "#{pane_id}\t#{pane_current_command}\t#{window_name}\t#{pane_current_path}\t#{@claude-role}"
+        ]
+      }
+    ],
+    "before": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/fx-1": "done|{epoch-10}|%1|/work/a\n",
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n",
+      ".claude/status/fx-3": "done|{epoch-10}|%3|/work/c\n",
+      ".claude/status/fx-4": "done|{epoch-10}|%4|/work/d\n",
+      ".claude/status/fx-5": "done|{epoch-10}|%5|/work/e\n",
+      ".claude/status/fx-6": "done|{epoch-10}|%6|/work/f\n"
+    },
+    "after": {
+      ".claude/": null,
+      ".claude/status/": null,
+      ".claude/status/.next-update": "{epoch+4}\n",
+      ".claude/status/.rendered": "#[fg=#a6e3a1,bold]✅short#[default] #[fg=#a6e3a1,bold]✅exactly-10#[default] #[fg=#a6e3a1,bold]✅a-very-lo…#[default] #[fg=#a6e3a1,bold]✅trailing…#[default] #[fg=#a6e3a1,bold]✅+2#[default]",
+      ".claude/status/fx-1": "done|{epoch-10}|%1|/work/a\n",
+      ".claude/status/fx-2": "done|{epoch-10}|%2|/work/b\n",
+      ".claude/status/fx-3": "done|{epoch-10}|%3|/work/c\n",
+      ".claude/status/fx-4": "done|{epoch-10}|%4|/work/d\n",
+      ".claude/status/fx-5": "done|{epoch-10}|%5|/work/e\n",
+      ".claude/status/fx-6": "done|{epoch-10}|%6|/work/f\n",
+      ".claude/status/hb/": null,
+      ".claude/status/locks/": null,
+      ".claude/status/markers/": null
+    }
+  }
+}
