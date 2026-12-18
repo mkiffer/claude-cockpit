@@ -187,7 +187,7 @@ attribution line goes at the end of the message.
 ```markdown
 # Section NN: <name> (Phase P)
 
-Coordinator: <your ListAgents name>. Report to it with SendMessage when done.
+Coordinator: "rust coordinator" (the name is in cockpit/COORDINATOR.md, *Now*). Report to it with SendMessage when done.
 
 ## Brief
 
@@ -213,6 +213,9 @@ the coordinator must decide -->
 
 ### Starting as coordinator
 
+0. Run as **"rust coordinator"** (`claude -n 'rust coordinator'`, or `/rename rust coordinator`).
+   Section briefs report to that name, so it must not change between coordinators. If
+   the previous coordinator is still running under it, ask the user to `/exit` it first.
 1. Run `bash tests/preflight.sh`, `git status` and `ListAgents`. Note in the ledger
    who else is working, and on what.
 2. Read the plan doc. Check that the ledger agrees with it and with
@@ -227,21 +230,33 @@ the coordinator must decide -->
 
 ### Now
 
-- **Phase:** 2, the state writer. Phase 0's last chore (fixtures) runs beside it.
+- **Coordinator:** "rust coordinator" (renamed from "Cockpit coordinator takeover";
+  took over 2026-12-17 after a /clear). Handover written 2026-12-18: see *Handover
+  state* below before doing anything.
+- **Phase:** 2, the state writer. Phase 0's fixture chore is done (section 02).
 - **Open sections:**
-  - 03 state writer, session "rust 03 state-writer", tmux claude:@8.%16. Tutoring.
-    It ends at shadow mode running; the swap is 04, after three clean days.
+  - 03 state writer, session "rust 03 state-writer", tmux claude:@8.%16. Tutoring; the
+    user writes the code. It ends at shadow mode running; the swap is 04, after three
+    clean days. Its brief fixes the shadow format: `--shadow` writes the
+    `Vec<Action>` from `record(state, payload, env)` to `shadow/.actions` (told to 03 by
+    message on 2026-12-18).
 - **Waiting on the user:** writing the state writer (03); adding the shadow hook
-  entries to settings.json when 03 says which (and preflight 7 needs a rule for the
-  cockpit binary first, see 03's brief); MANUAL-TEST Round 2 (the Phase 0 gate, before
-  the first swap, so before 04).
-- **Blocked by others:** nothing for the port. The Alt v/archive work is finished (the
-  user confirmed it on 2026-12-15; its last commits are 4fe55a3, e996cc4, 879dc02, for
-  decisions 41 and 42), so its port can be scheduled between Phases 7 and 8.
-- **Coordinator:** "Cockpit coordinator takeover" took over on 2026-12-17 (after /clear).
-- **Other sessions (2026-12-17, takeover):** "rust 02 golden-fixtures" (idle, claude:@7.%15),
-  "rust 03 state-writer" (waiting, claude:@8.%16), "Mac mini access from MacBook Air"
-  (Claude Desktop, not this repo). "rust 01 scaffold" has gone.
+  entries to settings.json when 03 says which (preflight 7 needs a rule for the cockpit
+  binary first, see 03's brief); MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
+  accepting or rejecting the six plan-doc suggestions of 2026-12-18; saying go to open
+  the Zellij spike session.
+- **Not opened yet:** the Zellij spike, brief at `docs/handoff-zellij-spike.md`
+  (measurement only, nothing live; it messages the coordinator with ZELLIJ SPIKE REPORT
+  and deletes the brief in its last commit). Open it like a section
+  (*Opening a section session*), name "zellij spike", only on the user's go.
+- **Blocked by others:** nothing. The Alt v/archive work landed (decisions 41, 42) and
+  so did the subagent fix (decision 45, 6b08d85), so the archive's port can be scheduled
+  between Phases 7 and 8. What its port must copy is under *Decisions*, 2026-12-18.
+- **Other sessions (2026-12-18):** "archive subagents" (claude:@9.%19, idle, its work is
+  done: the user can `/exit` it). "Mutation test suite in Claude cockpit" (Remote
+  Control, offline: unknown scope, ask the user before touching mutation-test.sh's
+  rows). "Mac mini access from MacBook Air" (Claude Desktop) and several cloud sessions
+  are not this repo. "rust 02" and "rust 01" have gone.
 
 ### Sections
 
@@ -249,60 +264,47 @@ the coordinator must decide -->
 |---|---|---|---|---|---|
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
-| 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | (fixtures commit) |
+| 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | 39791b7 |
 | 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | rust 03 state-writer (claude:@8.%16) | |
 
 Proposed next:
 
 - **04, state writer swap:** after three clean shadow days and MANUAL-TEST Round 2.
   The user edits settings.json; the shadow entries come out in the same edit.
-- Then Phase 3's four small hooks (heartbeat, turn-ended, tab label, notify).
+- Then Phase 3: the `Multiplexer` trait and the `cockpit hook <event>` dispatcher,
+  with the four small hooks (heartbeat, turn-ended, tab label, notify) as its steps.
+  Measure on the Mac first (see the 2026-12-18 caveat). Probably several sections:
+  split it when 04 closes.
 
-### Handover state (2026-12-17, end of the "Cockpit coordinator handover" session)
+### Handover state (2026-12-18, "rust coordinator")
 
-The user decided (2026-12-17): (1) 03 shapes the state writer as a function that
-returns its actions, the first step to one process per hook event (told to 03 by
-message); (2) the bugs 02 found are FIXED IN BASH before the port, so shadow mode
-does not flag them, and the Rust copies the fixed behaviour.
+Uncommitted: this file, `cockpit/sections/03-state-writer.md` (the shadow format and the
+coordinator name, both the coordinator's), and `docs/handoff-zellij-spike.md` (new). Everything from the 2026-12-17 handover
+is done and committed: a0ea04a (tooling), 31c0e2e (bash bug fixes, decision 44),
+39791b7 (fixtures, closes 02). `main` was pushed to origin by the "archive subagents"
+session along with 6b08d85; the user was told.
 
-Done in the working tree, uncommitted, all verified (hooks-test 24/0; the five new
-mutations `se-asks-nothing se-ending-pane rs-sid-shift rs-sid-path li-empty-name`
-killed):
+For the next coordinator, in order:
 
-- `claude-fleet-bar.sh --session-end`: one pane list (1s timeout), the ending pane left
-  out (decision 44 in docs/decisions.md). It used to draw `· claude idle` always.
-- `claude-record-state.sh`: the payload row is split by expansion (no shift when
-  `session_id` is missing); a session id outside `[A-Za-z0-9._-]`, or `.`/`..`, is
-  `unknown`.
-- `claude-live-instances.sh`: lines split by expansion; an empty window name no longer
-  shifts fields.
-- sessions/SPEC.md updated for all three; hooks-test sections 1 (rewritten), 1b, 14,
-  15; mutation rows; a BROKEN-ON-PURPOSE entry.
-- `bash cockpit/tests/capture.sh` was being re-run so the fixtures record the fixed
-  behaviour. A new coordinator: check `git diff --stat cockpit/tests/fixtures` (or
-  git status, since 02's files are untracked: rerun capture.sh twice and diff).
-
-Still to do, in order:
-
-1. DONE: recaptured (92 cases); the results record the fixed behaviour. DONE (takeover,
-   2026-12-17): the `describes` prose in `cockpit/tests/capture.sh` for `missing-session-id`,
-   `session-id-with-slash` and `fleet-bar/session-end` still describes the old bugs.
-   Fix that text (or ask the user to have 02's session do it), rerun capture.sh. Then
-   the full `bash tests/preflight.sh`, which has not been run since the bug fixes.
-2. DONE: 03 was told the fixes and fixtures landed.
-3. DONE (2026-12-17): (a) a0ea04a, (c) 31c0e2e, then (b) last so the fixtures follow
-   the fixes. Offer the user commits, each staged on its own (never `git add` a mixed file whose
-   hunks belong elsewhere): (a) the tooling commit already STAGED (cockpit-test.sh,
-   preflight --quick, the cargo-test rows, briefs 02 and 03, the ledger); (b) section
-   02: `cockpit/tests/` (capture.sh, fixtures, README); (c) the bug fixes + decision 44
-   + tests. `claude/settings.json` is the user's, not ours.
-4. DONE: Close 02 when the user agrees (row → done with its commit hash).
-5. Not adopted yet, needs the user: the rest of the structure review
-   (https://claude.ai/artifact/6AoeKLmwrW3aWewCNAZpWw): one fleet model plus a
-   `fleet.json` snapshot in Phase 4; a versioned, pruned status store in Phase 5 (a
-   stale state file on a reused live pane, %18, still counts as an instance today);
-   Multiplexer trait in Phase 3; archive before the status line; dropping
-   `claude-turn-ended.sh` and the bar's rate-gated mode.
+1. Run `bash tests/preflight.sh` (or `--quick`), `git status` and `ListAgents`, and
+   fix *Now* if it has drifted.
+2. Offer the user one commit of those three files (all the coordinator's, so they can
+   go whole): 02's hash, the 2026-12-18 notes, 03's brief, the spike brief.
+3. Wait for messages: SECTION 03 REPORT, ZELLIJ SPIKE REPORT. Do not poll.
+4. If the user accepts the plan-doc suggestions, check the doc reads well (Phase 5b's
+   list number shows as 7 while the label says 5b, which is fine, the list was already
+   offset by Phase 0).
+5. Open questions that are the user's:
+   - Whether to lay the plan-doc suggestions for the Zellij path: the `Multiplexer`
+     trait in Phase 3, the Zellij adapter moved from Phase 8 to right after Phase 4,
+     and the Mac switched to Zellij last, as a config change. Recommended to the user
+     on 2026-12-18, not yet agreed, so not laid.
+   - The rest of the structure review, not adopted yet: archive before the status
+     line; dropping `claude-turn-ended.sh` and the bar's rate-gated mode; a stale state
+     file on a reused live pane (%18) still counts as an instance until Phase 5's store.
+   - The plan still says "Cargo workspace"; it is a single package. Offered, not asked.
+   - One repo for home and work: the user's call with their employer. The work fork is
+     never read or copied (see *Decisions*, 2026-12-18).
 
 ### Test costs (measured 2026-12-16/17)
 
@@ -320,7 +322,7 @@ hours). Gates use `--quick`; a full preflight before a commit.
   used to: model `opus`, voice, rust-analyzer-lsp). The user's own either way.
 - The handover cleanup committed the divider narrow-window fix (04232c4) and a
   merge-misplacement fix (bdb345f: mutation-test's last `mut` rows had never run).
-- Golden fixtures not captured (proposed section 02).
+- Golden fixtures: done (section 02, 39791b7).
 - MANUAL-TEST Round 2 not signed off (the user's).
 - `docs/status.md` item 7 (commit the clarity pass) looks stale: `7850caa` did it.
   Mention it to the user; it isn't ours to fix unasked.
@@ -332,3 +334,42 @@ hours). Gates use `--quick`; a full preflight before a commit.
   first swap, not the scaffold.
 - 2026-12-15: the plan gains "Alt v and the artifact archive", a phase between 7 and
   8. Sections are separate named sessions, not in-process subagents (this file).
+- 2026-12-17: the plan doc's stale lines fixed at the user's request (rev 16): the Alt v
+  phase says that work landed (seven scripts, preview deleted, brief gone), `just
+  promote` became `promote.sh` (live and rollback bullets, Phase 1), and the `just`
+  open question carries its answer.
+- 2026-12-18, from the user's talk-through of the structure review
+  (https://claude.ai/artifact/6AoeKLmwrW3aWewCNAZpWw). **Goal:** code the user understands
+  and can maintain, resilient, without the bash bugs, so they can check in on agents
+  across repos, see what each did and navigate its diffs. **Adopted:**
+  1. One `cockpit hook <event>` process per event, running state, notify, label,
+     archive, bar in that order. Each step runs on its own, so one failure does not stop
+     the bar. 03's `fn record(state, payload, env) -> Vec<Action>` is the first step;
+     its shadow run writes the actions to `shadow/.actions`.
+  2. One typed Fleet model for the bar and the pickers, written as `fleet.json`. Hook
+     state wins; the screen can only demote.
+  3. A status store at `status/sessions/<sid>.json` with a version, a server tag and
+     `transcript_path`; dead servers pruned; `flock`, not mkdir locks (a change to
+     CLAUDE.md's lock rule for the Rust side: needs a decision when it lands). Already
+     in bash: a session id with a slash is unknown, and the SessionEnd bar takes one pane
+     list (decision 44).
+  4. **Proposed, not placed yet:** a `layers` module keyed by session id.
+     `Snapshot { kind, tree, at }`, `Layer { seq, author: Claude | You, from, to, label,
+     file_order, shared_with }`. The dispatcher snapshots after recording state
+     (private git index: `add -A`, `write-tree`, at session start, each prompt and each
+     Stop); labelling (Haiku) stays a separate guarded child. Fleet carries the last
+     layer's label and file count for Alt a. Close the reference setup's gaps: key
+     tests, and a ref for each snapshot tree so `git gc` cannot drop it.
+  **Constraint:** the reference for 1, 3 and the layers idea is the user's work setup
+  (private fork, Zellij). It is work code: reimplement the idea, never copy from it, and
+  no session reads it into this repo.
+  **Caveat (the user, 2026-12-18):** these ideas were written for Windows, Zellij and
+  PowerShell. On this Mac they are hypotheses, the same lesson as MAC-HANDOFF.md. Each
+  phase that adopts one starts with a "measure on the Mac first" step, and its result
+  goes into docs/macos-traps.md before code depends on it. Known differences: spawn cost
+  (about 6ms here, about 500ms there, so the dispatcher is for isolation, not speed);
+  tmux capture-pane is not Zellij's dump-screen; a tmux server is not a Zellij session
+  (what the server tag means); there is no `flock` command on macOS (Rust's File::lock is
+  fine, but it is a CLAUDE.md rule change, and bash and Rust must never share a lock of
+  the other kind); PowerShell background jobs are not detached children (the labeller
+  falls under the spawn-rate rules); layers feed this repo's existing tmux review panel.

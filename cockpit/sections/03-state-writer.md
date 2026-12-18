@@ -1,6 +1,6 @@
 # Section 03: the state writer, up to shadow mode (Phase 2)
 
-Coordinator: "Cockpit coordinator handover". Report to it with SendMessage when done.
+Coordinator: "rust coordinator" (the name is in cockpit/COORDINATOR.md, *Now*). Report to it with SendMessage when done.
 
 ## Brief
 
@@ -53,8 +53,10 @@ directory, never `~/.claude/status/`.
 
 - `--shadow` writes the state file under `~/.claude/status/shadow/` instead, and
   performs **no** side effects on the real directory: no marker removal, no
-  heartbeat removal, no notifier, no labeller. Record what it would have done (for
-  example one line per action in `shadow/.actions`) if the comparison is to check it.
+  heartbeat removal, no notifier, no labeller. Record what it would have done as one line
+  per action in `shadow/.actions` (decided 2026-12-18): the shadow run writes the
+  `Vec<Action>` that `record(state, payload, env)` returns, and the comparison checks
+  it.
 - A comparison that says whether `shadow/` agrees with the real state files: the plan
   calls it `cockpit shadow-diff`. Ask the user whether that is a subcommand (you write
   its module, the user wires it in) or a throwaway script. Epochs from two processes
