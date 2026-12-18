@@ -549,6 +549,32 @@ SessionEnd drew `· claude idle` until the next hook anywhere.
   or window name shifted the later fields (the IFS trap in `CLAUDE.md`), and a session
   id holding `/` was used as a path. The fixtures were recaptured after the fixes.
 
+**45. The archive reads its subagents' transcripts too** (2026-12-17). A page that an
+in-process subagent publishes (the Agent tool, and `/code-review`-style jobs) is
+recorded only in the subagent's own transcript, at
+`<session transcript without .jsonl>/subagents/agent-<id>.jsonl`, so the archive
+never saw it. "Cockpit structure review" was missed this way, and the coordinator
+archived it by hand (archive repo `12eee31`).
+
+- **Read in the Stop/SessionEnd run that already exists, not on `SubagentStop`.** A
+  `SubagentStop` hook would archive sooner, but it is one more spawn per subagent
+  (CLAUDE.md, *Bound the spawn rate*). Here the parent's transcript and every
+  subagent's go through the one perl that already ran, each from its own offset, so
+  a turn costs what it did before plus a glob. A page is archived when the parent's
+  turn ends, not when the subagent does. The user chose this.
+- **At most 8 subagent transcripts with new lines are read a run.** The rest keep
+  their offsets and wait for the next Stop, so SessionEnd's 1.5s (decision 35) stays
+  bounded. A session that ends with more than 8 waiting loses the rest until it is
+  resumed.
+- **The page belongs to the parent session.** `meta.json` records the parent's
+  session id, and the page goes in the parent's `.published`, so Alt v lists it with
+  the conversation that asked for it. The user chose this.
+- **Offsets are kept one per subagent file,** in `<state dir>/subagents/<agent-id>`,
+  never in the parent's `.archived-offset`.
+- **The layout belongs to Claude Code.** It was checked on two sessions on
+  2026-12-17. If it moves, the glob finds nothing and the archive is back to the
+  parent's transcript only. Nothing breaks, but nothing says so either.
+
 ## The Rust port
 
 The plan is the user's *Cockpit Rust migration plan* (Claude Docs, 2026-12-12). It

@@ -1332,3 +1332,22 @@ requirement. It is now "no call but the pane list, made once". 1b's ghost row (a
 state file whose pane tmux does not list is not drawn) is why the fix is a pane list
 and not the state files alone. It has no mutation of its own: drawing from state
 files would be a different fix, not a one-line revert.
+
+---
+
+## 2026-12-17 — the archive reads its subagents' transcripts (decision 45)
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| `artifacts-test.sh` E, a page a subagent published is archived | drop `"${sub_files[@]}"` from the perl's arguments (`archive-subagent-read`) | killed: `a page a subagent published was not archived`. The session's transcript in this check has no publish at all, so the page can only come from the subagent's file |
+| `artifacts-test.sh` E, a subagent transcript already read starts no jq | the subagent offset's write becomes `:` (`archive-subagent-offset`) | killed: `the archive re-read a subagent transcript it had already read` (the jq wrapper counts calls, as for `archive-offset`) |
+| `artifacts-test.sh` E, at most eight subagent transcripts are read a run | the cap test `$subs_read >= $max` becomes `0` (`archive-subagent-cap`) | killed: `the subagent cap did not hold` (nine files with new lines; the check counts offset files after one run and after two) |
+
+*A subagent's page belongs to its session* has no row: no line assigns the session.
+The page gets the parent's id because the parent's run handles it, and breaking that
+would mean writing new code, not reverting a line. *A subagent's later republish lands
+in the same folder* is `archive-mcp-same-folder`'s path, which that row already breaks.
+
+Run on the Mac on 2026-12-17 with `archive-mcp-filter`, `archive-mcp-filter-loose`
+and `archive-offset`, whose anchors are in the perl this change rewrote: **6 killed,
+0 not**.

@@ -849,6 +849,51 @@ grep -q '<p>second text</p>' "$VDIR/index.html" \
     && ok "an edit_version on a version the archive lacks keeps the older copy and says so" \
     || bad "an edit_version on an unseen version was replayed, or not recorded" "$(grep -o '<p>.*</p>' "$VDIR/index.html"); $(grep MpV001 "$ARC/INDEX.md")"
 
+# A page a subagent published (decision 45): the call is only in the subagent's own
+# transcript, <session transcript without .jsonl>/subagents/agent-<id>.jsonl, and the
+# session's transcript has no publish at all. It belongs to the session that ran it.
+TXP="$TMP/sub-session.jsonl" SUBD="$TMP/sub-session/subagents"
+mkdir -p "$SUBD" "$SCR/sub"
+"$REAL_JQ" -cn '{type:"user", message:{content:"review the cockpit"}}' > "$TXP"
+printf '<html><head><title>Sub Page</title></head><body>by a subagent</body></html>\n' > "$SCR/sub/index.html"
+TXA="$SUBD/agent-a1.jsonl"   # mcp_turn writes to $TXA
+mcp_turn publish_files sf1 "$("$REAL_JQ" -cn --arg d "$SCR/sub" '{files:[{as:"index.html", path:($d + "/index.html")}],
+    title:"Sub Page"}')" "$(mcp_result SuB001 v1 'Sub Page')"
+SUB_PAYLOAD=$("$REAL_JQ" -cn --arg t "$TXP" --arg c "$SCR" '{session_id:"sid-sub", transcript_path:$t, cwd:$c}')
+ARC_SEND="$SUB_PAYLOAD" run_archive
+SDIR="$ARC/scratch/sub-page-SuB001"
+[ -f "$SDIR/index.html" ] && grep -q 'by a subagent' "$SDIR/index.html" \
+    && ok "a page a subagent published is archived, though the session's transcript has none" \
+    || bad "a page a subagent published was not archived" "$(cd "$ARC" && find scratch -name '*SuB*' | tr '\n' ' ')"
+[ "$("$REAL_JQ" -r .session "$SDIR/meta.json" 2>/dev/null)" = sid-sub ] \
+    && [[ $("$BASH5" "$HOOKS/artifacts/claude-artifact-list.sh" "" "" "sid-sub") == "published${T}$SDIR/index.html${T}"* ]] \
+    && ok "a subagent's page belongs to its session: meta.json and Alt v's list" \
+    || bad "a subagent's page was not recorded under its session" "session: $("$REAL_JQ" -r .session "$SDIR/meta.json" 2>/dev/null)"
+# Its own offset: read once, and a later publish in the same subagent is still seen.
+rm -f "$ARC_LOG"
+ARC_SEND="$SUB_PAYLOAD" run_archive
+[ ! -e "$ARC_LOG" ] \
+    && ok "a subagent transcript already read starts no jq" \
+    || bad "the archive re-read a subagent transcript it had already read" "jq calls: $(wc -l < "$ARC_LOG" 2>/dev/null)"
+printf '<html><head><title>Sub Page</title></head><body>again</body></html>\n' > "$SCR/sub/index.html"
+mcp_turn publish_files sf2 "$("$REAL_JQ" -cn --arg d "$SCR/sub" '{slug:"slug-SuB001", base_version:"v1",
+    files:[{as:"index.html", path:($d + "/index.html")}]}')" "$(mcp_result SuB001 v2 'Sub Page')"
+ARC_SEND="$SUB_PAYLOAD" run_archive
+grep -q 'again' "$SDIR/index.html" && [ "$(ls -d "$ARC"/*/*-SuB001 | wc -l | tr -d ' ')" = 1 ] \
+    && ok "a subagent's later republish lands in the same folder" \
+    || bad "a subagent's later republish was missed or archived twice" "$(ls -d "$ARC"/*/*-SuB001 | tr '\n' ' ')"
+# The cap: of nine subagents with new lines, eight are read this run, the ninth next.
+for n in 2 3 4 5 6 7 8 9 10; do
+    "$REAL_JQ" -cn '{type:"user", message:{content:"nothing published"}}' > "$SUBD/agent-c$n.jsonl"
+done
+ARC_SEND="$SUB_PAYLOAD" run_archive
+first_run=$(ls "$TMP/status/artifacts/sid-sub/subagents" 2>/dev/null | grep -c '^agent-c')
+ARC_SEND="$SUB_PAYLOAD" run_archive
+second_run=$(ls "$TMP/status/artifacts/sid-sub/subagents" 2>/dev/null | grep -c '^agent-c')
+[ "$first_run" = 8 ] && [ "$second_run" = 9 ] \
+    && ok "at most eight subagent transcripts are read a run; the rest wait for the next" \
+    || bad "the subagent cap did not hold" "offsets after one run: $first_run, after two: $second_run"
+
 printf '\n----------------------------------------\n'
 printf '%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

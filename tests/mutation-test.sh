@@ -389,6 +389,16 @@ mut archive-published-untouched artifacts-test.sh claude/hooks/artifacts/claude-
 mut archive-rename artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     '    mv -f "$dest/.$base.tmp-$$" "$dest/$base" 2>/dev/null || return 1' '    cat "$dest/.$base.tmp-$$" > "$dest/$base" 2>/dev/null || return 1' \
     'a republish wrote the archived page in place, which the viewer misses'
+# Pages a subagent published, read from its own transcript in the same run (45).
+mut archive-subagent-read artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '"$transcript" "$offset" "${sub_files[@]}")' '"$transcript" "$offset")' \
+    'a page a subagent published was not archived'
+mut archive-subagent-offset artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    $'        printf \'%s\\n\' "$o" > "$sub_state/${sub_names[k]}"' $'        :' \
+    'the archive re-read a subagent transcript it had already read'
+mut archive-subagent-cap artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
+    '|| $subs_read >= $max)' '|| 0)' \
+    'the subagent cap did not hold'
 # Pages published through the claude-artifacts MCP server are archived too (41).
 mut archive-mcp-filter artifacts-test.sh claude/hooks/artifacts/claude-artifact-archive.sh \
     'q(claude-artifacts__publish_files"),' 'q(claude-artifacts__nothing"),' \

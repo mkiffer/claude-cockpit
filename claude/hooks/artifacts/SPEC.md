@@ -127,6 +127,17 @@ for Alt v (decisions 33 and 41).
   `claude-artifacts__publish_files"`, `claude-artifacts__publish_version"` and
   `claude-artifacts__edit_version"` (plain substring tests; no jq otherwise). A transcript
   shorter than the offset is read again from the start.
+- **Subagents' pages** (decision 45): each
+  `<transcript_path without .jsonl>/subagents/agent-<id>.jsonl` is read in the same
+  run and by the same perl, from its own offset in
+  `~/.claude/status/artifacts/<sid>/subagents/agent-<id>`. That offset is written only
+  when it moves, and never shares the parent's `.archived-offset`. A subagent file with
+  no new bytes costs a stat. At most 8 with new lines are read a run; the rest keep
+  their offsets for the next run. Their lines join the parent's in one chunk, and
+  everything below treats them alike. **A subagent's page belongs to the parent
+  session:** `meta.json`'s `session` is the parent's id, its row goes in the parent's
+  `.published`, and its project and relative paths resolve against the parent's
+  `cwd`. No `SubagentStop` hook is registered.
 - **What counts:** an Artifact `publish` with a `.html`, `.htm` or `.md`
   `file_path`, no `asset` and no `type_url`, whose result says
   `Published … at https://claude.ai/…artifact/<id>`. Anything else, a refused publish
@@ -191,8 +202,8 @@ for Alt v (decisions 33 and 41).
   commit last pushed; a HEAD already pushed starts nothing. A push held back or
   failed goes up with a later one. A turn that published nothing does not push,
   except at SessionEnd.
-- **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offset
-  where it was, so the next turn redoes the work.
+- **Lock:** `artifact-archive`, which exits rather than waits, and leaves the offsets
+  where they were, so the next turn redoes the work.
 
 ## claude-artifact-open.sh
 

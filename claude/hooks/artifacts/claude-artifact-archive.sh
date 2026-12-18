@@ -3,7 +3,8 @@
 # SessionEnd to catch what the last Stop missed (decision 35). Reads the part of
 # the transcript it has not read yet, finds each page published with the Artifact
 # tool or the claude-artifacts MCP server (decision 41), and copies it into the
-# artifacts repo, then commits and pushes.
+# artifacts repo, then commits and pushes. Its subagents' transcripts are read in the
+# same run, and the pages they published belong to this session (decision 45).
 #
 #   ~/projects/claude-artifacts/<project>/<page name>-<artifact id>/
 #       <page>.html            the published file, as it is on disk at the turn's end
@@ -183,33 +184,77 @@ offset=0
 [ -r "$state_dir/.archived-offset" ] && { IFS= read -r offset < "$state_dir/.archived-offset" || :; }
 case "$offset" in ''|*[!0-9]*) offset=0 ;; esac
 
+# Pages a subagent published (decision 45). An in-process subagent's calls are in its
+# own transcript, <transcript without .jsonl>/subagents/agent-<id>.jsonl (Claude Code's
+# layout, not ours), never in the session's. Each is read here, in this same run, from
+# its own offset in $state_dir/subagents/<agent-id>; its pages belong to this session.
+# At most SUBAGENT_MAX of them with new lines are read a run; the rest keep their
+# offsets and wait for the next one.
+SUBAGENT_MAX=8
+sub_state="$state_dir/subagents"
+sub_files=() sub_names=() sub_offsets=()
+for sub in "${transcript%.jsonl}"/subagents/agent-*.jsonl; do
+    [ -f "$sub" ] || continue
+    name="${sub##*/}"; name="${name%.jsonl}"; name="${name//[^a-zA-Z0-9_-]/_}"
+    o=0
+    [ -r "$sub_state/$name" ] && { IFS= read -r o < "$sub_state/$name" || :; }
+    case "$o" in ''|*[!0-9]*) o=0 ;; esac
+    sub_files+=("$sub" "$o") sub_names+=("$name") sub_offsets+=("$o")
+done
+
 chunk="$state_dir/.archive-chunk-$$"
 claude_rm_on_exit "$chunk"
-# Complete lines after the offset; the new offset goes to fd 3. The chunk is written
-# only if it names the Artifact tool or one of the MCP server's three publishing
-# tools, so most turns end here. Plain substring tests: the MCP names are matched
-# without their "mcp__<server>" prefix, which a plugin can change. A turn whose lines
-# carry a tool list (a ToolSearch result) passes too, and costs one jq that finds
-# nothing. A transcript shorter
-# than the offset was replaced, and is read again from the start.
-new_offset=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_PERL" -e '
-    my ($path, $off, $out) = @ARGV;
-    open(my $f, "<", $path) or exit 1;
-    $off = 0 if -s $f < $off;
-    seek($f, $off, 0);
-    local $/; my $d = <$f>; $d = "" unless defined $d;
-    my $n = rindex($d, "\n") + 1;
-    $d = substr($d, 0, $n);
-    if (grep { index($d, $_) >= 0 } q("name":"Artifact"), q(claude-artifacts__publish_files"),
-            q(claude-artifacts__publish_version"), q(claude-artifacts__edit_version")) {
-        open(my $o, ">", $out) or exit 1; print $o $d; close $o;
+# One perl for the session's transcript and every subagent's: the complete lines after
+# each one's offset, and each new offset, one a line, the session's first. The chunk is
+# written only if those lines name the Artifact tool or one of the MCP server's three
+# publishing tools, so most turns end here. Plain substring tests: the MCP names are
+# matched without their "mcp__<server>" prefix, which a plugin can change. A turn whose
+# lines carry a tool list (a ToolSearch result) passes too, and costs one jq that finds
+# nothing. A transcript shorter than its offset was replaced, and is read again from
+# the start. One chunk for all: tool_use ids are unique across transcripts, so a call
+# still pairs with its own result.
+offsets_read=$("$CLAUDE_TIMEOUT" 10 "$CLAUDE_PERL" -e '
+    my ($out, $max) = splice(@ARGV, 0, 2);
+    my ($all, $first, $subs_read) = ("", 1, 0);
+    while (@ARGV) {
+        my ($path, $off) = splice(@ARGV, 0, 2);
+        my $f;
+        unless (open($f, "<", $path)) { exit 1 if $first; print "$off\n"; next }
+        $off = 0 if -s $f < $off;
+        if (!$first && (-s $f == $off || $subs_read >= $max)) { print "$off\n"; next }
+        $subs_read++ unless $first;
+        $first = 0;
+        seek($f, $off, 0);
+        local $/; my $d = <$f>; $d = "" unless defined $d;
+        my $n = rindex($d, "\n") + 1;
+        $d = substr($d, 0, $n);
+        $all .= $d if grep { index($d, $_) >= 0 } q("name":"Artifact"),
+            q(claude-artifacts__publish_files"), q(claude-artifacts__publish_version"),
+            q(claude-artifacts__edit_version");
+        print $off + $n, "\n";
     }
-    print $off + $n;
-' "$transcript" "$offset" "$chunk")
+    if ($all ne "") { open(my $o, ">", $out) or exit 1; print $o $all; close $o }
+' "$chunk" "$SUBAGENT_MAX" "$transcript" "$offset" "${sub_files[@]}")
+mapfile -t new_offsets <<< "$offsets_read"
+new_offset="${new_offsets[0]:-}"
 case "$new_offset" in ''|*[!0-9]*) exit 0 ;; esac
 
-if [ ! -s "$chunk" ]; then
+# The session's offset, and each subagent's that moved. Written only once the work
+# they cover is done, as the session's always was.
+save_offsets() {
+    local k o
     printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
+    for k in "${!sub_names[@]}"; do
+        o="${new_offsets[k + 1]:-}"
+        case "$o" in ''|*[!0-9]*) continue ;; esac
+        [ "$o" = "${sub_offsets[k]}" ] && continue
+        [ -d "$sub_state" ] || mkdir -p "$sub_state" 2>/dev/null
+        printf '%s\n' "$o" > "$sub_state/${sub_names[k]}"
+    done
+}
+
+if [ ! -s "$chunk" ]; then
+    save_offsets
     session_push
 fi
 
@@ -486,7 +531,7 @@ while IFS=$'\x1f' read -r kind aid a b c d e f g h i; do
     esac
 done <<< "$records"
 
-printf '%s\n' "$new_offset" > "$state_dir/.archived-offset"
+save_offsets
 [ "${#titles[@]}" -gt 0 ] || session_push
 
 # INDEX.md, newest first, rebuilt from every meta.json in one jq.
