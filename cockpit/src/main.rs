@@ -1,18 +1,28 @@
-use clap::{Parser, Subcommand, ValueEnum};
+mod state;
+use clap::{Parser, Subcommand};
 
 fn main() {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Hook {
             hook: HookKind::State { state, .. },
-        } => match state {
-            StateKind::Idle => println!("idle"),
-            StateKind::Running => println!("running"),
-            StateKind::Permission => println!("Permission"),
-            StateKind::Done => println!("done"),
-            StateKind::Clear => println!("clear"),
-        },
+        } => {
+            // Payload and Env are built here, not parsed by clap: they come from
+            // stdin, the environment and the clock, never from the command line.
 
+            // TODO: from the JSON on stdin (serde, next step)
+            let payload = state::Payload {
+                session_id: String::new(),
+                cwd: String::new(),
+            };
+            // TODO: $TMUX_PANE, the clock, and markers/label-<sid>
+            let env = state::Env {
+                pane_id: String::new(),
+                time_now: 0,
+                label_marker_exists: false,
+            };
+            let _actions: Vec<state::Action> = state::record(state, payload, env);
+        }
         Cmd::Bar { refresh: _ } => println!("bar"),
     }
 }
@@ -41,20 +51,12 @@ enum Cmd {
 enum HookKind {
     /// Replaces claude-record-state.sh (Phase 2)
     State {
-        state: StateKind,
+        state: state::AgentState,
         #[arg(long)]
         shadow: bool,
     },
 }
 
-#[derive(Clone, Copy, ValueEnum)]
-enum StateKind {
-    Idle,
-    Running,
-    Permission,
-    Done,
-    Clear,
-}
 //   Tutorial, chapter 1: https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html
 //   Every attribute:     https://docs.rs/clap/latest/clap/_derive/index.html
 //   Your exact version:  `cargo doc --open` builds docs for clap as it is in

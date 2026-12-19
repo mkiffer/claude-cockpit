@@ -1351,3 +1351,23 @@ in the same folder* is `archive-mcp-same-folder`'s path, which that row already 
 Run on the Mac on 2026-12-17 with `archive-mcp-filter`, `archive-mcp-filter-loose`
 and `archive-offset`, whose anchors are in the perl this change rewrote: **6 killed,
 0 not**.
+
+---
+
+## 2026-12-18 — preflight 7 takes the promoted cockpit binary (decision 39)
+
+Section 03's shadow entries are `~/.claude/bin/cockpit hook state <s> --shadow`, and
+preflight 7 refused every hook command that did not start with brew bash. The rule now
+takes either prefix, and only the promoted path: never `cockpit/target`, which holds
+whatever was built last. Until settings.json carries a cockpit entry, a mutation that
+dropped the cockpit branch would change nothing preflight could see. So the rule
+checks its own cases, accepting the promoted binary and refusing a dev build,
+`cockpit.prev` and a bare `bash`, and the mutations break the rule there.
+
+| Check | Mutation (`mutation-test.sh` name) | Failure seen |
+|---|---|---|
+| every hook command names brew bash or the promoted cockpit | the heartbeat entry's `/opt/homebrew/bin/bash` becomes `bash` (`hook-bare-bash`) | killed: `1 hook commands start with neither /opt/homebrew/bin/bash nor ~/.claude/bin/cockpit` |
+| the rule accepts the promoted binary | its `"~/.claude/bin/cockpit "*` branch deleted (`hook-rule-cockpit`) | killed: `the hook-command rule does not accept the promoted cockpit binary` |
+| the rule refuses a dev build | the branch loosened to `*"/cockpit "*` (`hook-rule-target`) | killed: `the hook-command rule accepts '~/projects/claude-cockpit/cockpit/target/release/cockpit hook state running'` |
+
+Run on the Mac on 2026-12-18: **3 killed, 0 not**.

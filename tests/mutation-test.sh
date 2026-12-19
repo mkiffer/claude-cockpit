@@ -119,6 +119,19 @@ mut settings-automode preflight.sh claude/settings.json \
     $'  "autoUpdatesChannel": "latest",\n' $'  "autoUpdatesChannel": "latest",\n  "autoMode": { "environment": [] },\n' \
     'has an autoMode key'
 
+# Preflight 7's hook-command rule (2026-12-18): brew bash, or the promoted cockpit
+# binary. The first row is the old check's job; the other two break the rule itself,
+# which its own cases see before settings.json carries a cockpit entry.
+mut hook-bare-bash preflight.sh claude/settings.json \
+    '"/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-heartbeat.sh"' '"bash ~/.claude/hooks/sessions/claude-heartbeat.sh"' \
+    'start with neither'
+mut hook-rule-cockpit preflight.sh tests/preflight.sh \
+    $'            "~/.claude/bin/cockpit "*) return 0 ;;\n' '' \
+    'does not accept the promoted cockpit binary'
+mut hook-rule-target preflight.sh tests/preflight.sh \
+    '"~/.claude/bin/cockpit "*) return 0 ;;' '*"/cockpit "*) return 0 ;;' \
+    "accepts '~/projects/claude-cockpit/cockpit/target"
+
 # The notifier's banner, since it became iTerm2's OSC 9 (2026-09-27).
 mut notify-sanitize statusline-notify-label-test.sh claude/hooks/sessions/claude-notify.sh \
     $'text="${text//[![:print:]]/?}"\n' '' \

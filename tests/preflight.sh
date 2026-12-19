@@ -497,10 +497,39 @@ else
         if jq -e ".hooks.\"$ev\"" "$S" >/dev/null 2>&1; then ok "$ev registered"
         else bad "$ev missing from settings.json"; fi
     done
-    # Every hook command names brew bash by absolute path: /bin/bash is 3.2.
-    stray=$(jq -r '.hooks | to_entries[] | .value[] | .hooks[] | .command' "$S" | grep -cv "^$BREW_BASH ")
-    [ "${stray:-0}" -eq 0 ] && ok "every hook command names brew bash absolutely" \
-                            || bad "$stray hook commands do not start with $BREW_BASH"
+    # Every hook command names brew bash by absolute path, because /bin/bash is 3.2,
+    # or else the PROMOTED cockpit binary (decision 39). Never cockpit/target: that is
+    # whatever was built last, half-finished or not. The tilde is literal, as the
+    # file spells the hook paths, so the pattern is quoted to keep it literal too.
+    hook_cmd_ok() {
+        case "$1" in
+            "$BREW_BASH "*) return 0 ;;
+            "~/.claude/bin/cockpit "*) return 0 ;;
+        esac
+        return 1
+    }
+    # The rule's own cases, so it is seen to accept the binary before settings.json
+    # carries an entry for it, and seen to refuse a dev build or a bare bash after.
+    rule_bad=""
+    hook_cmd_ok "~/.claude/bin/cockpit hook state running --shadow" \
+        || rule_bad="does not accept the promoted cockpit binary"
+    for c in "~/projects/claude-cockpit/cockpit/target/release/cockpit hook state running" \
+             "~/.claude/bin/cockpit.prev hook state running" \
+             "bash ~/.claude/hooks/sessions/claude-heartbeat.sh"; do
+        hook_cmd_ok "$c" && rule_bad="${rule_bad:+$rule_bad; }accepts '$c'"
+    done
+    [ -z "$rule_bad" ] && ok "the hook-command rule takes brew bash and the promoted cockpit only" \
+                       || bad "the hook-command rule $rule_bad"
+
+    stray=0; stray_cmds=""
+    while IFS= read -r c; do
+        [ -n "$c" ] || continue
+        hook_cmd_ok "$c" || { stray=$((stray+1)); stray_cmds="$stray_cmds $c;"; }
+    done <<EOF
+$(jq -r '.hooks | to_entries[] | .value[] | .hooks[] | .command' "$S")
+EOF
+    [ "$stray" -eq 0 ] && ok "every hook command names brew bash or the promoted cockpit absolutely" \
+                       || bad "$stray hook commands start with neither $BREW_BASH nor ~/.claude/bin/cockpit" "$stray_cmds"
 
     # The status line is not under .hooks, so it is checked on its own: `bash file`
     # ignores the shebang, and a bare `bash` may be 3.2.

@@ -65,8 +65,9 @@ directory, never `~/.claude/status/`.
   exactly which lines to add. Two snags to raise before they do:
   preflight 7 checks that *every hook command names brew bash absolutely*, which a
   `~/.claude/bin/cockpit ...` entry fails, so that check needs a rule for the cockpit
-  binary (with its `BROKEN-ON-PURPOSE` row); and preflight 7 reads `HEAD`'s
-  `settings.json`, so it only sees the entries once they are committed.
+  binary (with its `BROKEN-ON-PURPOSE` row); and that check reads the *working*
+  `settings.json` (only the autoMode check reads `HEAD`), so the rule must land before
+  the user adds the entries, or preflight goes red at once.
 - Shadow mode is a second spawn on each of these hook events. They fire once per
   turn, which is within the rules for a few days.
 
@@ -102,3 +103,91 @@ Do not start another section, and do not make the swap.
 <!-- the section session appends here: status; gate commands and their output tails;
 files changed; one line learned (also in LEARNING.md's log); what is shaky; anything
 the coordinator must decide -->
+
+### 2026-12-18: paused (the user stopped for the evening)
+
+**Status: paused.** The gate has not been run. The user resumes tomorrow, from
+`Payload` parsing.
+
+**Done so far.**
+- The `println!`s are gone. `src/state.rs` (new) holds `AgentState` (moved from
+  `main.rs`), `Payload`, `Env`, `Action` and a pure
+  `record(state, payload, env) -> Vec<Action>`.
+- Every `Action` variant carries its data: sid, state, timestamp, pane, cwd. `running`
+  pushes `RunLabeller` only without a label marker, and `clear` strips a leading `%`
+  for the heartbeat.
+- `main.rs` builds `Payload` and `Env` from placeholders, marked `// TODO`, and
+  ignores the actions. Nothing is performed yet.
+- `cockpit hook state running` prints nothing and exits 0.
+- The user wrote `record()`. At the user's request, Claude wrote the 8 tests in
+  `state.rs` (one per behaviour, each naming its fixture) and the TODO placeholder
+  block in `main.rs`. The tests were mutation-checked on a scratch copy: they fail
+  against the unfixed `record()`, and pass against a corrected one.
+
+**Gate commands, current tails.**
+- `cargo test`: `test result: ok. 9 passed; 0 failed`.
+- `cargo clippy --all-targets`: no warnings.
+- `cargo fmt --check`: one diff (a trailing space and `}],` in `record`'s `Clear`
+  arm). The user's to run.
+- Not yet run: preflight, `mutation-test.sh cargo-test`, `promote.sh`, shadow.
+
+**Files changed.** `cockpit/src/main.rs`, `cockpit/src/state.rs` (untracked). Nothing
+is committed.
+
+**Learned.** Moving versus `Copy` (`String` moves into an action; `AgentState` and
+`u64` copy); `match` and `if` blocks as expressions; a borrow ends at its last use,
+so the `None` arm can move `pane_id`. The user has not yet written the log line in
+`LEARNING.md`.
+
+**Shaky.** Ownership and borrowing, and `Option` matching syntax (an attempt mixed
+`expect`, `=>` outside a match, and `.to_string()` on an `Option`). It is improving
+quickly with the compiler's errors.
+
+**Next.** `Payload` from stdin with serde (`invalid-json`, `json-not-an-object`,
+`numeric-session-id`, `session-id-with-slash`), then the real `Env`, the early exits,
+the performer, and shadow.
+
+**Still the user's to decide.** Where errors stop; `tempfile` as a dev-dependency or
+not; `shadow-diff` as a subcommand or a throwaway script; whether to match the
+fixture cases clap disagrees with (`extra-arguments`, and the directories created
+before an early exit).
+
+**For the coordinator: bash awkwardness the port must copy, which Phase 5 could drop.**
+The user asked for these to be noted. None is a change for 03: the brief forbids
+changing the contract, and shadow mode needs the Rust to agree with the bash. Each
+one is a special case that exists only because of the bash. If Phase 5 drops them,
+everything that reads the files is being rewritten anyway.
+
+1. **The heartbeat file name drops the pane's `%`.** The heartbeat is `hb/9`, but the
+   state file and every tmux call use `%9`. `%` is a legal file name character on
+   macOS and Windows. The user would like `hb/%9`, i.e. `$TMUX_PANE` as given, so no
+   strip anywhere. It touches claude-heartbeat.sh, claude-fleet-bar.sh,
+   claude-record-state.sh, lib/claude-lib.sh and lib/SPEC.md,
+   statusline-notify-label-test.sh, doctor.sh and the fixtures.
+2. **Two writers remove one heartbeat.** On SessionEnd, `record-state clear` and
+   `fleet-bar --session-end` both remove `hb/<pane>`. One owner would do.
+3. **The `@tsv` escaping is in the state-file format.** A backslash in the cwd is
+   doubled, and a newline or tab becomes a literal `\n` or `\t`, both in the file
+   and in the notifier's and labeller's arguments. So the Rust must reimplement jq's
+   escaping. The JSON store (Phase 5) removes this naturally, and the notifier and
+   labeller should get the raw cwd.
+4. **The status directories are created on paths that do nothing.** `claude_dirs` runs
+   before the no-`$TMUX_PANE` and unknown-state exits, so a hook that does nothing
+   still creates `markers/`, `hb/` and `locks/` (fixtures `no-tmux-pane`,
+   `unknown-state`, `no-argument`).
+5. **Lax arguments.** Extra arguments are ignored (`extra-arguments`), and an unknown
+   state exits 0. clap rejects the first and exits 2 on the second, so the Rust needs
+   `try_parse` handling to agree. No hook passes either, so the contract could simply
+   stop promising them.
+6. **The legacy notify name.** `clear`, `idle` and `running` also remove the bare
+   `markers/notify-<sid>`, "because an older build wrote it". After the cutover
+   nothing writes it, so the sweep could drop it.
+7. **"Label once" is checked twice.** Both record-state and the labeller check
+   `label-<sid>`. In the Rust, `record()` decides from a fact passed in through
+   `Env`. Whether the `cockpit hook <event>` label step should own the check instead
+   was discussed with the user. The decision for now is to keep it in `record()`, so
+   the performer only performs what it is told and `.actions` stays accurate.
+8. **A number is a valid session id.** `{"session_id":42}` writes `status/42`, because
+   of jq's `@tsv`. It is harmless, but it forces `serde_json::Value` handling where
+   `Option<String>` would otherwise do. Phase 5 could reject it, and Claude Code
+   always sends a string.
