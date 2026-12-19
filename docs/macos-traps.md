@@ -496,6 +496,32 @@ Measured for the spike in `docs/handoff-zellij-spike.md`, on Zellij 0.46.1
 The live tmux session and `~/.config/zellij/config.kdl` were not touched. That config
 sets no keybindings, so what it runs today is Zellij's `default` preset.
 
+### Summary
+
+As of 2026-12-20. Nothing measured blocks the switch. The keys from the iPad are still
+unmeasured, and a bar drawn by a plugin (zjstatus or our own) was skipped by choice.
+
+| `Multiplexer` method | Works | How | Cost |
+|---|---|---|---|
+| `current_pane` | yes | `$ZELLIJ_PANE_ID`, a bare number | none |
+| `list_panes` | yes, but nothing like `@claude-role` | `zellij action list-panes --json` | 26ms (tmux 7ms) |
+| `capture` | yes, hidden tabs too | `dump-screen --pane-id` | 25ms (tmux 7ms) |
+| `set_title` | yes, hidden tabs too | `rename-tab --tab-id`, after a pane list to find the tab | 25ms, plus the list |
+| `server_id` | yes | `$ZELLIJ_SESSION_ID`, not the session name | none |
+
+| UI piece | Works | How |
+|---|---|---|
+| Keys | yes on this Mac | bind in `locked`; `Ctrl g` is the one key lost |
+| Popups | yes, with a different design | floating panes; the script closes its own |
+| Bar | yes | the built-in tab bar already shows each Claude's state |
+
+What the adapter has to handle:
+
+- Pane ids start again at 0 in every session and tab ids are reused, so saved state needs
+  `$ZELLIJ_SESSION_ID` beside the pane id.
+- A wrong pane, tab or session can exit 0. Check the output, not the exit code.
+- A Zellij started inside a tmux pane passes `$TMUX_PANE` on, so test `$ZELLIJ` first.
+
 ### Keys
 
 Measured 2026-12-19. `expect` spawned `zellij --config <scratch file> -s spike-... -n
@@ -531,8 +557,8 @@ log shows whether Zellij took the key or passed it on.
   binding, the second reached the pane. It worked from both `normal` and `locked`.
   This is a mode, not a tmux prefix, so each binding has to switch back itself.
 - **`Shift Enter` reaches a program that asks for the kitty protocol** (`ESC [ 13 ; 2
-  u`, in both modes); one that does not ask gets a plain Enter. Whether Claude Code's
-  prompt then adds a newline is for chunk 5, which runs one.
+  u`, in both modes); one that does not ask gets a plain Enter. Claude Code asks, and
+  its prompt adds a newline (*Hooks and Claude Code*, below).
 - **A bare `Esc` is held for about 56ms** (56 to 59ms in four runs) while Zellij waits
   to see whether it starts a chord. Every other key took 0 to 1ms. This is tmux's
   `escape-time`, which `tmux.conf` lowers from 500ms for the same reason. No option for
@@ -591,7 +617,129 @@ ordinary pane drawn on top, not a popup, and three of the four tmux facts do not
   `x #[fg=red]y` and `#(touch ...)` unchanged, and no file appeared. Control characters
   are dropped: ESC, tab and newline all vanished, leaving `a[31mred`. So doubling `#`
   would be wrong here, showing two. `rename-pane` behaves the same. A name starting
-  with a dash is refused (exit 2) unless it follows `--`. How a bar draws the name is a
-  separate question, for chunk 3.
+  with a dash is refused (exit 2) unless it follows `--`. The built-in bar draws it as
+  typed too (*The status bar*, below).
 - **Every client on the session sees the float.** With two attached, it was drawn on
   both. A tmux popup belongs to one client.
+
+### The status bar
+
+Measured 2026-12-20. Clients were drawn inside a private tmux server (`tmux -L spike`) at
+140x30, so `capture-pane` could read the real bar. CPU is the Zellij server's, from `ps`,
+over 20 idle seconds.
+
+| Route | Text we choose | Update to drawn | Idle CPU in 20s |
+|---|---|---|---|
+| No bar | | | 0.04s |
+| Built-in tab bar, fed by OSC 7501 | no: a symbol per tab, and counts | 21 to 23ms | 0.04s |
+| One-row pane running a program | yes, with colour | 14 to 22ms | 0.03s |
+| zjstatus, or a plugin of our own | not measured | | |
+
+- **The built-in tab bar is already a fleet line.** Zellij 0.46 takes a status from any
+  program that prints `ESC ] 7501 ; state=<s> ESC \`, with `<s>` one of `working`,
+  `blocked`, `done`, `error`, `idle`, `clear`. The tab gets `◐`, `●`, `✓` or `✗`, and the
+  right end shows a count such as `● 1 need you`. `kind=permission` and a base64 `msg=`
+  can be added. The format is in https://zellij.dev/documentation/inbox.html.
+- **It does not show names or the message.** Today's `.rendered` names the instances that
+  finished. Here the name is the tab's own, with the symbol beside it. The message is in
+  `list-panes --json`, under `attention.text` and `program_status`.
+- **`N running` in that corner counts sessions**, not Claudes. It read `2 running` with the
+  spike's session and the user's alive.
+- **A status stays until it is replaced.** Focusing the tab, leaving it, and starting
+  another command in the pane all left `blocked` standing.
+- **Tab names are drawn as typed**: `#{session_name}`, `#[fg=red]` and `{name}` appeared as
+  those characters, and `日本語 👀` kept its width. A 60-character name was drawn in full.
+- **A one-row pane can show `.rendered`.** The program was a Python stand-in waiting in
+  `kqueue` on the file's folder, so nothing polls or spawns. Its costs are one process per
+  tab (14MB each in Python), a `bar` row per tab in `list-panes`, and focus: `move-focus
+  down` goes into it, where the plugin bars are skipped.
+- **Plugins were skipped, by the user's choice (2026-12-20)**: the built-in bar covers most
+  of the need, and a plugin of our own needs a Rust wasm target that is not installed.
+- **zjstatus, from its own pages and not tested here**, is the one to try if the bar must
+  show names. It is a third-party `.wasm` download (https://github.com/dj95/zjstatus). Text
+  is pushed with `zellij pipe "zjstatus::pipe::pipe_<name>::<text>"`, so nothing polls; its
+  command widget runs on an interval instead, which is a spawn rate. `#[fg=...]` in pushed
+  text is applied only in its `dynamic` render mode, so user text would need care there, as
+  in tmux. It asks for permissions, answered with `y` in its pane, again after each update.
+  0.25.0 needs Zellij 0.45 or later; its pages do not mention 0.46.
+
+### The CLI as an adapter
+
+Measured 2026-12-20: 40 timed runs of each after one warm-up, from Python, in a session with
+three tabs and four panes. Starting `/usr/bin/true` the same way took 2.8ms, which is in
+every figure. tmux was read on the live server.
+
+| Call | Median | p90 |
+|---|---|---|
+| `zellij --version` (startup alone) | 15.0ms | 15.4ms |
+| `list-panes --json` | 25.9ms | 26.6ms |
+| `list-tabs --json` | 25.0ms | 25.6ms |
+| `dump-screen --pane-id`, hidden tab | 24.9ms | 25.5ms |
+| `rename-tab --tab-id` | 25.1ms | 25.5ms |
+| `rename-tab-by-id` | 25.1ms | 25.7ms |
+| tmux `list-panes -a -F` | 7.1ms | 7.7ms |
+| tmux `capture-pane -p` | 7.0ms | 7.5ms |
+
+- **More than half of each call is the binary starting.** With 15 tabs `list-panes` took
+  28.5ms; with no client attached, 28.2ms; from inside a pane, 26ms. Twenty at once
+  finished in 112ms, all good.
+- **`pane_cwd` and `pane_command` are current** 0.3s after a `cd` and after a new program
+  starts. They describe what the shell ran: `bash -c 'cd /etc; python3 ...'` still read as
+  `bash -c ...` in the old folder.
+- **There is no field for a role.** `rename-pane` is the nearest thing: the name
+  `role:editor` held when the program in the pane set its own title. It is also what the
+  user sees on the frame. A pane opened with a command keeps it in `terminal_command`.
+- **`is_focused` is per tab**, so every tab has at least one. The pane being looked at is
+  also in the tab `list-tabs` calls `active`, and a float adds a second (see *Floating
+  panes*).
+- **`current-tab-info` never worked**: exit 2, `No active tab found for current client`,
+  from outside and from inside a pane. Find the tab through the pane list.
+- **Failures can look like success.** `dump-screen` on a missing pane printed an empty line
+  and exited 0. `rename-tab` on a missing tab printed nothing and exited 0. With several
+  sessions alive, `-s <a name that has gone>`, or no name from outside Zellij, printed the
+  list of sessions and exited 0.
+- **Ids.** A closed pane's id was not reused in its session; a closed tab's was (3, then 3
+  again). `tab_id` survives `move-tab`. A second session, or a new one under an old name,
+  starts its panes at 0 again.
+- **`$ZELLIJ_SESSION_ID` is the server identity.** It names the server's socket, survives
+  `rename-session`, and changed when a session was ended and made again under the same
+  name. After a rename `$ZELLIJ_SESSION_NAME` is stale inside the panes: a bare `zellij
+  action` there still worked, `-s "$ZELLIJ_SESSION_NAME"` did not. So call it bare.
+- **`zellij events` could replace polling.** It prints one JSON line per change (tabs, panes,
+  focus, cwd, command), starting with the whole state. A rename's event was there by the
+  time the rename returned. It used no measurable CPU in 10 idle seconds and 20MB, and
+  exited by itself when the session ended. It is one long-lived process per session.
+- **`zellij subscribe` does not cover hidden tabs.** For a visible pane it sent 45 updates
+  for 40 lines of output; for a pane in a hidden tab, none. `dump-screen` does read those.
+
+### Hooks and Claude Code
+
+Measured 2026-12-20 with Claude Code 2.1.353 on Haiku, started by the pane's own shell in a
+tab that was not focused, with `--settings <scratch file>`. `CLAUDE*` and `TMUX*` were
+removed from the environment first, because a session started from Claude Code's desktop app
+carries `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, which Zellij's docs give as the off switch
+for the reports below.
+
+- **A hook knows its pane.** It saw `ZELLIJ_PANE_ID=1`, `ZELLIJ_SESSION_NAME`,
+  `ZELLIJ_SESSION_ID` and `ZELLIJ=0`. Test that `$ZELLIJ` is set, not that it is true.
+- **PATH held `~/.local/bin`**, so `zellij` was found. That came from the shell's startup
+  files: Zellij itself had been started without it. The absolute path is still safer.
+- **A hook can rename its own tab while another is focused.** Pane list, `jq`, then
+  `rename-tab --tab-id`: right tab every time, focus unmoved, 81 to 86ms for the whole bash
+  hook (188ms for the first).
+- **A hook has no terminal.** `/dev/tty` gave `Device not configured`, so a hook cannot
+  print OSC 7501 that way.
+- **It does not need to: Claude Code reports its own state.** With no setup, `list-panes
+  --json` showed `app: claude-code` going `Idle`, `Working`, `Done`, and at a permission
+  prompt `Blocked`, `Permission`, `approve Bash: touch ...`. That was there at the first
+  check, 2s in; the Notification hook came between 6 and 8s.
+- **Esc is reported, which no hook does.** Esc in the middle of a turn fired no hook, as
+  under tmux, but the status read `Idle` at the first check, 0.5s later. Esc at a permission
+  prompt did the same. The fleet bar's heartbeat and screen check exist for this case.
+- **The live hooks load as well.** `--settings` adds to `~/.claude/settings.json`: the debug
+  log of one start and exit showed `claude-record-state.sh`, `claude-fleet-bar.sh` and the
+  archive hook running. With no `$TMUX_PANE` the state writer exits, and no state file
+  appeared or went. So a Claude in Zellij is missing from today's bar.
+- **`$TMUX_PANE` leaks.** Zellij started from a tmux pane passed `TMUX` and `TMUX_PANE` to
+  its own panes. A Claude there would be recorded as that tmux pane.
+- **`Shift Enter` adds a newline** in Claude Code's prompt, from the kitty form.
