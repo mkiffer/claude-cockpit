@@ -540,3 +540,58 @@ log shows whether Zellij took the key or passed it on.
 
 **Not measured:** the same chords through Jump Desktop from the iPad, which needs the
 user (`MANUAL-TEST.md`, Round 4a).
+
+### Floating panes against tmux popups
+
+Measured 2026-12-20, with real key presses from a client on a pty (140x40) and
+`zellij action list-panes --json` read after each one. The tmux facts they are set
+against are in *Popups* and *tmux*, above. The short version: a floating pane is an
+ordinary pane drawn on top, not a popup, and three of the four tmux facts do not hold.
+
+| | tmux popup | Zellij floating pane |
+|---|---|---|
+| Modal | yes: no root binding fires | **no**: every binding fires |
+| Expands its command or size | no | no |
+| Dies with its client | yes | **no**: it and its process stay, and are there on reattach |
+| Needs an attached client | yes | **no** |
+| `#` in a tab name | expanded, then applied as style | **stored as typed** |
+
+- **fzf runs in one and closes it.** `Run "<script>" { floating true; close_on_exit
+  true; }` opens fzf with the keyboard in it. Enter returned the picked row to the
+  script (rc 0), and `alt-x:abort` closed the pane (rc 130). Focus went back to the
+  pane underneath each time.
+- **`alt-a:abort` inside fzf never fires when Zellij binds `Alt a`.** Not being modal
+  cuts the other way: Zellij takes the key first, and a second `Alt a` opened a second
+  picker over the first. Closing on the same key is the script's job. One that looked
+  for another floating pane with its own name in its tab, closed it with `close-pane
+  --pane-id` and exited, left no float and the right pane focused. Two `list-panes`
+  calls, each piped to `jq`, took about 60ms in all.
+- **Any other binding fires over an open picker too.** `WriteChars` on `Alt d` typed
+  into fzf's query. `ToggleFloatingPanes` hid the picker with fzf still running, and
+  typing then went to the pane below.
+- **The picker can tell which pane it covers.** `$ZELLIJ_PANE_ID` inside it is its own
+  id, where tmux's `$TMUX_PANE` is empty. The tiled pane underneath still reads
+  `is_focused: true`, so the covered pane is the one that is focused, not floating, not
+  a plugin, and in the same `tab_id`. With the right of two panes focused, that gave
+  the right one. The trap is the same fact: with a picker open **two panes are
+  focused**, so never take the first `is_focused` row.
+- **Nothing is expanded.** `Run` passed `#{pane_id}`, `$HOME` and `{pane_id}` through
+  as those characters.
+- **Sizes are integers or percentages, and a bad one is ignored silently.** In
+  `config.kdl` they must be **quoted**: `width "60"` gave 60 columns, while `width 60`
+  gave the default, half the screen and centred, with no error. On the command line,
+  `--width '#{pane_width}'` also gave the default and exit 0, where tmux refuses.
+- **`-x` and `-y` are the top left corner**, so the `top + h` sum that tmux's `-y`
+  needs goes away. The border costs two rows and two columns, as in tmux
+  (`--borderless true` gives them back). Too big is clamped to the screen rather than
+  refused: 200x99 gave 140x40.
+- **Closing one sends SIGHUP to what it started**, as with a popup. A `disown`ed child
+  got it; one that had called `setsid()` got nothing.
+- **A tab name is plain text.** `rename-tab` stored `topic #{session_name}`,
+  `x #[fg=red]y` and `#(touch ...)` unchanged, and no file appeared. Control characters
+  are dropped: ESC, tab and newline all vanished, leaving `a[31mred`. So doubling `#`
+  would be wrong here, showing two. `rename-pane` behaves the same. A name starting
+  with a dash is refused (exit 2) unless it follows `--`. How a bar draws the name is a
+  separate question, for chunk 3.
+- **Every client on the session sees the float.** With two attached, it was drawn on
+  both. A tmux popup belongs to one client.
