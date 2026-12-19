@@ -270,6 +270,22 @@ have been pressed by nobody. Decisions 31 to 33; `claude/hooks/artifacts/SPEC.md
 - [ ] `Alt e`, `Alt .` and `Alt ,` also appear in the **`Alt /`** menu, and running
       them from there does the same thing as the key.
 
+## Round 4a — Zellij keys from the iPad
+
+For the Zellij spike. `expect` has shown that Zellij takes the cockpit's Option chords
+when they arrive (`docs/macos-traps.md`, *Zellij*); what it cannot show is whether
+Jump Desktop sends them. Use a window **outside tmux**, or tmux takes the chords first.
+
+- [ ] On the Mac's own keyboard first, as the control. Run
+      `~/.local/bin/zellij -s spike-ipad options --default-mode locked`, press Esc if a
+      tip is showing, then run `cat -v` and press left **Option** with `a`, `Space`,
+      `V`, `/`, `h`. Each prints as `^[` and the character: `^[a^[ ^[V^[/^[h`. An `å`
+      means the key is not being sent as `Esc+`.
+- [ ] The same five **from the iPad, over Jump Desktop**. Note any that differ.
+- [ ] From the iPad, press **`Ctrl g`** to unlock, then **`Option f`**: a floating pane
+      appears, so a chord fires a binding and not only reaches a program. Afterwards:
+      `~/.local/bin/zellij kill-session spike-ipad`.
+
 ## Round 5 — theme
 
 - [ ] tmux status bar, pane borders, popup borders and all three pickers are Catppuccin

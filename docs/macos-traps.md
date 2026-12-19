@@ -488,3 +488,55 @@ Two defects that no check could see, both since covered (`tests/BROKEN-ON-PURPOS
   as `claude-terminal-frontmost.sh` with three exit codes (yes, no, cannot tell),
   because its callers fail in opposite directions: the notifier notifies when it
   cannot tell, and the fleet bar declines to mark viewed.
+
+## Zellij
+
+Measured for the spike in `docs/handoff-zellij-spike.md`, on Zellij 0.46.1
+(`~/.local/bin/zellij`), in throwaway `spike-` sessions with their own `--config`.
+The live tmux session and `~/.config/zellij/config.kdl` were not touched. That config
+sets no keybindings, so what it runs today is Zellij's `default` preset.
+
+### Keys
+
+Measured 2026-12-19. `expect` spawned `zellij --config <scratch file> -s spike-... -n
+<layout>` and sent raw key bytes; the one pane ran a Python reader that put its tty in
+raw mode and logged every read. A bound key was given `WriteChars "<BOUND a>"`, so the
+log shows whether Zellij took the key or passed it on.
+
+- **Every chord the cockpit uses arrives and can be bound**: `Alt` with
+  `a s d e v V / . , h j k l` and `Space`. All 14 fired their binding from the `Esc a`
+  form iTerm2 sends with `Esc+`, and from the kitty form (`ESC [ 97 ; 3 u`). Both forms
+  matter: Zellij switches the kitty protocol on at startup (`ESC [ > 1 u`) without
+  asking first, so which one arrives is the terminal's choice.
+- **iTerm2 is set correctly already.** Its two profiles both have `Option Key Sends` =
+  2 (`Esc+`) and `Right Option Key Sends` = 0 (`defaults read
+  com.googlecode.iterm2`), so left Option works and right Option types characters,
+  as under tmux. `expect` stood in for iTerm2 here; no physical key was pressed.
+- **In the default preset only `h j k l` are already taken**, and they do what the
+  cockpit's do: `Alt h` / `Alt l` are `MoveFocusOrTab`, focus and then the next tab at
+  the edge. The other ten are free. A binding of ours in `shared_except "locked"`
+  replaces the default.
+- **The default preset takes keys that belong to the application.** One session per
+  key, these never reached the pane: `Ctrl` with `b g h n o p q s t`, and `Alt Up`,
+  `Alt Down`, `Alt f i n o p`. So `Ctrl s` does not save in Neovim, `Ctrl n` / `Ctrl p`
+  do not move in a picker, `Ctrl o` and `Alt Up` / `Alt Down` never reach Claude Code,
+  and `Ctrl q` is bound to `Quit`.
+- **`default_mode "locked"` gives back all but one.** In locked mode every `Ctrl`
+  letter reached the pane except `Ctrl g`, the unlock key, as did `Alt Up`, `Alt Down`
+  and `Alt p`. Bindings written in the `locked { }` block still fire. That is the
+  nearest thing to this repo's rule that nothing on Ctrl reaches the multiplexer;
+  freeing `Ctrl g` as well means unbinding it, which was not tried.
+- **`Alt Space` works as a prefix.** `bind "Alt Space" { SwitchToMode "Tmux"; }` in the
+  base mode, then `c` bound in `tmux { }` with a switch back: the first `c` fired the
+  binding, the second reached the pane. It worked from both `normal` and `locked`.
+  This is a mode, not a tmux prefix, so each binding has to switch back itself.
+- **`Shift Enter` reaches a program that asks for the kitty protocol** (`ESC [ 13 ; 2
+  u`, in both modes); one that does not ask gets a plain Enter. Whether Claude Code's
+  prompt then adds a newline is for chunk 5, which runs one.
+- **A bare `Esc` is held for about 56ms** (56 to 59ms in four runs) while Zellij waits
+  to see whether it starts a chord. Every other key took 0 to 1ms. This is tmux's
+  `escape-time`, which `tmux.conf` lowers from 500ms for the same reason. No option for
+  it appears in the `setup --dump-config` file.
+
+**Not measured:** the same chords through Jump Desktop from the iPad, which needs the
+user (`MANUAL-TEST.md`, Round 4a).
