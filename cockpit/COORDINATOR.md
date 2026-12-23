@@ -238,7 +238,9 @@ the coordinator must decide -->
   suggestions still pending) and agrees.
 - **Phase:** 2, the state writer. Phase 0's fixture chore is done (section 02).
 - **Open sections:**
-  - 03 state writer, session "rust 03 state-writer", tmux claude:@8.%16. **Paused 2026-12-18**
+  - 03 state writer, session "s3 rust port" (was "rust 03 state-writer"), tmux claude:@2.%2 on 2026-12-24
+    (a fresh session opened 2026-12-19: the first, claude:@8.%16, was low on context; its
+    Report is the handover). **The first session paused 2026-12-18**
     (SECTION 03 REPORT, paused: the user stopped for the evening, resumes at `Payload` from
     stdin; record() done, cargo test 9 passed, clippy clean, one fmt diff for the user).
     Its Report lists 8 pieces of bash awkwardness for Phase 5 to drop (among them the
@@ -247,22 +249,33 @@ the coordinator must decide -->
     clean days. Its brief fixes the shadow format: `--shadow` writes the
     `Vec<Action>` from `record(state, payload, env)` to `shadow/.actions` (told to 03 by
     message on 2026-12-18).
-    Status 2026-12-18: still at the spec walk-through; no code beyond main.rs. Later that day `cockpit/src/state.rs` appeared (uncommitted, the user's): writing has begun. Shadow
+    **Status 2026-12-24:** `record()` is committed (fa8cc3f). `Payload::parse` (serde) and
+    its tests are in the working tree, uncommitted, last edited 2026-12-21. It does not
+    compile yet: the session-id check matches a `String` against characters, and
+    `String::new` is given an argument. So preflight 8 is red until the user finishes it;
+    nothing else in `--quick` is. After it: the cwd's escaping, the real `Env`, the early
+    exits, performing the actions, then shadow. Shadow
     needs six entries (SessionStart idle, UserPromptSubmit running, Notification
     permission_prompt permission, Notification idle_prompt done, Stop done, SessionEnd
-    clear), each `~/.claude/bin/cockpit hook state <s> --shadow`. Preflight 7's
-    brew-bash check reads the WORKING settings.json, so its cockpit rule must land first.
+    clear), each `~/.claude/bin/cockpit hook state <s> --shadow`. Preflight 7
+    accepts them since fa8cc3f.
     The user's open choices: errors (swallow, exit 0, log?), tempfile dev-dep,
     shadow-diff subcommand or script, fixture cases clap disagrees with.
 - **Waiting on the user:** writing the state writer (03); adding the shadow hook
-  entries to settings.json when 03 says which (preflight 7 needs a rule for the cockpit
-  binary first, see 03's brief); MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
-  accepting or rejecting the six plan-doc suggestions of 2026-12-18; saying go to open
-  the Zellij spike session.
-- **Not opened yet:** the Zellij spike, brief at `docs/handoff-zellij-spike.md`
-  (measurement only, nothing live; it messages the coordinator with ZELLIJ SPIKE REPORT
-  and deletes the brief in its last commit). Open it like a section
-  (*Opening a section session*), name "zellij spike", only on the user's go.
+  entries to settings.json when 03 says which; MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
+  accepting or rejecting the six plan-doc suggestions of 2026-12-18; the Zellij spike's
+  iPad boxes (Round 4a).
+- **Zellij spike:** open since 2026-12-19, session "Zellij spike measurement", brief at
+  `docs/handoff-zellij-spike.md` (measurement only, nothing live). **Paused** 2026-12-20,
+  now in session "Zellij spike chunks 3-5". 1a and 2 to 5 committed (b0fd97f, e53d847,
+  1980507). Open: 1b (the user's iPad boxes, MANUAL-TEST
+  Round 4a) and plugin bars (zjstatus or our own: needs an install, so the user's yes).
+  **For the `Multiplexer` trait** (details in macos-traps.md, *Zellij*): all five methods
+  work, about 25ms a call (tmux 7ms). Key state on `$ZELLIJ_SESSION_ID` plus pane id.
+  Test `$ZELLIJ` before `$TMUX`, since `$TMUX_PANE` leaks in. No role field. A missing pane
+  or tab exits 0, so check output. Two panes can read is_focused. `#` doubling is tmux only.
+  Claude Code reports its own state to Zellij, Esc included: Phase 4 should ask whether the
+  Zellij adapter needs the heartbeat and screen check at all.
 - **Blocked by others:** nothing. The Alt v/archive work landed (decisions 41, 42) and
   so did the subagent fix (decision 45, 6b08d85), so the archive's port can be scheduled
   between Phases 7 and 8. What its port must copy is under *Decisions*, 2026-12-18.
@@ -279,7 +292,7 @@ the coordinator must decide -->
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
 | 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | 39791b7 |
-| 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | rust 03 state-writer (claude:@8.%16) | |
+| 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | s3 rust port (claude:@2.%2) | fa8cc3f (part) |
 
 Proposed next:
 
@@ -292,7 +305,7 @@ Proposed next:
 
 ### Handover state (2026-12-18, "rust coordinator")
 
-Committed in 8ccbce8: this file, 03's brief and the spike brief. Uncommitted since: this
+(Superseded: everything below went into fa8cc3f, 2026-12-19.) Committed in 8ccbce8: this file, 03's brief and the spike brief. Uncommitted since: this
 file (03's status) and 03's brief (the correction that preflight 7's brew-bash check
 reads the WORKING settings.json, not HEAD). Both are the coordinator's. Everything from the 2026-12-17 handover
 is done and committed: a0ea04a (tooling), 31c0e2e (bash bug fixes, decision 44),
@@ -303,8 +316,8 @@ For the next coordinator, in order:
 
 1. Run `bash tests/preflight.sh` (or `--quick`), `git status` and `ListAgents`, and
    fix *Now* if it has drifted.
-2. Offer the user a commit of this file and 03's brief (both the coordinator's).
-2b. **First job, agreed by the user on 2026-12-18:** **written 2026-12-18, uncommitted**
+2. Done: the user committed both, with 03's record() and the preflight rule, in fa8cc3f.
+2b. **First job, agreed by the user on 2026-12-18:** **done, committed by the user in fa8cc3f**
    (`tests/preflight.sh` 7 `hook_cmd_ok` + its own cases; mutation rows `hook-bare-bash`,
    `hook-rule-cockpit`, `hook-rule-target`; BROKEN-ON-PURPOSE 2026-12-18 entry). Mutations: 3 killed, 0 not. write preflight 7's rule for the
    cockpit binary. A hook command passes if it starts with `/opt/homebrew/bin/bash ` OR
