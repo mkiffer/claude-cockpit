@@ -17,8 +17,8 @@ fn main() {
     };
     match cli.cmd {
         Cmd::Hook {
-            hook: HookKind::State { state, .. },
-        } => run_state_hook(state),
+            hook: HookKind::State { state, shadow },
+        } => run_state_hook(state, shadow),
         // Phase 4.
         Cmd::Bar { refresh: _ } => {}
     }
@@ -28,9 +28,9 @@ fn is_hook_call() -> bool {
     std::env::args_os().nth(1).is_some_and(|arg| arg == "hook")
 }
 
-/// Gathers the facts, then plans. This is where errors stop: nothing is
+/// Gathers the facts, plans, then applies. This is where errors stop: nothing is
 /// returned or printed, so the hook always exits 0.
-fn run_state_hook(state: state::AgentState) {
+fn run_state_hook(state: state::AgentState, shadow: bool) {
     // A session outside tmux has no pane to report on.
     let Some(pane_id) = env_text("TMUX_PANE") else {
         return;
@@ -46,8 +46,12 @@ fn run_state_hook(state: state::AgentState) {
         time_now: seconds_since_epoch(),
         label_marker_exists: dirs.label_marker(&payload.session_id).exists(),
     };
-    // Nothing performs these yet: that is step 5.
-    let _actions: Vec<state::Action> = state::plan_actions(state, payload, env);
+    let actions = state::plan_actions(state, payload, env);
+
+    // Shadow mode is the next step. Until then --shadow must not touch the real files.
+    if !shadow {
+        apply::apply_actions(&actions, &dirs);
+    }
 }
 
 /// An environment variable's text. Unset and empty both count as missing.
