@@ -10,11 +10,8 @@ fn main() {
             // Payload and Env are built here, not parsed by clap: they come from
             // stdin, the environment and the clock, never from the command line.
 
-            // TODO: from the JSON on stdin (serde, next step)
-            let payload = state::Payload {
-                session_id: String::new(),
-                cwd: String::new(),
-            };
+            // TODO: the real stdin (step 3)
+            let payload = state::Payload::parse("");
             // TODO: $TMUX_PANE, the clock, and markers/label-<sid>
             let env = state::Env {
                 pane_id: String::new(),

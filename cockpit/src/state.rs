@@ -1,5 +1,6 @@
 //handle the state of an agents session
 use clap::ValueEnum;
+use serde_json::Value;
 
 #[derive(Clone, Copy, ValueEnum, Debug, PartialEq)]
 pub enum AgentState {
@@ -13,6 +14,44 @@ pub enum AgentState {
 pub struct Payload {
     pub session_id: String,
     pub cwd: String,
+}
+
+impl Payload {
+    /// Reads the two fields the hook needs. Never fails: a session must not be
+    /// disturbed by a bad payload, so whatever is missing becomes "unknown" or empty.
+    pub fn parse(raw: &str) -> Payload {
+        // Bad or empty JSON becomes Null, so both lookups below give None.
+        let value: Value = serde_json::from_str(raw).unwrap_or(Value::Null);
+
+        // The session id becomes a file name, so an unsafe one is no id at all.
+        let session_id = match text_or_empty(value.get("session_id")) {
+            id if is_file_safe(&id) => id,
+            _ => "unknown".to_string(),
+        };
+
+        Payload {
+            session_id,
+            cwd: text_or_empty(value.get("cwd")),
+        }
+    }
+}
+
+fn text_or_empty(field: Option<&Value>) -> String {
+    match field {
+        Some(Value::String(text)) => text.clone(),
+        // A plain number is returned as its digits.
+        Some(Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// Can this name a file directly inside the status directory? "", "." and ".." have
+/// no forbidden character (`all` is true for an empty string), so they are named.
+fn is_file_safe(id: &str) -> bool {
+    !matches!(id, "" | "." | "..")
+        && id
+            .chars()
+            .all(|c| matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '-' | '_' | '.'))
 }
 
 pub struct Env {
@@ -301,6 +340,199 @@ mod state_tests {
             Some(&Action::RemoveHeartbeat {
                 pane_id: "12".to_string(),
             })
+        );
+    }
+
+    // --- Payload::parse ---------------------------------------------------------
+    // Steps 1 and 2: pulling the two fields out, and a session id that is missing,
+    // empty or not a plain file name becoming "unknown".
+
+    /// Parses `raw` and returns (session_id, cwd), so each test is one line.
+    /// A tuple rather than comparing two Payloads, because Payload derives
+    /// neither PartialEq nor Debug, and assert_eq! needs both.
+    fn parsed(raw: &str) -> (String, String) {
+        let payload = Payload::parse(raw);
+        (payload.session_id, payload.cwd)
+    }
+
+    /// Shorthand for the expected tuple.
+    fn fields(session_id: &str, cwd: &str) -> (String, String) {
+        (session_id.to_string(), cwd.to_string())
+    }
+
+    /// The normal case. Fails if the quotes from the JSON are kept ("\"s1\"").
+    #[test]
+    fn parse_reads_both_strings() {
+        assert_eq!(
+            parsed(r#"{"session_id":"s1","cwd":"/work/alpha"}"#),
+            fields("s1", "/work/alpha")
+        );
+    }
+
+    /// A real UserPromptSubmit payload: the other fields are ignored.
+    #[test]
+    fn parse_ignores_other_fields() {
+        assert_eq!(
+            parsed(
+                r#"{"session_id":"s1","transcript_path":"/t.jsonl","cwd":"/work/alpha","hook_event_name":"UserPromptSubmit","prompt":"hi \"there\""}"#
+            ),
+            fields("s1", "/work/alpha")
+        );
+    }
+
+    /// Stop's nested arrays carry their own keys; only the top level counts.
+    #[test]
+    fn parse_reads_the_top_level_only() {
+        assert_eq!(
+            parsed(r#"{"background_tasks":[{"session_id":"inner","cwd":"/inner"}]}"#),
+            fields("unknown", "")
+        );
+    }
+
+    /// numeric-session-id: a number becomes its digits; the cwd is kept.
+    #[test]
+    fn parse_turns_a_number_into_its_digits() {
+        assert_eq!(
+            parsed(r#"{"session_id":42,"cwd":"/work/alpha"}"#),
+            fields("42", "/work/alpha")
+        );
+    }
+
+    /// null-session-id: null is as missing (not the text "null"); the cwd is kept.
+    #[test]
+    fn parse_treats_null_as_missing() {
+        assert_eq!(
+            parsed(r#"{"session_id":null,"cwd":"/work/alpha"}"#),
+            fields("unknown", "/work/alpha")
+        );
+    }
+
+    /// missing-session-id and missing-cwd: each field stands on its own.
+    #[test]
+    fn parse_a_missing_field_is_empty_and_never_shifts() {
+        assert_eq!(
+            parsed(r#"{"cwd":"/work/alpha"}"#),
+            fields("unknown", "/work/alpha")
+        );
+        assert_eq!(parsed(r#"{"session_id":"s1"}"#), fields("s1", ""));
+        assert_eq!(parsed("{}"), fields("unknown", ""));
+    }
+
+    /// Not a string or a number (true, an object): empty, not its JSON text.
+    #[test]
+    fn parse_other_kinds_are_empty() {
+        assert_eq!(
+            parsed(r#"{"session_id":true,"cwd":{"a":1}}"#),
+            fields("unknown", "")
+        );
+    }
+
+    /// invalid-json, json-not-an-object, empty-stdin: never a panic, just empty.
+    #[test]
+    fn parse_bad_input_is_empty() {
+        assert_eq!(parsed("not json {"), fields("unknown", ""));
+        assert_eq!(parsed("[1,2,3]"), fields("unknown", ""));
+        assert_eq!(parsed(""), fields("unknown", ""));
+    }
+
+    /// cwd-raw-tab: a raw tab inside a JSON string is invalid JSON, so the whole
+    /// parse fails and the session id is lost too. Written as \t in this Rust
+    /// string, which puts a real tab into the input (no literal tab in the file).
+    #[test]
+    fn parse_a_raw_tab_fails_the_whole_parse() {
+        assert_eq!(
+            parsed("{\"session_id\":\"s1\",\"cwd\":\"/work/a\tb\"}"),
+            fields("unknown", "")
+        );
+    }
+
+    /// Escapes are decoded by the parser: \" in the JSON is one quote character.
+    #[test]
+    fn parse_decodes_json_escapes() {
+        assert_eq!(
+            parsed(r#"{"session_id":"s1","cwd":"/work/say \"hi\""}"#),
+            fields("s1", "/work/say \"hi\"")
+        );
+    }
+
+    // --- step 2: the session id becomes a file name -----------------------------
+    // SPEC.md: only [A-Za-z0-9._-], and not "", "." or "..". Anything else is
+    // "unknown", so every write stays inside the status directory. These go
+    // through parse() rather than a helper, so they hold however you split it up.
+
+    /// The session id that parse() gives for {"session_id":"<id>"}.
+    fn session_id_for(id: &str) -> String {
+        Payload::parse(&format!(r#"{{"session_id":"{id}"}}"#)).session_id
+    }
+
+    /// Every allowed kind of character: upper, lower, digits, dot, underscore,
+    /// dash. A real Claude Code id is a UUID, so letters, digits and dashes.
+    #[test]
+    fn session_id_plain_names_are_kept() {
+        for id in [
+            "fx-s1",
+            "a.b_c-9",
+            "ABC",
+            "42",
+            "367a67aa-767b-4d96-bf6f-ecb804ceedf2",
+        ] {
+            assert_eq!(session_id_for(id), id, "{id} should be kept");
+        }
+    }
+
+    /// The three names that are made only of allowed characters (or none at
+    /// all) but still are not a plain file: empty is no file, . is the status
+    /// directory itself, and .. is its parent.
+    #[test]
+    fn session_id_empty_dot_and_dot_dot_are_unknown() {
+        for id in ["", ".", ".."] {
+            assert_eq!(session_id_for(id), "unknown", "{id:?} should be unknown");
+        }
+    }
+
+    /// session-id-with-slash, and any other character outside the set: a slash,
+    /// a space, a non-ASCII letter, a tab, a NUL. Each one fails on its own,
+    /// so a check that forgets one of them fails here.
+    #[test]
+    fn session_id_any_other_character_is_unknown() {
+        for id in [
+            "../escape",
+            "a/b",
+            "has space",
+            "café",
+            r"tab\there",
+            r"nul\u0000",
+            "a:b",
+            "*",
+        ] {
+            assert_eq!(session_id_for(id), "unknown", "{id:?} should be unknown");
+        }
+    }
+
+    /// Three or more dots are allowed. The bash case rejects exactly '', . and
+    /// .. or a character outside the set, and ... is a legal file name.
+    #[test]
+    fn session_id_three_dots_are_kept() {
+        assert_eq!(session_id_for("..."), "...");
+    }
+
+    /// A number is checked like any other id: 42 is digits, so it is kept.
+    /// (A negative number would be "-5", also all allowed characters.)
+    #[test]
+    fn session_id_a_number_goes_through_the_same_check() {
+        assert_eq!(
+            Payload::parse(r#"{"session_id":-5,"cwd":"/w"}"#).session_id,
+            "-5"
+        );
+    }
+
+    /// The check is on the session id only. A cwd is a path, so its slashes
+    /// and spaces are kept.
+    #[test]
+    fn session_id_check_leaves_the_cwd_alone() {
+        assert_eq!(
+            parsed(r#"{"session_id":"s1","cwd":"/work/my project/../x"}"#),
+            fields("s1", "/work/my project/../x")
         );
     }
 }
