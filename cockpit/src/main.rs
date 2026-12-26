@@ -21,7 +21,7 @@ fn main() {
                 time_now: 0,
                 label_marker_exists: false,
             };
-            let _actions: Vec<state::Action> = state::record(state, payload, env);
+            let _actions: Vec<state::Action> = state::plan_actions(state, payload, env);
         }
         Cmd::Bar { refresh: _ } => println!("bar"),
     }

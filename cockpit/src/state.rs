@@ -50,7 +50,7 @@ pub enum Action {
     },
 }
 
-pub fn record(state: AgentState, payload: Payload, env: Env) -> Vec<Action> {
+pub fn plan_actions(state: AgentState, payload: Payload, env: Env) -> Vec<Action> {
     let session_id: String = payload.session_id;
     let cwd: String = payload.cwd;
     let time_now: u64 = env.time_now;
@@ -132,7 +132,7 @@ pub fn record(state: AgentState, payload: Payload, env: Env) -> Vec<Action> {
 #[cfg(test)]
 mod state_tests {
     // `super` is the module this one sits in (state), so `*` brings in AgentState,
-    // Payload, Env, Action and record. A child module can see its parent's private
+    // Payload, Env, Action and plan_actions. A child module can see its parent's private
     // fields, which is why these tests can build a Payload even before its fields
     // are `pub` (main.rs can't). Book ch. 7.3 and 11.1.
     use super::*;
@@ -170,7 +170,7 @@ mod state_tests {
     }
 
     // --- expected actions -----------------------------------------------------------
-    // Builders for what record() should return, so each test reads as a list.
+    // Builders for what plan_actions() should return, so each test reads as a list.
 
     /// The state file line keeps the pane exactly as given, % included.
     fn write(state: AgentState) -> Action {
@@ -210,7 +210,7 @@ mod state_tests {
     #[test]
     fn idle_writes_state_and_clears_markers() {
         assert_eq!(
-            record(AgentState::Idle, payload(), env()),
+            plan_actions(AgentState::Idle, payload(), env()),
             vec![write(AgentState::Idle), remove_markers()]
         );
     }
@@ -219,7 +219,7 @@ mod state_tests {
     #[test]
     fn running_unlabelled_runs_the_labeller() {
         assert_eq!(
-            record(AgentState::Running, payload(), env()),
+            plan_actions(AgentState::Running, payload(), env()),
             vec![write(AgentState::Running), remove_markers(), label()]
         );
     }
@@ -228,7 +228,7 @@ mod state_tests {
     #[test]
     fn running_already_labelled_skips_the_labeller() {
         assert_eq!(
-            record(AgentState::Running, payload(), env_labelled()),
+            plan_actions(AgentState::Running, payload(), env_labelled()),
             vec![write(AgentState::Running), remove_markers()]
         );
     }
@@ -237,7 +237,7 @@ mod state_tests {
     #[test]
     fn permission_runs_the_notifier_and_keeps_markers() {
         assert_eq!(
-            record(AgentState::Permission, payload(), env()),
+            plan_actions(AgentState::Permission, payload(), env()),
             vec![
                 write(AgentState::Permission),
                 notify(AgentState::Permission)
@@ -249,7 +249,7 @@ mod state_tests {
     #[test]
     fn done_runs_the_notifier_and_keeps_markers() {
         assert_eq!(
-            record(AgentState::Done, payload(), env()),
+            plan_actions(AgentState::Done, payload(), env()),
             vec![write(AgentState::Done), notify(AgentState::Done)]
         );
     }
@@ -259,7 +259,7 @@ mod state_tests {
     #[test]
     fn clear_removes_everything_and_writes_nothing() {
         assert_eq!(
-            record(AgentState::Clear, payload(), env()),
+            plan_actions(AgentState::Clear, payload(), env()),
             vec![
                 Action::RemoveStateFile {
                     session_id: "s1".to_string(),
@@ -281,7 +281,7 @@ mod state_tests {
             ..env()
         };
         assert_eq!(
-            record(AgentState::Clear, payload(), env).last(),
+            plan_actions(AgentState::Clear, payload(), env).last(),
             Some(&Action::RemoveHeartbeat {
                 pane_id: "9".to_string(),
             })
@@ -297,7 +297,7 @@ mod state_tests {
             ..env()
         };
         assert_eq!(
-            record(AgentState::Clear, payload(), env).last(),
+            plan_actions(AgentState::Clear, payload(), env).last(),
             Some(&Action::RemoveHeartbeat {
                 pane_id: "12".to_string(),
             })
