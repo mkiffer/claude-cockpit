@@ -1,27 +1,57 @@
+mod apply;
 mod state;
+
 use clap::{Parser, Subcommand};
+use std::io::Read;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Hook {
             hook: HookKind::State { state, .. },
-        } => {
-            // Payload and Env are built here, not parsed by clap: they come from
-            // stdin, the environment and the clock, never from the command line.
-
-            // TODO: the real stdin (step 3)
-            let payload = state::Payload::parse("");
-            // TODO: $TMUX_PANE, the clock, and markers/label-<sid>
-            let env = state::Env {
-                pane_id: String::new(),
-                time_now: 0,
-                label_marker_exists: false,
-            };
-            let _actions: Vec<state::Action> = state::plan_actions(state, payload, env);
-        }
+        } => run_state_hook(state),
         Cmd::Bar { refresh: _ } => println!("bar"),
     }
+}
+
+/// Gathers the facts, then plans.
+fn run_state_hook(state: state::AgentState) {
+    // TODO: with no pane or no home there is nothing to do, so stop here (step 4).
+    let pane_id = env_text("TMUX_PANE").unwrap_or_default();
+    let home = env_text("HOME").unwrap_or_default();
+    let dirs = apply::Dirs::under_home(Path::new(&home));
+
+    let payload = state::Payload::parse(&read_stdin());
+    let env = state::Env {
+        pane_id,
+        time_now: seconds_since_epoch(),
+        label_marker_exists: dirs.label_marker(&payload.session_id).exists(),
+    };
+    // Nothing performs these yet: that is step 5.
+    let _actions: Vec<state::Action> = state::plan_actions(state, payload, env);
+}
+
+/// An environment variable's text. Unset and empty both count as missing.
+fn env_text(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|text| !text.is_empty())
+}
+
+/// Everything on stdin. Bytes that are not UTF-8 are replaced rather than losing the
+/// whole payload, which is what jq does too.
+fn read_stdin() -> String {
+    let mut bytes = Vec::new();
+    // A failed read leaves what arrived so far, and parse() copes with anything.
+    let _ = std::io::stdin().read_to_end(&mut bytes);
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+fn seconds_since_epoch() -> u64 {
+    // The error case is a clock set before 1970.
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 #[derive(Parser)]
