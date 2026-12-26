@@ -11,6 +11,19 @@ pub enum AgentState {
     Clear,
 }
 
+impl AgentState {
+    /// The word used in the state file and as the notifier's argument.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AgentState::Idle => "idle",
+            AgentState::Running => "running",
+            AgentState::Permission => "permission",
+            AgentState::Done => "done",
+            AgentState::Clear => "clear",
+        }
+    }
+}
+
 pub struct Payload {
     pub session_id: String,
     pub cwd: String,
