@@ -48,8 +48,9 @@ fn run_state_hook(state: state::AgentState, shadow: bool) {
     };
     let actions = state::plan_actions(state, payload, env);
 
-    // Shadow mode is the next step. Until then --shadow must not touch the real files.
-    if !shadow {
+    if shadow {
+        apply::apply_in_shadow(&actions, &dirs);
+    } else {
         apply::apply_actions(&actions, &dirs);
     }
 }
