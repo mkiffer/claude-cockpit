@@ -7,20 +7,37 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() {
-    let cli = Cli::parse();
+    // try_parse, not parse: parse exits 2 on a bad argument, and on UserPromptSubmit
+    // Claude Code reads 2 as "block this prompt". So a bad hook call does nothing, in
+    // silence. A person at a prompt still gets clap's message, --help and --version.
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) if is_hook_call() && error.use_stderr() => return,
+        Err(error) => error.exit(),
+    };
     match cli.cmd {
         Cmd::Hook {
             hook: HookKind::State { state, .. },
         } => run_state_hook(state),
-        Cmd::Bar { refresh: _ } => println!("bar"),
+        // Phase 4.
+        Cmd::Bar { refresh: _ } => {}
     }
 }
 
-/// Gathers the facts, then plans.
+fn is_hook_call() -> bool {
+    std::env::args_os().nth(1).is_some_and(|arg| arg == "hook")
+}
+
+/// Gathers the facts, then plans. This is where errors stop: nothing is
+/// returned or printed, so the hook always exits 0.
 fn run_state_hook(state: state::AgentState) {
-    // TODO: with no pane or no home there is nothing to do, so stop here (step 4).
-    let pane_id = env_text("TMUX_PANE").unwrap_or_default();
-    let home = env_text("HOME").unwrap_or_default();
+    // A session outside tmux has no pane to report on.
+    let Some(pane_id) = env_text("TMUX_PANE") else {
+        return;
+    };
+    let Some(home) = env_text("HOME") else {
+        return;
+    };
     let dirs = apply::Dirs::under_home(Path::new(&home));
 
     let payload = state::Payload::parse(&read_stdin());
