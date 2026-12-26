@@ -31,7 +31,7 @@ impl Payload {
 
         Payload {
             session_id,
-            cwd: text_or_empty(value.get("cwd")),
+            cwd: escape_to_one_line(&text_or_empty(value.get("cwd"))),
         }
     }
 }
@@ -52,6 +52,23 @@ fn is_file_safe(id: &str) -> bool {
         && id
             .chars()
             .all(|c| matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '-' | '_' | '.'))
+}
+
+/// Writes the characters that would break a one-line file as visible text, exactly as
+/// the bash does through jq's @tsv: a tab becomes a backslash and a t, and so on. A
+/// backslash is doubled, so the result can still be read back unambiguously.
+fn escape_to_one_line(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\\' => escaped.push_str(r"\\"),
+            '\t' => escaped.push_str(r"\t"),
+            '\n' => escaped.push_str(r"\n"),
+            '\r' => escaped.push_str(r"\r"),
+            _ => escaped.push(c),
+        }
+    }
+    escaped
 }
 
 pub struct Env {
@@ -345,7 +362,8 @@ mod state_tests {
 
     // --- Payload::parse ---------------------------------------------------------
     // Steps 1 and 2: pulling the two fields out, and a session id that is missing,
-    // empty or not a plain file name becoming "unknown".
+    // empty or not a plain file name becoming "unknown". Step 3, the escaping of tabs
+    // and newlines in the cwd, is at the end.
 
     /// Parses `raw` and returns (session_id, cwd), so each test is one line.
     /// A tuple rather than comparing two Payloads, because Payload derives
@@ -533,6 +551,34 @@ mod state_tests {
         assert_eq!(
             parsed(r#"{"session_id":"s1","cwd":"/work/my project/../x"}"#),
             fields("s1", "/work/my project/../x")
+        );
+    }
+
+    // --- step 3: the cwd stays on one line --------------------------------------
+
+    /// cwd-tab, cwd-newline, cwd-backslash: each becomes two visible characters.
+    /// (\r has no fixture; jq's @tsv escapes it in the same way.)
+    #[test]
+    fn cwd_control_characters_become_visible() {
+        for (json, expected) in [
+            (r"/a\tb", r"/a\tb"),
+            (r"/a\nb", r"/a\nb"),
+            (r"/a\rb", r"/a\rb"),
+            (r"/a\\b", r"/a\\b"),
+        ] {
+            assert_eq!(
+                parsed(&format!(r#"{{"session_id":"s1","cwd":"{json}"}}"#)),
+                fields("s1", expected)
+            );
+        }
+    }
+
+    /// cwd-pipe, cwd-space-unicode: everything else is written as it is.
+    #[test]
+    fn cwd_other_characters_are_kept() {
+        assert_eq!(
+            parsed(r#"{"session_id":"s1","cwd":"/a|b/my project/café ✅"}"#),
+            fields("s1", "/a|b/my project/café ✅")
         );
     }
 }
