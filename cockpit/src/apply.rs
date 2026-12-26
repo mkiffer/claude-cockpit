@@ -42,6 +42,10 @@ impl Dirs {
     fn locks(&self) -> PathBuf {
         self.status.join("locks")
     }
+
+    fn shadow(&self) -> PathBuf {
+        self.status.join("shadow")
+    }
 }
 
 /// Performs every action, in order. One that fails is skipped and the rest still run,
@@ -52,6 +56,16 @@ pub fn apply_actions(actions: &[Action], dirs: &Dirs) {
     }
     for action in actions {
         let _ = apply(action, dirs);
+    }
+}
+
+/// Shadow mode: only the state file, and only under status/shadow/. The bash hook is
+/// running beside this one and owns every other effect.
+pub fn apply_in_shadow(actions: &[Action], dirs: &Dirs) {
+    let shadow = dirs.shadow();
+    let _ = fs::create_dir_all(&shadow);
+    for action in actions {
+        let _ = apply_to_state_file(action, &shadow);
     }
 }
 
@@ -81,7 +95,8 @@ fn apply(action: &Action, dirs: &Dirs) -> io::Result<()> {
     }
 }
 
-/// The two actions on the state file itself, in whichever directory holds it.
+/// The two actions on the state file itself, in whichever directory holds it. Any
+/// other action does nothing here, which is what keeps shadow mode harmless.
 fn apply_to_state_file(action: &Action, dir: &Path) -> io::Result<()> {
     match action {
         Action::WriteStateFile {

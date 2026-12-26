@@ -73,6 +73,67 @@ fn every_fixture_matches_the_bash() {
     }
 }
 
+/// --shadow: the same state file, but under shadow/, and nothing else anywhere.
+#[test]
+fn shadow_writes_only_the_state_file_under_shadow() {
+    const SHADOW: &str = ".claude/status/shadow/";
+    for fixture in fixtures() {
+        let name = text(&fixture["name"]);
+        if name == EXTRA_ARGUMENTS {
+            continue; // already carries its own --shadow
+        }
+        let outcome = run(&fixture, &format!("shadow-{name}"), &["--shadow"]);
+        assert_silent_success(&name, &outcome);
+        assert_eq!(outcome.calls, Vec::<Vec<String>>::new(), "{name}: calls");
+
+        let files = |tree: &Tree, in_shadow: bool| -> Tree {
+            tree.iter()
+                .filter(|(path, content)| {
+                    content.is_some() && path.starts_with(SHADOW) == in_shadow
+                })
+                .map(|(path, content)| (path.replace(SHADOW, ".claude/status/"), content.clone()))
+                .collect()
+        };
+        assert_eq!(
+            files(&outcome.after, false),
+            files(&outcome.before, false),
+            "{name}: a real file changed"
+        );
+
+        // The one file the bash wrote in this run is the one holding {epoch}.
+        let mut written = fixture["result"]["after"].clone();
+        written.as_object_mut().unwrap().retain(|_, content| {
+            content
+                .as_str()
+                .is_some_and(|line| line.contains("{epoch}"))
+        });
+        let shadow = files(&outcome.after, true);
+        assert!(
+            outcome
+                .seconds
+                .clone()
+                .any(|now| shadow == tree(&written, now, now)),
+            "{name}: shadow files\n  got  {shadow:#?}\n  want {written:#}"
+        );
+    }
+}
+
+/// `clear --shadow` removes the shadow's copy and leaves the real one.
+#[test]
+fn shadow_clear_removes_the_shadow_file() {
+    let fixture: Value = serde_json::json!({
+        "argv": ["clear"],
+        "env": {"TMUX_PANE": "%9"},
+        "stdin": r#"{"session_id":"s1"}"#,
+        "stubs": {},
+        "files": {".claude/status/s1": "done|1|%9|/a\n", ".claude/status/shadow/s1": "done|1|%9|/a\n"},
+    });
+    let outcome = run(&fixture, "shadow-clear-both", &["--shadow"]);
+    assert_silent_success("shadow clear", &outcome);
+    assert!(outcome.after.contains_key(".claude/status/s1"));
+    assert!(!outcome.after.contains_key(".claude/status/shadow/s1"));
+}
+
 /// An action that fails does not stop the ones after it: with no state file to remove,
 /// `clear` still takes the marker and the heartbeat. No fixture has this mix.
 #[test]

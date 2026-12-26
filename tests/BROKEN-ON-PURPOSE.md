@@ -1371,3 +1371,29 @@ checks its own cases, accepting the promoted binary and refusing a dev build,
 | the rule refuses a dev build | the branch loosened to `*"/cockpit "*` (`hook-rule-target`) | killed: `the hook-command rule accepts '~/projects/claude-cockpit/cockpit/target/release/cockpit hook state running'` |
 
 Run on the Mac on 2026-12-18: **3 killed, 0 not**.
+
+---
+
+## 2026-12-26 — the Rust state writer (section 03)
+
+`cockpit/tests/record_state.rs` runs the built binary against all 40 `record-state`
+fixtures, live and with `--shadow`. Each mutation was made by hand in a scratch copy of
+the crate and followed by `cargo test`.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| `.` and `..` are not session ids | `is_file_safe` names only `""` | `session_id_empty_dot_and_dot_dot_are_unknown` |
+| a tab in the cwd is escaped | its arm deleted from `escape_to_one_line` | `cwd_control_characters_become_visible`, and both fixture tests |
+| `locks/` is created | dropped from `apply_actions` | `every_fixture_matches_the_bash` |
+| another session's markers are kept | the prefix `notify-<sid>-` becomes `notify-` | `every_fixture_matches_the_bash` |
+| shadow mode has no side effects | `apply_in_shadow` becomes `apply_actions` | both `shadow_` tests |
+| a script's output never reaches stdout | `Stdio::null()` becomes `inherit()` | `every_fixture_matches_the_bash` (the stubs print a word for this) |
+| a bad hook call exits 0 | the silent `try_parse` arm disabled | `a_bad_hook_call_is_silent_and_exits_0`, and both fixture tests |
+| no temporary file is left | `rename` becomes `copy` | both fixture tests |
+| a hung script is killed | the deadline never passes | `a_script_that_hangs_is_killed` |
+| no `$TMUX_PANE`, no work | an unset pane becomes `""` | both fixture tests |
+| one failed action does not stop the rest | return on the first `Err` | **nothing, at first**: no fixture has an action that fails with work after it. `a_failed_action_does_not_stop_the_rest` was added and kills it |
+
+`cockpit/shadow-diff.sh` was run on made-up state files: a different state, pane or cwd,
+epochs 3s apart, a missing shadow file and a shadow-only file each exit 1; epochs 2s
+apart and a session older than shadow mode exit 0.
