@@ -6,7 +6,11 @@
 #
 # `cockpit hook state <s> --shadow` writes status/shadow/<sid> beside the bash hook's
 # status/<sid>. State, pane and cwd must match exactly. The epochs come from two
-# processes, so they may be MAX_SKEW seconds apart. It reads files and changes nothing.
+# processes, so they may be MAX_SKEW seconds apart.
+#
+# Each result is also appended, with the time, to status/.shadow-diff.log: that is the
+# record of the clean days. The dot keeps it out of every loop over status/*. Nothing
+# else is written.
 #
 # A session that last wrote before shadow mode began has no shadow file. That is listed
 # but is not a difference. A run during a hook can catch one file written and the other
@@ -16,6 +20,7 @@ set -u
 . "$(dirname "$0")/../claude/hooks/lib/claude-lib.sh"
 
 SHADOW_DIR="$CLAUDE_STATUS_DIR/shadow"
+HISTORY="$CLAUDE_STATUS_DIR/.shadow-diff.log"
 MAX_SKEW=2
 
 if [ ! -d "$SHADOW_DIR" ]; then
@@ -24,9 +29,13 @@ if [ ! -d "$SHADOW_DIR" ]; then
 fi
 shadow_began=$(/opt/homebrew/bin/gstat -c %W "$SHADOW_DIR") || exit 2
 
-agree=0; differ=0; older=0
+agree=0; differ=0; older=0; differences=
 
-report() { differ=$((differ+1)); printf 'DIFFERS  %s: %s\n' "$1" "$2"; }
+report() {
+    differ=$((differ+1))
+    printf 'DIFFERS  %s: %s\n' "$1" "$2"
+    differences+="; $1: $2"
+}
 
 for real in "$CLAUDE_STATUS_DIR"/*; do
     claude_parse_state_file "$real" || continue
@@ -57,5 +66,8 @@ for shadow in "$SHADOW_DIR"/*; do
     [ -e "$CLAUDE_STATUS_DIR/${shadow##*/}" ] || report "${shadow##*/}" "only in shadow"
 done
 
-printf '%d agree, %d differ, %d older than shadow mode\n' "$agree" "$differ" "$older"
+result="$agree agree, $differ differ, $older older than shadow mode"
+printf '%s\n' "$result"
+printf '%(%Y-%m-%d %H:%M:%S)T %s%s\n' -1 "$result" "$differences" >> "$HISTORY" ||
+    printf 'shadow-diff: this result was not saved to %s\n' "$HISTORY" >&2
 [ "$differ" -eq 0 ]

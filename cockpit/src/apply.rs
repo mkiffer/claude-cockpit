@@ -1,6 +1,7 @@
 //! Performs the actions that `state::plan_actions` decided on. Every side effect of the
 //! state hook is in this file.
 
+use crate::log;
 use crate::state::{Action, AgentState};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -43,29 +44,79 @@ impl Dirs {
         self.status.join("locks")
     }
 
+    /// Failures, kept for good. The dot keeps it out of every loop over status/*.
+    pub fn error_log(&self) -> PathBuf {
+        self.status.join(".cockpit.log")
+    }
+
+    /// One line per shadow run. Temporary: it goes with shadow mode (section 04).
+    pub fn trace_log(&self) -> PathBuf {
+        self.shadow().join(".trace.log")
+    }
+
     fn shadow(&self) -> PathBuf {
         self.status.join("shadow")
     }
 }
 
-/// Performs every action, in order. One that fails is skipped and the rest still run,
-/// as in the bash: a missing marker must not stop the notifier.
-pub fn apply_actions(actions: &[Action], dirs: &Dirs) {
+/// Performs every action, in order. One that fails is logged and the rest still run, as
+/// in the bash: a stuck marker must not stop the notifier.
+pub fn apply_actions(actions: &[Action], dirs: &Dirs, time_now: u64) {
     for dir in [dirs.markers(), dirs.heartbeats(), dirs.locks()] {
-        let _ = fs::create_dir_all(dir);
+        log_failure(fs::create_dir_all(dir), "create a folder", dirs, time_now);
     }
     for action in actions {
-        let _ = apply(action, dirs);
+        log_failure(apply(action, dirs), describe(action), dirs, time_now);
     }
 }
 
 /// Shadow mode: only the state file, and only under status/shadow/. The bash hook is
-/// running beside this one and owns every other effect.
-pub fn apply_in_shadow(actions: &[Action], dirs: &Dirs) {
+/// running beside this one and owns every other effect. Returns what was done, for the
+/// trace.
+pub fn apply_in_shadow(actions: &[Action], dirs: &Dirs, time_now: u64) -> &'static str {
     let shadow = dirs.shadow();
-    let _ = fs::create_dir_all(&shadow);
-    for action in actions {
-        let _ = apply_to_state_file(action, &shadow);
+    log_failure(
+        fs::create_dir_all(&shadow),
+        "create a folder",
+        dirs,
+        time_now,
+    );
+    let mut done = "nothing to do";
+    for action in actions.iter().filter(|action| is_on_state_file(action)) {
+        let result = apply_to_state_file(action, &shadow);
+        done = match result {
+            Ok(()) => describe(action),
+            Err(_) => "failed, see .cockpit.log",
+        };
+        log_failure(result, describe(action), dirs, time_now);
+    }
+    done
+}
+
+fn is_on_state_file(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::WriteStateFile { .. } | Action::RemoveStateFile { .. }
+    )
+}
+
+/// This is where an action's error stops: it becomes one line in the error log.
+fn log_failure(result: io::Result<()>, attempted: &str, dirs: &Dirs, time_now: u64) {
+    if let Err(error) = result {
+        let message = format!("could not {attempted}: {error}");
+        log::append(&dirs.error_log(), time_now, &message);
+    }
+}
+
+/// The action in words, to follow "could not". No session id or cwd, so a line is short.
+fn describe(action: &Action) -> &'static str {
+    match action {
+        Action::WriteStateFile { .. } => "write the state file",
+        Action::RemoveStateFile { .. } => "remove the state file",
+        Action::RemoveNotifyAndViewed { .. } => "remove a marker",
+        Action::RemoveHeartbeat { .. } => "remove the heartbeat",
+        Action::RunNotifier { .. } => "run claude-notify.sh",
+        Action::RunLabeller { .. } => "run claude-tab-label.sh",
     }
 }
 
@@ -77,7 +128,7 @@ fn apply(action: &Action, dirs: &Dirs) -> io::Result<()> {
         Action::RemoveNotifyAndViewed { session_id } => {
             remove_notify_and_viewed(&dirs.markers(), session_id)
         }
-        Action::RemoveHeartbeat { pane_id } => fs::remove_file(dirs.heartbeats().join(pane_id)),
+        Action::RemoveHeartbeat { pane_id } => remove_if_present(&dirs.heartbeats().join(pane_id)),
         Action::RunNotifier {
             state,
             session_id,
@@ -106,7 +157,7 @@ fn apply_to_state_file(action: &Action, dir: &Path) -> io::Result<()> {
             time_now,
             pane_id,
         } => write_state_file(&dir.join(session_id), *state, *time_now, pane_id, cwd),
-        Action::RemoveStateFile { session_id } => fs::remove_file(dir.join(session_id)),
+        Action::RemoveStateFile { session_id } => remove_if_present(&dir.join(session_id)),
         _ => Ok(()),
     }
 }
@@ -126,22 +177,34 @@ fn write_state_file(
     fs::rename(&temporary, path)
 }
 
+/// Nothing to remove is the normal case, so it is not an error. Only a removal gets this:
+/// elsewhere NotFound is real, such as a notifier script that is missing.
+fn remove_if_present(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
+
 /// Removes viewed-<sid>, notify-<sid>-<state>, and the bare notify-<sid> that an older
-/// build wrote.
+/// build wrote. One that cannot be removed does not stop the others; the first error is
+/// the one returned.
 fn remove_notify_and_viewed(markers: &Path, session_id: &str) -> io::Result<()> {
     let viewed = format!("viewed-{session_id}");
     let notify = format!("notify-{session_id}");
     let notify_per_state = format!("{notify}-");
 
+    let mut outcome = Ok(());
     for entry in fs::read_dir(markers)?.flatten() {
         let file_name = entry.file_name();
         let name = file_name.to_string_lossy();
         if name == viewed.as_str() || name == notify.as_str() || name.starts_with(&notify_per_state)
         {
-            let _ = fs::remove_file(entry.path());
+            // `and` keeps an earlier error, but the removal runs either way.
+            outcome = outcome.and(remove_if_present(&entry.path()));
         }
     }
-    Ok(())
+    outcome
 }
 
 /// Runs a script with no input and its output thrown away, because a hook's stdout goes

@@ -1397,3 +1397,30 @@ the crate and followed by `cargo test`.
 `cockpit/shadow-diff.sh` was run on made-up state files: a different state, pane or cwd,
 epochs 3s apart, a missing shadow file and a shadow-only file each exit 1; epochs 2s
 apart and a session older than shadow mode exit 0.
+
+---
+
+## 2026-12-28 — the state writer's logs (section 03)
+
+The error log `status/.cockpit.log` and the shadow trace `status/shadow/.trace.log`. The
+fixtures do not list either, so `record_state.rs` leaves both out of the comparison and
+tests them on their own. Mutations made by hand in a scratch copy, then `cargo test`.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| a line is added, not written over | `append(true)` becomes `write(true).truncate(true)` | `append_creates_the_file_then_adds_to_it`, `append_moves_a_large_log_aside` |
+| the size cap | never rotates; and separately, `>` becomes `>=` | `append_moves_a_large_log_aside`, both times |
+| a log that cannot be written is ignored | `let _ =` becomes `.unwrap()` | `append_ignores_a_log_it_cannot_write`, `a_log_that_cannot_be_written_changes_nothing` and three more |
+| a bad argument is logged | the call removed | `a_bad_argument_is_logged` |
+| the payload's text is never logged | the text added to the line | `a_bad_payload_is_logged_without_its_text` |
+| bad JSON is not blamed on the session id | its branch disabled | `parse_reports_the_cause` |
+| nothing to remove is not a failure | `NotFound` no longer `Ok` in `remove_if_present` | `removing_what_is_not_there_is_not_logged` |
+| ... but a missing script is | `NotFound` skipped in `log_failure` | `a_notifier_that_will_not_start_is_logged` |
+| one stuck marker does not stop the others | the loop returns on it; and separately, its error is dropped | `one_stuck_marker_does_not_stop_the_others`, both times |
+| a failed shadow write is logged | the call removed from `apply_in_shadow` | `a_failed_write_is_logged` |
+| only a shadow run is traced | the trace added to a live run | `only_a_shadow_run_leaves_a_trace`. **Nothing, at first**: `shadow/` did not exist in the live case, so the stray line could not be written. The case now creates it |
+| a failed run is not traced as done | the `Err` arm returns the action's name | `only_a_shadow_run_leaves_a_trace` |
+
+`cockpit/shadow-diff.sh` now keeps a history. Run on made-up state files: an agreeing and
+a differing result each add one line, and a history it cannot write is reported without
+changing the exit code.

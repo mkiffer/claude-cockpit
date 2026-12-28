@@ -27,6 +27,8 @@ impl AgentState {
 pub struct Payload {
     pub session_id: String,
     pub cwd: String,
+    /// What was wrong with the payload, for the log. It never holds the payload's text.
+    pub problem: Option<&'static str>,
 }
 
 impl Payload {
@@ -34,17 +36,26 @@ impl Payload {
     /// disturbed by a bad payload, so whatever is missing becomes "unknown" or empty.
     pub fn parse(raw: &str) -> Payload {
         // Bad or empty JSON becomes Null, so both lookups below give None.
-        let value: Value = serde_json::from_str(raw).unwrap_or(Value::Null);
+        let parsed = serde_json::from_str::<Value>(raw);
+        let json_is_bad = parsed.is_err();
+        let value = parsed.unwrap_or(Value::Null);
 
         // The session id becomes a file name, so an unsafe one is no id at all.
-        let session_id = match text_or_empty(value.get("session_id")) {
-            id if is_file_safe(&id) => id,
-            _ => "unknown".to_string(),
+        let safe_id = Some(text_or_empty(value.get("session_id"))).filter(|id| is_file_safe(id));
+
+        // Bad JSON has no session id either, so it is checked first: it is the cause.
+        let problem = if json_is_bad {
+            Some("the payload is not valid JSON")
+        } else if safe_id.is_none() {
+            Some("the session id is missing or not safe as a file name")
+        } else {
+            None
         };
 
         Payload {
-            session_id,
+            session_id: safe_id.unwrap_or_else(|| "unknown".to_string()),
             cwd: escape_to_one_line(&text_or_empty(value.get("cwd"))),
+            problem,
         }
     }
 }
@@ -218,6 +229,7 @@ mod state_tests {
         Payload {
             session_id: "s1".to_string(),
             cwd: "/work/alpha".to_string(),
+            problem: None,
         }
     }
 
@@ -565,6 +577,28 @@ mod state_tests {
             parsed(r#"{"session_id":"s1","cwd":"/work/my project/../x"}"#),
             fields("s1", "/work/my project/../x")
         );
+    }
+
+    // --- what parse reports for the log -----------------------------------------
+
+    /// A missing cwd is not a problem: only the session id names a file.
+    #[test]
+    fn parse_reports_no_problem_with_a_usable_payload() {
+        assert_eq!(Payload::parse(r#"{"session_id":"s1"}"#).problem, None);
+        assert_eq!(Payload::parse(r#"{"session_id":42}"#).problem, None);
+    }
+
+    /// Bad JSON and a bad id read differently. Fails if bad JSON is blamed on the id.
+    #[test]
+    fn parse_reports_the_cause() {
+        for raw in ["not json {", ""] {
+            let problem = Payload::parse(raw).problem.unwrap();
+            assert!(problem.contains("JSON"), "{raw:?}: {problem}");
+        }
+        for raw in ["{}", r#"{"session_id":".."}"#, "[1,2,3]"] {
+            let problem = Payload::parse(raw).problem.unwrap();
+            assert!(problem.contains("session id"), "{raw:?}: {problem}");
+        }
     }
 
     // --- step 3: the cwd stays on one line --------------------------------------

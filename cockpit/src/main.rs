@@ -1,4 +1,5 @@
 mod apply;
+mod log;
 mod state;
 
 use clap::{Parser, Subcommand};
@@ -8,11 +9,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() {
     // try_parse, not parse: parse exits 2 on a bad argument, and on UserPromptSubmit
-    // Claude Code reads 2 as "block this prompt". So a bad hook call does nothing, in
-    // silence. A person at a prompt still gets clap's message, --help and --version.
+    // Claude Code reads 2 as "block this prompt". So a bad hook call only leaves a
+    // line in the log. A person at a prompt still gets clap's message, --help and --version.
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
-        Err(error) if is_hook_call() && error.use_stderr() => return,
+        Err(error) if is_hook_call() && error.use_stderr() => {
+            log_bad_argument(&error);
+            return;
+        }
         Err(error) => error.exit(),
     };
     match cli.cmd {
@@ -28,6 +32,15 @@ fn is_hook_call() -> bool {
     std::env::args_os().nth(1).is_some_and(|arg| arg == "hook")
 }
 
+/// Clap's own message is several lines long, so this logs only its kind, such as
+/// InvalidValue.
+fn log_bad_argument(error: &clap::Error) {
+    if let Some(dirs) = dirs_under_home() {
+        let message = format!("bad hook argument: {:?}", error.kind());
+        log::append(&dirs.error_log(), seconds_since_epoch(), &message);
+    }
+}
+
 /// Gathers the facts, plans, then applies. This is where errors stop: nothing is
 /// returned or printed, so the hook always exits 0.
 fn run_state_hook(state: state::AgentState, shadow: bool) {
@@ -35,24 +48,35 @@ fn run_state_hook(state: state::AgentState, shadow: bool) {
     let Some(pane_id) = env_text("TMUX_PANE") else {
         return;
     };
-    let Some(home) = env_text("HOME") else {
+    let Some(dirs) = dirs_under_home() else {
         return;
     };
-    let dirs = apply::Dirs::under_home(Path::new(&home));
 
     let payload = state::Payload::parse(&read_stdin());
+    let time_now = seconds_since_epoch();
+    if let Some(problem) = payload.problem {
+        log::append(&dirs.error_log(), time_now, problem);
+    }
+    // Built now, because plan_actions takes ownership of payload and env.
+    let who = format!("{} {} {pane_id}", state.as_str(), payload.session_id);
     let env = state::Env {
         pane_id,
-        time_now: seconds_since_epoch(),
+        time_now,
         label_marker_exists: dirs.label_marker(&payload.session_id).exists(),
     };
     let actions = state::plan_actions(state, payload, env);
 
     if shadow {
-        apply::apply_in_shadow(&actions, &dirs);
+        let done = apply::apply_in_shadow(&actions, &dirs, time_now);
+        log::append(&dirs.trace_log(), time_now, &format!("{who}: {done}"));
     } else {
-        apply::apply_actions(&actions, &dirs);
+        apply::apply_actions(&actions, &dirs, time_now);
     }
+}
+
+/// None without $HOME: there is nowhere to write, not even the log.
+fn dirs_under_home() -> Option<apply::Dirs> {
+    env_text("HOME").map(|home| apply::Dirs::under_home(Path::new(&home)))
 }
 
 /// An environment variable's text. Unset and empty both count as missing.
