@@ -13,6 +13,10 @@
           },
           {
             "type": "command",
+            "command": "~/.claude/bin/cockpit hook state idle --shadow"
+          },
+          {
+            "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-fleet-bar.sh --refresh"
           }
         ]
@@ -24,6 +28,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-record-state.sh running"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/bin/cockpit hook state running --shadow"
           },
           {
             "type": "command",
@@ -49,6 +57,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-record-state.sh permission"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/bin/cockpit hook state permission --shadow"
           }
         ]
       },
@@ -58,6 +70,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-record-state.sh done"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/bin/cockpit hook state done --shadow"
           }
         ]
       },
@@ -76,6 +92,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-record-state.sh done"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/bin/cockpit hook state done --shadow"
           },
           {
             "type": "command",
@@ -98,6 +118,10 @@
           {
             "type": "command",
             "command": "/opt/homebrew/bin/bash ~/.claude/hooks/sessions/claude-record-state.sh clear"
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/bin/cockpit hook state clear --shadow"
           },
           {
             "type": "command",

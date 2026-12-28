@@ -246,23 +246,22 @@ the coordinator must decide -->
     Its Report lists 8 pieces of bash awkwardness for Phase 5 to drop (among them the
     user wants the heartbeat named `hb/%9`): carry them into the Phase 5 brief. Tutoring; the
     user writes the code. It ends at shadow mode running; the swap is 04, after three
-    clean days. Its brief fixes the shadow format: `--shadow` writes the
-    `Vec<Action>` from `record(state, payload, env)` to `shadow/.actions` (told to 03 by
-    message on 2026-12-18).
-    **Status 2026-12-24:** `record()` is committed (fa8cc3f). `Payload::parse` (serde) and
-    its tests are in the working tree, uncommitted, last edited 2026-12-21. It does not
-    compile yet: the session-id check matches a `String` against characters, and
-    `String::new` is given an argument. So preflight 8 is red until the user finishes it;
-    nothing else in `--quick` is. After it: the cwd's escaping, the real `Env`, the early
-    exits, performing the actions, then shadow. Shadow
-    needs six entries (SessionStart idle, UserPromptSubmit running, Notification
-    permission_prompt permission, Notification idle_prompt done, Stop done, SessionEnd
-    clear), each `~/.claude/bin/cockpit hook state <s> --shadow`. Preflight 7
-    accepts them since fa8cc3f.
-    The user's open choices: errors (swallow, exit 0, log?), tempfile dev-dep,
-    shadow-diff subcommand or script, fixture cases clap disagrees with.
-- **Waiting on the user:** writing the state writer (03); adding the shadow hook
-  entries to settings.json when 03 says which; MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
+    clean days. Two answers from the user on 2026-12-26 are in its brief: bad arguments
+    exit 0, and shadow compares state files only (no `shadow/.actions`, which 03 was told
+    to write on 2026-12-18). 03 has not been messaged: it must re-read the brief.
+    **Status 2026-12-28: in shadow mode since 17:27 that day.** The code is committed and on
+    origin (983e05a to ad4d17f). The user added the six entries to settings.json
+    (uncommitted) and promoted the build. Verified by the coordinator: quick preflight
+    green, the cargo-test mutation killed, fmt and clippy clean, the promoted binary
+    silent with exit 0 on bad arguments and bad JSON, writing only under `shadow/`.
+    `bash cockpit/shadow-diff.sh` reported no differences after two hours. It sees only
+    the files that exist when it runs, so run it several times a day while sessions are
+    in different states, permission included. **The clock restarts:** the user agreed on
+    2026-12-28 to add logging first (03's brief, *Logging*: an error log for good, a trace
+    line per shadow run and a shadow-diff history until the swap). The three clean days
+    count from the promote that carries it. Still missing: the logging, 03's final report and the user's LEARNING.md line.
+- **Waiting on the user:** 03's logging and a new promote, then three clean shadow days;
+  MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
   accepting or rejecting the six plan-doc suggestions of 2026-12-18; the Zellij spike's
   iPad boxes (Round 4a).
 - **Zellij spike:** open since 2026-12-19, session "Zellij spike measurement", brief at
@@ -292,7 +291,7 @@ the coordinator must decide -->
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
 | 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | 39791b7 |
-| 03 | State writer, up to shadow mode | 2 | open (2026-12-17) | s3 rust port (claude:@2.%2) | fa8cc3f (part) |
+| 03 | State writer, up to shadow mode | 2 | shadow running; logging to add, then the 3 days restart | s3 rust port (claude:@2.%2) | fa8cc3f, 983e05a to ad4d17f |
 
 Proposed next:
 
@@ -332,10 +331,8 @@ For the next coordinator, in order:
    list number shows as 7 while the label says 5b, which is fine, the list was already
    offset by Phase 0).
 5. Open questions that are the user's:
-   - Whether to lay the plan-doc suggestions for the Zellij path: the `Multiplexer`
-     trait in Phase 3, the Zellij adapter moved from Phase 8 to right after Phase 4,
-     and the Mac switched to Zellij last, as a config change. Recommended to the user
-     on 2026-12-18, not yet agreed, so not laid.
+   - Accept or reject the plan-doc suggestions for the phase order agreed on 2026-12-26
+     (*Decisions*), laid the same day beside the six older ones.
    - The rest of the structure review, not adopted yet: archive before the status
      line; dropping `claude-turn-ended.sh` and the bar's rate-gated mode; a stale state
      file on a reused live pane (%18) still counts as an instance until Phase 5's store.
@@ -375,6 +372,82 @@ hours). Gates use `--quick`; a full preflight before a commit.
   phase says that work landed (seven scripts, preview deleted, brief gone), `just
   promote` became `promote.sh` (live and rollback bullets, Phase 1), and the `just`
   open question carries its answer.
+- 2026-12-26, **PROPOSED, not decided:** other coding agents in the cockpit. The user asked
+  for the coordinator to know the plan; they have not signed off its design choices.
+  Write-up (private to the user): https://claude.ai/artifact/4LeMJLHAgh1WL9grCqxjt4. It
+  comes from docs and forum posts: nothing was tested on this Mac.
+  - **Agents:** Codex CLI first, then Gemini CLI, then Copilot CLI: their hooks are close to
+    Claude's, so each needs a small adapter. opencode needs a short TypeScript plugin.
+    Cursor's CLI hooks are reported unreliable. Aider can only say it is waiting.
+  - **Design:** a small trait (`Agent` or `AgentAdapter`, name not settled) turns one hook's
+    JSON into the cockpit's own event, or `None` to ignore it. State writing,
+    `plan_actions` and `apply_actions` never know which agent fired. The hook prints
+    nothing and exits 0, so it never answers another agent's permission prompt.
+  - **Phase 3:** `cockpit hook [--agent claude] <event>`, Claude by default, its parsing
+    behind one `normalise` function. No other agent yet.
+  - **Phase 5:** the store's record gains an agent field, `AgentState` gains `Error`.
+  - **New Agents phase**, after 5 and before layers, one section per agent, in shadow mode.
+  - It assumes the phase order agreed on 2026-12-26 (next entry).
+  - To check when it is picked up: the sample adapter drops an event with no session id or
+    cwd, where today's contract writes `unknown` or an empty cwd.
+  - Section 03 is unchanged. First point it matters: the Phase 3 briefs.
+- 2026-12-26, **AGREED by the user: the phase order.** Zellij adapter right after Phase 4,
+  Phase 6 before Phase 5, layers (5b) last. At the user's request
+  it is in the plan doc as three suggestions, not yet accepted: the order itself, a
+  Phase 4b for the Zellij adapter, and `cockpit resolve-pane` in Phase 6. Phases keep
+  their numbers. In full: 2, 3 (now with the
+  `Multiplexer` trait), 4, Zellij adapter, 6, 5, [Agents, if adopted], 7, archive,
+  Zellij UI and the Mac switch, 8 Windows, 5b. The user agreed to the three moves; the
+  place of the later items is the review's proposal. The findings, from the "Rust port
+  architecture review" session (2026-12-23/24), page private to the user:
+  https://claude.ai/artifact/HaWdgPHrerjhZAfrCPDP2X
+  1. **Zellij after 4:** the user wants Zellij on the Mac and Windows both, so the adapter
+     can be tested on this Mac at once instead of waiting for Windows.
+  2. **6 before 5:** Phase 5 waits until no bash reads the state files, but the diff
+     picker, editor toggle and artifact scripts stay in bash and reach them through
+     `claude-resolve-pane.sh`. So Phase 6 also adds `cockpit resolve-pane`.
+  3. **Layers last:** a new feature inside a port. `git add -A` snapshots would store
+     untracked files that are not ignored, possibly secrets, and their refs would leave
+     with `git push --mirror`.
+  **Proposed by the same review, NOT agreed:** share the Fleet code rather than a `fleet.json`; archive step last in
+  the dispatcher; a dirty flag for the bar; tmux as rollback only. Measure iPad keys
+  (Round 4a) before any Zellij UI work.
+- 2026-12-26, **AGREED by the user, two more of that review's proposals:** every
+  `cockpit hook` exits 0 even on bad arguments (clap exits 2, which blocks the prompt on
+  UserPromptSubmit); and shadow compares state files only, with the actions covered by
+  the fixture tests. 03's brief has both. The first holds for the Phase 3 dispatcher too.
+- 2026-12-27, **AGREED by the user: the `Interrupt` and `StopFailure` hooks replace the
+  screen scrape and `capture()`; the heartbeat stays.** In the plan doc as one suggestion
+  (Phases 3 and 4, the trait), not yet accepted. For the Phase 3 and 4 briefs:
+  - From the review's tests on Claude Code 2.1.357: `Interrupt` fires on Esc or Ctrl+C
+    mid-turn and on Esc at a permission prompt; `StopFailure` fires on an API error, with
+    no `Stop`. `Interrupt` sets idle.
+  - **Decided by the user, 2026-12-27:** `StopFailure` sets a new error state, not done.
+    Neither hook goes into the live bash until section 03's shadow run is over, so the
+    bash does not change while it is being compared. Whether to add them to the bash
+    after that, or only in the port, is to be asked then.
+  - The error state is new to everything that reads a state: the `AgentState` enum, the
+    bar and the picker rows. While bash still reads the state files, it must know the
+    new word too. Settle that in the Phase 3 brief.
+  - The heartbeat stays because two cases leave Claude working while the hooks say idle
+    or permission: a message queued with Enter, then Esc (no new `UserPromptSubmit`), and
+    an approved permission (nothing fires until `Stop`). Correcting them from a fresh
+    heartbeat is **untested**: test it first.
+  - A stale heartbeat must not demote on its own: it is also stale while Claude thinks
+    (`still_working` in claude-fleet-bar.sh uses the screen to tell those apart).
+  - Phase 4's gate cannot be an exact match: the fleet-bar fixtures where a silent screen
+    demotes a pane (`running-stale-heartbeat-screen-silent`,
+    `running-no-heartbeat-screen-silent`, `scrape-cap`, and check
+    `running-heartbeat-garbage`) record the behaviour being dropped. Picker rows scrape
+    too (claude-instance-rows.sh), so Phase 6 has the same question.
+  - The pickers' previews also call `capture-pane`, to show the pane. They stay in bash
+    and are not part of this.
+- 2026-12-26, a naming decision passed on from the user's voice call: `record()` in
+  `state.rs` becomes `plan_actions()`. It only works out a `Vec<Action>` and returns it,
+  and "record" sounds like it writes something. It pairs with an `apply_actions` step that
+  performs them, so the side effects live in one place. The user makes the rename when
+  they get to it. Until then, `record(state, payload, env)` here and in 03's brief means
+  this function.
 - 2026-12-18, from the user's talk-through of the structure review
   (https://claude.ai/artifact/6AoeKLmwrW3aWewCNAZpWw). **Goal:** code the user understands
   and can maintain, resilient, without the bash bugs, so they can check in on agents
@@ -382,9 +455,9 @@ hours). Gates use `--quick`; a full preflight before a commit.
   1. One `cockpit hook <event>` process per event, running state, notify, label,
      archive, bar in that order. Each step runs on its own, so one failure does not stop
      the bar. 03's `fn record(state, payload, env) -> Vec<Action>` is the first step;
-     its shadow run writes the actions to `shadow/.actions`.
+     its shadow run writes the state file only (changed 2026-12-26).
   2. One typed Fleet model for the bar and the pickers, written as `fleet.json`. Hook
-     state wins; the screen can only demote.
+     state wins. (The screen no longer demotes: agreed 2026-12-27.)
   3. A status store at `status/sessions/<sid>.json` with a version, a server tag and
      `transcript_path`; dead servers pruned; `flock`, not mkdir locks (a change to
      CLAUDE.md's lock rule for the Rust side: needs a decision when it lands). Already

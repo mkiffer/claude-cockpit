@@ -45,18 +45,23 @@ directory, never `~/.claude/status/`.
   conversation; the spec requires no output at all.
 - Every path exits 0, including bad JSON, an unknown state and no `$TMUX_PANE`. A
   Rust `main` that returns an `Err` exits 1: decide with the user where errors stop.
+- **Bad arguments exit 0 too** (the user, 2026-12-26), for every `cockpit hook`
+  command. clap's `parse()` exits 2 on a bad argument, and on UserPromptSubmit Claude
+  Code reads 2 as "block this prompt". So the hook path needs `try_parse`, and prints
+  nothing. Errors go to a log file: see *Logging* below.
 - No `session_id` means `unknown`, not an error.
 - `clear` takes this pane's heartbeat (`hb/<pane number without %>`) as well.
 - The notifier and labeller are only run if they exist and are executable.
 
 **Shadow mode** (the plan's *Shadow mode before each swap*):
 
-- `--shadow` writes the state file under `~/.claude/status/shadow/` instead, and
-  performs **no** side effects on the real directory: no marker removal, no
-  heartbeat removal, no notifier, no labeller. Record what it would have done as one line
-  per action in `shadow/.actions` (decided 2026-12-18): the shadow run writes the
-  `Vec<Action>` that `record(state, payload, env)` returns, and the comparison checks
-  it.
+- `--shadow` writes the state file under `~/.claude/status/shadow/` instead (`clear`
+  removes it there), and performs **no** side effects on the real directory: no marker removal, no
+  heartbeat removal, no notifier, no labeller.
+- **Shadow compares the state files only** (the user, 2026-12-26; this replaces the
+  `shadow/.actions` file of 2026-12-18, so do not write one). The bash keeps no list of
+  actions to compare with. The fixture tests cover the actions instead: `cargo test`
+  checks the `Vec<Action>` for each fixture case.
 - A comparison that says whether `shadow/` agrees with the real state files: the plan
   calls it `cockpit shadow-diff`. Ask the user whether that is a subcommand (you write
   its module, the user wires it in) or a throwaway script. Epochs from two processes
@@ -71,11 +76,33 @@ directory, never `~/.claude/status/`.
 - Shadow mode is a second spawn on each of these hook events. They fire once per
   turn, which is within the rules for a few days.
 
+**Logging** (the user, 2026-12-28). Today every error is dropped (`let _ =` in
+`apply.rs`, the silent return in `main.rs`). The user writes `src/log.rs`, one small
+function and no logging crate; the session may update `shadow-diff.sh`.
+
+- **Errors, permanent.** One line per failure in `~/.claude/status/.cockpit.log`: a bad
+  hook argument; JSON that does not parse; a missing or unsafe session id; a failed write
+  or rename; a notifier or labeller that will not start or times out. A `NotFound` when
+  removing a marker, heartbeat or state file is normal: do not log it.
+- **A trace line per shadow run, temporary.** Time, state argument, session id, pane, and
+  what was done. It goes when shadow mode goes (section 04).
+- **`shadow-diff.sh` keeps a history.** Each result is also appended, with the time, to a
+  dot file in the status directory.
+- **Rules.** Nothing on stdout. A log that cannot be written is ignored, and the hook
+  still exits 0. The dot name matters: scripts loop over `status/*`, which skips it. Open
+  in append mode and write each entry as one short line in one write, because sessions
+  overlap. Cap the size. Never log the prompt or the raw JSON.
+- **Watch for:** `tests/record_state.rs` runs the binary against the fixtures, so a case
+  with bad JSON may now leave a log file the fixture does not list. Do not edit the
+  fixtures: leave the log out of that comparison and test it separately. The new check
+  needs its `BROKEN-ON-PURPOSE` entry.
+- **The three clean days restart at the next promote.** Rerun the gate first.
+
 **Gate:**
 
 - `bash tests/preflight.sh --quick` green, section 8 included, and
   `bash tests/mutation-test.sh cargo-test` killed.
-- `cargo test` covers every fixture case from section 02, and `cargo fmt --check` and
+- `cargo test` covers every fixture case from section 02, actions included, and `cargo fmt --check` and
   `cargo clippy` are clean. The user has had a review.
 - `bash cockpit/promote.sh`, then, with `$TMUX_PANE` set and a payload on stdin,
   `~/.claude/bin/cockpit hook state running --shadow` prints nothing, exits 0, and
