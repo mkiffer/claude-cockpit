@@ -259,8 +259,16 @@ the coordinator must decide -->
     in different states, permission included. **The clock restarts:** the user agreed on
     2026-12-28 to add logging first (03's brief, *Logging*: an error log for good, a trace
     line per shadow run and a shadow-diff history until the swap). The three clean days
-    count from the promote that carries it. Still missing: the logging, 03's final report and the user's LEARNING.md line.
-- **Waiting on the user:** 03's logging and a new promote, then three clean shadow days;
+    count from the promote that carries it.
+    **Status 2026-12-29: the logging is in and promoted at 13:13, so the three days end
+    2027-01-01 13:13 at the earliest.** Commits 66e4cf1, 6499bf9 and 4584b10, on origin,
+    with the user's LEARNING.md lines. Verified by the coordinator: quick preflight green,
+    the cargo-test mutation killed, fmt and clippy clean, and the promoted binary logs bad
+    calls without the payload's text. Still missing: 03's final report.
+  - 05 `Multiplexer` trait, session "rust 05 multiplexer", tmux claude:@6.%8, opened
+    2026-12-29 with the user's go.
+- **Waiting on the user:** three clean shadow days, to 2027-01-01 13:13 at the earliest;
+  their go on 04's brief (`cockpit/sections/04-state-writer-swap.md`, written 2026-12-29);
   MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
   accepting or rejecting the six plan-doc suggestions of 2026-12-18; the Zellij spike's
   iPad boxes (Round 4a).
@@ -291,16 +299,21 @@ the coordinator must decide -->
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
 | 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | 39791b7 |
-| 03 | State writer, up to shadow mode | 2 | shadow running; logging to add, then the 3 days restart | s3 rust port (claude:@2.%2) | fa8cc3f, 983e05a to ad4d17f |
+| 03 | State writer, up to shadow mode | 2 | shadow running with logging since 2026-12-29 13:13; final report owed | s3 rust port (claude:@2.%2) | fa8cc3f, 983e05a to ad4d17f, 66e4cf1 to 4584b10 |
+| 04 | State writer swap, then shadow mode removed | 2 | brief written, not open | | |
+| 05 | `Multiplexer` trait and tmux adapter | 3 | open (2026-12-29), beside 03's shadow days; promote nothing from it | rust 05 multiplexer (claude:@6.%8) | |
 
 Proposed next:
 
 - **04, state writer swap:** after three clean shadow days and MANUAL-TEST Round 2.
   The user edits settings.json; the shadow entries come out in the same edit.
-- Then Phase 3: the `Multiplexer` trait and the `cockpit hook <event>` dispatcher,
-  with the four small hooks (heartbeat, turn-ended, tab label, notify) as its steps.
-  Measure on the Mac first (see the 2026-12-18 caveat). Probably several sections:
-  split it when 04 closes.
+- **05, the `Multiplexer` trait and tmux adapter (Phase 3), does not wait for 04** (asked
+  for by the user, 2026-12-29). Nothing from it is promoted before 04's swap, because that
+  would replace the build under test. It starts with `current_pane` and `list_panes`.
+  `set_title` comes with the tab label section and `server_id` with Phase 5.
+- Then the rest of Phase 3: the `cockpit hook <event>` dispatcher, with the four small
+  hooks (heartbeat, turn-ended, tab label, notify) as its steps. Measure on the Mac first
+  (see the 2026-12-18 caveat). Split it into sections when 04 and 05 close.
 
 ### Handover state (2026-12-18, "rust coordinator")
 
