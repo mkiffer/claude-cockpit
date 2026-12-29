@@ -42,7 +42,7 @@ turns it on.
 
 ## Log
 - Added the first of the shell commands to main.rs. Still getting used to the matching syntax and rich enums.
-<!-- Newest first. For example:
-2027-01-04, Phase 1. clap derive gives --version from Cargo.toml for free. Still
-shaky: why `use clap::Parser` is needed to call `Cli::parse()` (traits in scope).
--->
+- Added state and apply. State records which actions each state (idle, running etc. will apply) and then apply runs the actions -- error handling and more matching.
+- shadow runs them in parallel to the bash until it is decided that they are safe. 
+- added logging to track failures
+
