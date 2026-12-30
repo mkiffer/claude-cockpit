@@ -12,14 +12,11 @@ What the hook does is unchanged; only what runs it changes.
 
 **Before the swap, all of these:**
 
-- Three clean days since the promote that carried the logging (2026-12-29 13:13), so not
-  before 2027-01-01 13:13. A real difference that needs a code fix and a new promote
-  restarts the count.
-- `~/.claude/status/.shadow-diff.log` has checks from each of those days, with no
-  difference left unexplained. Run `bash cockpit/shadow-diff.sh` a few times a day. A run
-  in the middle of a hook can report a false difference: run it again.
-- `~/.claude/status/shadow/.trace.log` shows all five states: idle, running, permission,
-  done, clear.
+- The shadow run is over: the user ended it on 2026-12-31, two days after the promote that
+  carried the logging and a day before the three were up. Every shadow-diff run was clean
+  (none was made on 2026-12-30). The trace never showed `permission`, so step 2 is the
+  first real check of that state. Run `bash cockpit/shadow-diff.sh` once more just before
+  the swap; a run in the middle of a hook can report a false difference, so run it again.
 - `~/.claude/status/.cockpit.log` is absent, or every line in it is explained.
 - MANUAL-TEST Round 2 is done by the user (the fleet bar, on the bash).
 - Section 03's final report is in its file.
@@ -44,7 +41,8 @@ notifier, the labeller and the marker and heartbeat removals have run in tests w
 scripts, never from the binary in a real session. In a new session, with the user:
 
 - a finished turn in a window they are not looking at sends one notification, not two;
-- a permission wait shows in the fleet bar and notifies;
+- a permission wait shows in the fleet bar and notifies. **Do this one first**: shadow mode
+  never caught one;
 - the first prompt names the tab;
 - `/exit` removes the state file and the heartbeat;
 - the fleet bar reads as it did in Round 2, and `.cockpit.log` has gained nothing.

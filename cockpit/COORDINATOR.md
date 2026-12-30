@@ -265,10 +265,12 @@ the coordinator must decide -->
     with the user's LEARNING.md lines. Verified by the coordinator: quick preflight green,
     the cargo-test mutation killed, fmt and clippy clean, and the promoted binary logs bad
     calls without the payload's text. Still missing: 03's final report.
+    **2026-12-31: the user ended the shadow run**, a day before the three were up. All
+    shadow-diff runs clean (none made on 2026-12-30), no `.cockpit.log`, no `permission` in
+    the trace: 04's step 2 checks that state first. The six shadow entries stay until the swap.
   - 05 `Multiplexer` trait, session "rust 05 multiplexer", tmux claude:@6.%8, opened
     2026-12-29 with the user's go.
-- **Waiting on the user:** three clean shadow days, to 2027-01-01 13:13 at the earliest;
-  their go on 04's brief (`cockpit/sections/04-state-writer-swap.md`, written 2026-12-29);
+- **Waiting on the user:** their go on 04's brief (`cockpit/sections/04-state-writer-swap.md`, written 2026-12-29);
   MANUAL-TEST Round 2 (the Phase 0 gate, before 04);
   accepting or rejecting the six plan-doc suggestions of 2026-12-18; the Zellij spike's
   iPad boxes (Round 4a).
@@ -303,13 +305,14 @@ the coordinator must decide -->
 | 00 | Scaffold tooling: promote.sh, preflight 8, decision 39, guide comments | 1 | done (2026-12-13, by Claude) | (setup session) | 4dc1fd6 |
 | 01 | Scaffold: Cargo.toml and main.rs with `--version` | 1 | done, verified (2026-12-16) | rust 01 scaffold (claude:@6.%12) | ffbb3f2 |
 | 02 | Golden fixtures: record-state, `.rendered`, picker rows | 0 | done (2026-12-17) | rust 02 golden-fixtures (claude:@7.%15) | 39791b7 |
-| 03 | State writer, up to shadow mode | 2 | shadow running with logging since 2026-12-29 13:13; final report owed | s3 rust port (claude:@2.%2) | fa8cc3f, 983e05a to ad4d17f, 66e4cf1 to 4584b10 |
+| 03 | State writer, up to shadow mode | 2 | shadow run ended by the user 2026-12-31, clean; final report owed | s3 rust port (claude:@2.%2) | fa8cc3f, 983e05a to ad4d17f, 66e4cf1 to 4584b10 |
 | 04 | State writer swap, then shadow mode removed | 2 | brief written, not open | | |
-| 05 | `Multiplexer` trait and tmux adapter | 3 | open (2026-12-29), beside 03's shadow days; promote nothing from it | rust 05 multiplexer (claude:@6.%8) | |
+| 05 | `Multiplexer` trait and tmux adapter | 3 | open (2026-12-29); promote nothing from it before 04's swap | rust 05 multiplexer (claude:@6.%8) | |
 
 Proposed next:
 
-- **04, state writer swap:** after three clean shadow days and MANUAL-TEST Round 2.
+- **04, state writer swap:** after MANUAL-TEST Round 2 and 03's final report
+  (the shadow run is over, 2026-12-31).
   The user edits settings.json; the shadow entries come out in the same edit.
 - **05, the `Multiplexer` trait and tmux adapter (Phase 3), does not wait for 04** (asked
   for by the user, 2026-12-29). Nothing from it is promoted before 04's swap, because that
