@@ -281,6 +281,10 @@ the coordinator must decide -->
   work, about 25ms a call (tmux 7ms). Key state on `$ZELLIJ_SESSION_ID` plus pane id.
   Test `$ZELLIJ` before `$TMUX`, since `$TMUX_PANE` leaks in. No role field. A missing pane
   or tab exits 0, so check output. Two panes can read is_focused. `#` doubling is tmux only.
+  2026-12-30: newer commands checked (macos-traps.md, *Newer commands*), at the user's
+  request by way of another session. The plan and 05's brief stand. For the Phase 4b brief:
+  the adapter runs the CLI and parses it, like tmux, and the trait's methods need no plugin.
+  Ids come as `terminal_1` or `1`: convert in the adapter. 0.46.2 is out, 0.46.1 installed.
   Claude Code reports its own state to Zellij, Esc included: Phase 4 should ask whether the
   Zellij adapter needs the heartbeat and screen check at all.
 - **Blocked by others:** nothing. The Alt v/archive work landed (decisions 41, 42) and

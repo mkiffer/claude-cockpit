@@ -712,6 +712,30 @@ every figure. tmux was read on the live server.
 - **`zellij subscribe` does not cover hidden tabs.** For a visible pane it sent 45 updates
   for 40 lines of output; for a pane in a hidden tab, none. `dump-screen` does read those.
 
+### Newer commands
+
+Checked 2026-12-30 on 0.46.1 (`--help`, and a throwaway background session with no client
+attached). 0.46.2, from 2026-12-23, is the newest release: nearly all fixes, not installed here.
+
+- **Creating prints an id.** `new-pane` printed `terminal_1` and `new-tab` printed `1`. But
+  `list-panes --json` gives that pane as `"id": 1` with `"is_plugin": false`, and
+  `$ZELLIJ_PANE_ID` is the bare number too, so pick one form and convert at the edge. A
+  plugin pane can carry the same number: check `is_plugin`. `--pane-id` accepts both forms.
+- **`--no-focus`** on `new-pane`, `new-tab` and `edit` leaves the focus where it is (0.45.0).
+- **`send-keys`, `write-chars` and `paste` take `--pane-id`.** `send-keys` to a missing pane
+  exited 0 and said nothing.
+- **`show-` and `hide-floating-panes`:** the help says 0 changed, 2 already so, 1 tab not
+  found. A missing tab printed `Tab not found` and exited **2**, so the code alone cannot tell
+  those two apart.
+- **`list-panes --json` also has** `tab_id`, `tab_name`, `exited`, `exit_status`,
+  `pane_command` and `pane_cwd`. `terminal_command` is null for a plain shell; `pane_command`
+  is not.
+- **`new-pane --block-until-exit`** waits for the command. With `/usr/bin/false` it exited 1 and
+  printed no id.
+- **`events` takes `--type`, `--pane-id` and `--tab-id`.** The command itself is new in 0.46.1,
+  so anything built on it needs that version.
+- The changelog's `focus-pane-with-id` is `focus-pane-id` in 0.46.1.
+
 ### Hooks and Claude Code
 
 Measured 2026-12-20 with Claude Code 2.1.353 on Haiku, started by the pane's own shell in a
