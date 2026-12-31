@@ -1,5 +1,6 @@
 mod apply;
 mod log;
+mod multiplexer;
 mod state;
 
 use clap::{Parser, Subcommand};

@@ -1424,3 +1424,21 @@ tests them on their own. Mutations made by hand in a scratch copy, then `cargo t
 `cockpit/shadow-diff.sh` now keeps a history. Run on made-up state files: an agreeing and
 a differing result each add one line, and a history it cannot write is reported without
 changing the exit code.
+
+## 2027-01-01 — the tmux pane list parser (section 05, step 1)
+
+`parse_panes` and `parse_row` in `cockpit/src/multiplexer.rs`, tested on text alone.
+Mutations made by a script in a scratch copy, which checked that each one had changed the
+file, then `cargo test multiplexer`.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| empty fields survive the split | empty pieces filtered out | `an_empty_window_name_does_not_move_the_later_fields`, `an_unset_role_is_none` and three more |
+| only a tab separates fields | split on any whitespace | `a_cwd_with_a_space_is_kept_whole` |
+| the field order | `window_name` and `cwd` swapped in the pattern | `a_full_row_becomes_a_pane` and two more |
+| no role is `None` | `""` gives `Some("")` | `an_unset_role_is_none` |
+| a bad row is an error, not skipped | failed rows filtered out | `a_row_spoiled_by_the_locale_is_an_error`, `a_client_count_that_is_not_a_number_is_an_error` |
+| a client count must be a number | anything else read as 0 | `a_client_count_that_is_not_a_number_is_an_error` |
+| two clients still count as on screen | `> 0` becomes `== 1` | `on_screen_needs_an_active_pane_an_active_window_and_a_client` |
+| each of the three on-screen conditions | each one removed in turn | the same test, all three times |
+| no output is no panes | empty output sent to `parse_row` | `no_output_is_no_panes` |
