@@ -1442,3 +1442,35 @@ file, then `cargo test multiplexer`.
 | two clients still count as on screen | `> 0` becomes `== 1` | `on_screen_needs_an_active_pane_an_active_window_and_a_client` |
 | each of the three on-screen conditions | each one removed in turn | the same test, all three times |
 | no output is no panes | empty output sent to `parse_row` | `no_output_is_no_panes` |
+
+## 2027-01-01 — finding the current pane (section 05, step 2)
+
+`find_current_pane` in `cockpit/src/multiplexer.rs`, tested with a fake multiplexer. Same
+method as step 1, above.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| it matches the id, not what is showing | finds the pane that is on screen | `the_current_pane_is_found_when_it_is_not_on_screen`, `a_pane_that_has_gone_is_not_found` |
+| ... and not a position | takes the first pane; and separately, the last | `a_pane_that_has_gone_is_not_found`, both times; the first pane also fails both `the_current_pane_is_found_...` tests |
+| a pane off screen is still found | the id must match and the pane be on screen | `the_current_pane_is_found_when_it_is_not_on_screen` |
+| a failed listing is an error, not "no pane" | `?` becomes `.unwrap_or_default()` | `a_failed_listing_is_passed_on` |
+| outside any pane the answer is `None` | returns the first pane; and separately, an error | `outside_any_pane_there_is_no_current_pane`, both times |
+
+## 2027-01-01 — the tmux adapter (section 05, step 3)
+
+`Tmux` and `run_with_timeout` in `cockpit/src/multiplexer.rs`, tested against a private tmux
+server and small programs. Same method as step 1. After the failing runs no private
+server, socket file or scratch folder was left behind.
+
+| Check | Mutation | Failure seen |
+|---|---|---|
+| tabs survive any locale | `LC_ALL` no longer set | `tmux_lists_panes_under_a_c_locale`, `tmux_lists_the_panes_of_a_real_server` |
+| ... and the test can see it | the same, with `$TMUX` left in place | **nothing**, run from inside tmux: with `$TMUX` set tmux assumes UTF-8. This is why a private server removes it |
+| every session is listed | `-a` removed | **Nothing, at first**: the server had one session. With a second: `tmux_lists_the_panes_of_a_real_server`, `tmux_lists_panes_under_a_c_locale` |
+| the format matches the parser | the role left out; and separately, name and path swapped | the same two, both times |
+| long output does not block | the pipes read only after the wait | `output_longer_than_a_pipe_holds_arrives_whole`, `a_long_error_message_does_not_block` |
+| a hung tmux is stopped | the deadline never reached | `a_tmux_that_hangs_is_killed_at_the_timeout` |
+| ... and killed | `kill` and `wait` removed | the same test, on the process still existing |
+| a pipe held open by another program | `recv_timeout` becomes `recv` | `a_pipe_held_open_by_another_program_times_out` |
+| tmux failing is not an empty list | the exit status ignored; and separately, stderr dropped | `no_tmux_server_is_a_failure_and_not_an_empty_list`, `a_long_error_message_does_not_block` |
+| the pane id is the one given | `new` stores `None` | `tmux_returns_the_pane_it_was_given` |
